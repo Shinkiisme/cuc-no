@@ -1,0 +1,11 @@
+.playwright-mcp/
+android/local.properties
+android/.gradle/
+**/build/
+.idea/
+*.iml
+.cxx/
+*.keystore
+*.jks
+.DS_Store
+*.hprof
