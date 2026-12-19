@@ -1,0 +1,133 @@
+package com.debtflow.app.ui
+
+import com.debtflow.core.domain.engine.LedgerCalculator
+import com.debtflow.core.domain.engine.ReconciliationEngine
+import com.debtflow.core.domain.model.Allocation
+import com.debtflow.core.domain.model.AllocationAssignment
+import com.debtflow.core.domain.model.AllocationStatus
+import com.debtflow.core.domain.model.CollectionSession
+import com.debtflow.core.domain.model.NormalizedRect
+import com.debtflow.core.domain.model.Obligation
+import com.debtflow.core.domain.model.Payment
+import com.debtflow.core.domain.model.PaymentSource
+import com.debtflow.core.domain.model.PaymentVerificationStatus
+import com.debtflow.core.domain.model.Person
+import com.debtflow.core.domain.model.SessionLedgerSummary
+import com.debtflow.core.domain.model.SplitComputationResult
+import com.debtflow.core.domain.model.SplitMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MainUiFormattingTest {
+    private val session = CollectionSession("S1", "Cơm trưa & trà sữa", "Phúc", 0)
+    private val people = listOf(
+        Person("P01", "Minh", listOf("Nguyễn Văn Minh"), 0), Person("P02", "Huy", createdAtMillis = 0),
+        Person("P03", "Lan", createdAtMillis = 0), Person("P04", "Vy", listOf("Trần Thị Vy"), 0)
+    )
+    private val obligations = listOf(
+        Obligation("O1", "S1", "P01", "Cơm", 45_000, 0), Obligation("O2", "S1", "P01", "Trà sữa", 30_000, 0),
+        Obligation("O3", "S1", "P02", "Cơm", 50_000, 0), Obligation("O4", "S1", "P03", "Cơm", 50_000, 0),
+        Obligation("O5", "S1", "P04", "Cơm", 40_000, 0)
+    )
+    private fun pay(id: String, amount: Long, sender: String, code: String) = Payment(id, "S1", amount, PaymentSource.NOTIFICATION,
+        "com.debtflow.app", "••42", code, sender, "Tiền cơm", receivedAtMillis = 0,
+        verificationStatus = PaymentVerificationStatus.VERIFIED_IN_SCOPE)
+    private val t3 = pay("T3", 50_000, "Lê Văn Thanh", "A81")
+    private val payments = listOf(pay("T1", 75_000, "Nguyễn Văn Minh", "A75"), pay("T2", 30_000, "Trần Thị Vy", "V30"), t3)
+    private fun link(id: String, payment: String, item: String, amount: Long) =
+        Allocation(id, payment, item, amount, 1, AllocationStatus.ACTIVE, 0)
+    private val seeded = listOf(link("a1", "T1", "O1", 45_000), link("a2", "T1", "O2", 30_000), link("a3", "T2", "O5", 30_000))
+
+    private fun summary(allocations: List<Allocation>): SessionLedgerSummary =
+        LedgerCalculator().calculate(session, people, obligations, payments, allocations)
+
+    @Test fun seedTotalsAndStatusLabels() {
+        val s = summary(seeded)
+        assertEquals(listOf(215_000L, 105_000L, 50_000L, 60_000L),
+            listOf(s.totalObligationsVnd, s.allocatedTotalVnd, s.pendingScopeUnallocatedVnd, s.groupRemainingVnd))
+        val labels = s.personSummaries.associate { it.person.displayName to MainUiFormatting.personStatus(it).text }
+        assertEquals("Đã đủ", labels["Minh"])
+        assertEquals("Chờ xác nhận", labels["Huy"])
+        assertEquals("Chờ xác nhận", labels["Lan"])
+        assertEquals("Còn 10.000đ", labels["Vy"])
+    }
+
+    @Test fun syntheticAllocationsPreserveExactRemainingBalances() {
+        val s = summary(seeded)
+        val synthetic = ReconcileInputs.syntheticAllocations(s)
+        assertEquals(s.allocatedTotalVnd, synthetic.sumOf { it.amountVnd })
+        assertTrue(synthetic.all { it.paymentId == ReconcileInputs.OTHER_PAYMENT_ID && it.status == AllocationStatus.ACTIVE })
+        val rebuilt = LedgerCalculator().calculate(session, people, ReconcileInputs.obligations(s),
+            payments + pay(ReconcileInputs.OTHER_PAYMENT_ID, 105_000, "x", "X"), synthetic)
+        val before = s.personSummaries.flatMap { it.obligations }.associate { it.obligation.id to it.remainingVnd }
+        val after = rebuilt.personSummaries.flatMap { it.obligations }.associate { it.obligation.id to it.remainingVnd }
+        assertEquals(before, after)
+        assertEquals(mapOf("O3" to 50_000L, "O4" to 50_000L, "O5" to 10_000L),
+            ReconcileInputs.openObligations(s).associate { it.obligation.id to it.remainingVnd })
+    }
+
+    @Test fun unassignedPaymentAsksHuyOrLan() {
+        val s = summary(seeded)
+        val result = ReconciliationEngine().reconcile(t3, s.personSummaries.map { it.person },
+            ReconcileInputs.obligations(s), ReconcileInputs.syntheticAllocations(s))
+        assertTrue(result.isAmbiguous)
+        assertEquals("Lê Văn Thanh chuyển 50.000đ trả hộ Huy hay Lan?", result.decisionQuestion)
+    }
+
+    @Test fun reassignHuyToLanCleanly() {
+        val own = link("a4", "T3", "O3", 50_000)
+        val s = summary(seeded + own)
+        assertEquals(60_000L, s.groupRemainingVnd)
+        // Engine preview: the payment's own 50k is held, so only Lan's open item is an exact match.
+        val preview = ReconciliationEngine().reconcile(t3.copy(assignedPersonId = null), s.personSummaries.map { it.person },
+            ReconcileInputs.obligations(s), ReconcileInputs.syntheticAllocations(s))
+        val exact = preview.candidates.filter { it.isExactMatch }
+        assertEquals(listOf("Lan"), exact.map { it.personName })
+        assertEquals(listOf(AllocationAssignment("O4", 50_000)), exact.single().assignments)
+        // One-tap target button: released own amount, holder excluded.
+        val targets = ReconcileInputs.openForReassign(s, listOf(own)).filter { it.obligation.personId != "P02" }
+            .groupBy { it.obligation.personId }
+        val lan = ReconcileInputs.fillAssignments(targets.getValue("P03"), t3.amountVnd)
+        assertEquals(listOf(AllocationAssignment("O4", 50_000)), lan)
+        val swapped = summary(seeded + own.copy(status = AllocationStatus.REVERSED) + link("a5", "T3", "O4", 50_000))
+        val remaining = swapped.personSummaries.associate { it.person.displayName to it.remainingVnd }
+        assertEquals(50_000L, remaining["Huy"])
+        assertEquals(0L, remaining["Lan"])
+        assertEquals(60_000L, swapped.groupRemainingVnd)
+    }
+
+    @Test fun fillAssignmentsNeverExceedsBudgetOrRow() {
+        val s = summary(seeded)
+        val rows = ReconcileInputs.openObligations(s)
+        assertEquals(listOf(AllocationAssignment("O3", 50_000), AllocationAssignment("O4", 20_000)),
+            ReconcileInputs.fillAssignments(rows, 70_000))
+    }
+
+    @Test fun equalSplitWithPayerIncluded() {
+        val draft = SplitDraft(payerName = "Phúc", mode = SplitMode.EQUAL, equalTotalText = "100000", equalNames = listOf("Minh", "Vy"))
+        val r = computeSplit(draft, people) as SplitComputationResult.Valid
+        assertEquals(listOf(33_334L, 33_333L, 33_333L), r.lines.map { it.amountVnd })
+        assertEquals(66_666L, r.collectibleTotalVnd)
+        val excluded = computeSplit(draft.copy(payerIncluded = false), people) as SplitComputationResult.Valid
+        assertEquals(100_000L, excluded.collectibleTotalVnd)
+        assertEquals(listOf("P01", "P04"), excluded.collectibleLines.map { it.personId })
+    }
+
+    @Test fun customSplitReportsDiff() {
+        val draft = SplitDraft(rows = listOf(SplitRow(personName = "Minh", amountText = "45000"), SplitRow(personName = "Vy", amountText = "40000")),
+            expectedTotalText = "90000")
+        val r = computeSplit(draft, people) as SplitComputationResult.ValidationError
+        assertEquals(-5_000L, r.diffVnd)
+    }
+
+    @Test fun parseVndInputAndFitGeometry() {
+        assertEquals(50_000L, MainUiFormatting.parseVndInput("50.000đ"))
+        assertNull(MainUiFormatting.parseVndInput("0"))
+        assertNull(MainUiFormatting.parseVndInput("99999999999999999999"))
+        val frame = ImageGeometry.fit(1000f, 500f, 4000f, 1000f) // letterboxed vertically
+        assertEquals(ImageFrame(0f, 125f, 1000f, 250f), frame)
+        assertEquals(ImageFrame(500f, 187.5f, 250f, 125f), ImageGeometry.map(NormalizedRect(0.5f, 0.25f, 0.75f, 0.75f), frame))
+    }
+}

@@ -1,0 +1,118 @@
+package com.debtflow.app.ui
+
+import com.debtflow.core.domain.model.Allocation
+import com.debtflow.core.domain.model.AllocationAssignment
+import com.debtflow.core.domain.model.AllocationStatus
+import com.debtflow.core.domain.model.MoneyVnd
+import com.debtflow.core.domain.model.NormalizedRect
+import com.debtflow.core.domain.model.Obligation
+import com.debtflow.core.domain.model.ObligationBalance
+import com.debtflow.core.domain.model.Payment
+import com.debtflow.core.domain.model.PaymentVerificationStatus
+import com.debtflow.core.domain.model.PersonBalanceSummary
+import com.debtflow.core.domain.model.PersonLedgerState
+import com.debtflow.core.domain.model.SessionLedgerSummary
+
+enum class Tone { Positive, Pending, Danger, Neutral }
+
+data class StatusLabel(val text: String, val tone: Tone)
+
+object MainUiFormatting {
+    fun personStatus(ps: PersonBalanceSummary): StatusLabel = when (ps.state) {
+        PersonLedgerState.SETTLED -> StatusLabel("Đã đủ", Tone.Positive)
+        PersonLedgerState.AMBIGUOUS_PENDING -> StatusLabel("Chờ xác nhận", Tone.Pending)
+        PersonLedgerState.OWING -> StatusLabel("Còn ${MoneyVnd.formatVnd(ps.remainingVnd)}", Tone.Danger)
+        PersonLedgerState.OVERPAID_SURPLUS -> StatusLabel("Dư ${MoneyVnd.formatVnd(ps.surplusVnd)}", Tone.Pending)
+    }
+
+    fun paymentStatus(payment: Payment, hasActiveAllocations: Boolean): StatusLabel = when (payment.verificationStatus) {
+        PaymentVerificationStatus.PENDING_REVIEW -> StatusLabel("Chờ kiểm", Tone.Pending)
+        PaymentVerificationStatus.VERIFIED_IN_SCOPE -> when {
+            payment.isOverpaymentSurplus -> StatusLabel("Trả dư", Tone.Pending)
+            hasActiveAllocations -> StatusLabel("Đã phân bổ", Tone.Positive)
+            else -> StatusLabel("Chờ gán", Tone.Pending)
+        }
+        PaymentVerificationStatus.OUT_OF_SCOPE -> StatusLabel("Ngoài đợt", Tone.Neutral)
+        PaymentVerificationStatus.DUPLICATE_MERGED -> StatusLabel("Đã gộp", Tone.Neutral)
+        PaymentVerificationStatus.REVERSED -> StatusLabel("Đã hủy", Tone.Danger)
+    }
+
+    /** Digits-only VND input ("50.000", "50000đ") -> 50000; null when empty, zero or overflowing. */
+    fun parseVndInput(text: String): Long? =
+        text.filter(Char::isDigit).takeIf { it.isNotEmpty() && it.length <= 15 }?.toLongOrNull()?.takeIf { it > 0 }
+}
+
+/**
+ * Builds ReconciliationEngine inputs from a [SessionLedgerSummary] alone. Every already-allocated amount is
+ * represented as one synthetic ACTIVE allocation owned by "__other__", so remaining balances are exact.
+ * For an already-allocated payment, its own allocations are therefore treated as holding the amount, which
+ * lets the engine suggest OTHER people's open obligations for a reassignment (e.g. Huy -> Lan).
+ */
+object ReconcileInputs {
+    const val OTHER_PAYMENT_ID = "__other__"
+
+    fun obligations(summary: SessionLedgerSummary): List<Obligation> =
+        summary.personSummaries.flatMap { ps -> ps.obligations.map { it.obligation } }
+
+    fun syntheticAllocations(summary: SessionLedgerSummary): List<Allocation> =
+        summary.personSummaries.flatMap { it.obligations }.filter { it.allocatedVnd > 0 }.map { ob ->
+            Allocation(
+                id = "alloc-${ob.obligation.id}", paymentId = OTHER_PAYMENT_ID, obligationId = ob.obligation.id,
+                amountVnd = ob.allocatedVnd, version = 1, status = AllocationStatus.ACTIVE, createdAtMillis = 0
+            )
+        }
+
+    fun openObligations(summary: SessionLedgerSummary): List<ObligationBalance> =
+        summary.personSummaries.flatMap { it.obligations }.filter { it.remainingVnd > 0 }
+
+    /**
+     * Open rows for a reassignment preview: other payments' allocations still count, but the amounts this payment
+     * currently holds are released back (it is about to be reversed atomically by reassignPayment).
+     */
+    fun openForReassign(summary: SessionLedgerSummary, own: List<Allocation>): List<ObligationBalance> {
+        val held = own.filter { it.status == AllocationStatus.ACTIVE }.groupBy { it.obligationId }
+            .mapValues { (_, rows) -> MoneyVnd.safeSumVnd(rows.map { it.amountVnd }) }
+        return summary.personSummaries.flatMap { it.obligations }.map { ob ->
+            val released = held[ob.obligation.id] ?: 0L
+            ob.copy(
+                allocatedVnd = MoneyVnd.safeSubVnd(ob.allocatedVnd, released),
+                remainingVnd = MoneyVnd.safeAddVnd(ob.remainingVnd, released)
+            )
+        }.filter { it.remainingVnd > 0 }
+    }
+
+    /** Fills rows in order up to [budgetVnd]; never assigns more than a row's remaining amount. */
+    fun fillAssignments(rows: List<ObligationBalance>, budgetVnd: Long): List<AllocationAssignment> {
+        var left = budgetVnd
+        val result = mutableListOf<AllocationAssignment>()
+        for (row in rows) {
+            if (left <= 0) break
+            val amount = minOf(left, row.remainingVnd)
+            if (amount > 0) {
+                result += AllocationAssignment(row.obligation.id, amount)
+                left = MoneyVnd.safeSubVnd(left, amount)
+            }
+        }
+        return result
+    }
+}
+
+data class ImageFrame(val left: Float, val top: Float, val width: Float, val height: Float)
+
+object ImageGeometry {
+    /** Where an image of [imageW]x[imageH] lands inside a container when drawn with ContentScale.Fit. */
+    fun fit(containerW: Float, containerH: Float, imageW: Float, imageH: Float): ImageFrame {
+        if (imageW <= 0f || imageH <= 0f) return ImageFrame(0f, 0f, 0f, 0f)
+        val scale = minOf(containerW / imageW, containerH / imageH)
+        val w = imageW * scale
+        val h = imageH * scale
+        return ImageFrame((containerW - w) / 2f, (containerH - h) / 2f, w, h)
+    }
+
+    fun map(rect: NormalizedRect, frame: ImageFrame): ImageFrame = ImageFrame(
+        frame.left + rect.left * frame.width,
+        frame.top + rect.top * frame.height,
+        (rect.right - rect.left) * frame.width,
+        (rect.bottom - rect.top) * frame.height
+    )
+}

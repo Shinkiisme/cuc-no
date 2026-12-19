@@ -33,7 +33,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core:domain"))
-    implementation(libs.room.runtime)
+    api(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.kotlinx.serialization.json)

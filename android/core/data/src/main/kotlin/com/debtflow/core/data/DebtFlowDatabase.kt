@@ -133,4 +133,9 @@ abstract class DebtFlowDatabase : RoomDatabase() {
     abstract fun ledgerDao(): LedgerDao
     abstract fun notificationDao(): NotificationDao
     abstract fun templateDao(): TemplateDao
+
+    companion object {
+        fun create(context: android.content.Context, dbName: String = "debtflow.db"): DebtFlowDatabase =
+            Room.databaseBuilder(context.applicationContext, DebtFlowDatabase::class.java, dbName).build()
+    }
 }
