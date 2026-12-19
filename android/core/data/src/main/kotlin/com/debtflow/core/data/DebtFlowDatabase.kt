@@ -1,0 +1,136 @@
+package com.debtflow.core.data
+
+import androidx.room.*
+import com.debtflow.core.domain.model.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+
+@Entity(tableName = "people", primaryKeys = ["id"])
+data class PersonEntity(@Embedded val value: Person)
+
+@Entity(tableName = "sessions", primaryKeys = ["id"])
+data class CollectionSessionEntity(@Embedded val value: CollectionSession)
+
+@Entity(tableName = "obligations", primaryKeys = ["id"], indices = [Index("sessionId"), Index("personId")],
+    foreignKeys = [
+        ForeignKey(CollectionSessionEntity::class, ["id"], ["sessionId"]),
+        ForeignKey(PersonEntity::class, ["id"], ["personId"])
+    ])
+data class ObligationEntity(@Embedded val value: Obligation)
+
+@Entity(tableName = "payments", primaryKeys = ["id"],
+    indices = [Index("sessionId"), Index("bankPackage", "accountMask", "txnCode", unique = true), Index("amountVnd")],
+    foreignKeys = [ForeignKey(CollectionSessionEntity::class, ["id"], ["sessionId"])])
+data class PaymentEntity(@Embedded val value: Payment)
+
+@Entity(tableName = "allocations", primaryKeys = ["id"],
+    indices = [Index("paymentId", "version"), Index("obligationId")],
+    foreignKeys = [
+        ForeignKey(PaymentEntity::class, ["id"], ["paymentId"]),
+        ForeignKey(ObligationEntity::class, ["id"], ["obligationId"])
+    ])
+data class AllocationEntity(@Embedded val value: Allocation)
+
+@Entity(tableName = "processed_actions")
+data class ProcessedActionEntity(@PrimaryKey val actionId: String)
+
+@Entity(tableName = "ledger_events", primaryKeys = ["id"], indices = [Index("sessionId")])
+data class LedgerEventEntity(@Embedded val value: LedgerEvent)
+
+@Entity(tableName = "reminder_drafts", primaryKeys = ["id"], indices = [Index("sessionId")])
+data class ReminderDraftEntity(@Embedded val value: ReminderDraft)
+
+@Entity(tableName = "face_templates", indices = [Index("personId"), Index("modelVersion")],
+    foreignKeys = [ForeignKey(PersonEntity::class, ["id"], ["personId"])])
+data class FaceTemplateEntity(
+    @PrimaryKey val id: String, val personId: String, val modelVersion: String,
+    val encryptedEmbedding: ByteArray, val createdAtMillis: Long
+)
+
+@Entity(tableName = "notification_drafts", primaryKeys = ["id"], indices = [
+    Index("notificationKey", unique = true), Index("bankPackage", "accountMask", "txnCode"), Index("amountVnd")
+])
+data class NotificationDraftEntity(@Embedded val value: NotificationDraft)
+
+class AliasConverter {
+    @TypeConverter fun encode(aliases: List<String>): String = Json.encodeToString(aliases)
+    @TypeConverter fun decode(data: String): List<String> = Json.decodeFromString(data)
+}
+
+@Dao
+interface LedgerDao {
+    @Upsert suspend fun save(person: PersonEntity)
+    @Insert suspend fun insert(session: CollectionSessionEntity)
+    @Insert suspend fun insertItems(items: List<ObligationEntity>)
+    @Insert suspend fun insert(payment: PaymentEntity)
+    @Update suspend fun update(payment: PaymentEntity)
+    @Insert suspend fun insertAllocations(links: List<AllocationEntity>)
+    @Insert suspend fun insert(action: ProcessedActionEntity)
+    @Insert suspend fun insert(event: LedgerEventEntity)
+    @Insert suspend fun insert(reminder: ReminderDraftEntity)
+
+    @Query("SELECT * FROM people ORDER BY createdAtMillis, id") fun people(): Flow<List<PersonEntity>>
+    @Query("SELECT * FROM people WHERE id=:id") suspend fun person(id: String): PersonEntity?
+    @Query("SELECT * FROM people WHERE id IN (SELECT personId FROM obligations WHERE sessionId=:sessionId UNION SELECT assignedPersonId FROM payments WHERE sessionId=:sessionId) ORDER BY createdAtMillis, id")
+    suspend fun participants(sessionId: String): List<PersonEntity>
+    @Query("SELECT * FROM sessions ORDER BY createdAtMillis DESC") fun sessions(): Flow<List<CollectionSessionEntity>>
+    @Query("SELECT * FROM sessions WHERE id=:id") suspend fun session(id: String): CollectionSessionEntity?
+    @Query("UPDATE sessions SET revision=:revision WHERE id=:id") suspend fun revise(id: String, revision: Long)
+    @Query("SELECT EXISTS(SELECT 1 FROM processed_actions WHERE actionId=:id)") suspend fun processed(id: String): Boolean
+    @Query("SELECT * FROM obligations WHERE sessionId=:sessionId ORDER BY createdAtMillis, rowid")
+    suspend fun items(sessionId: String): List<ObligationEntity>
+    @Query("SELECT * FROM payments WHERE sessionId=:sessionId") suspend fun payments(sessionId: String): List<PaymentEntity>
+    @Query("SELECT * FROM payments WHERE id=:id") suspend fun payment(id: String): PaymentEntity?
+    @Query("SELECT * FROM allocations WHERE paymentId IN (SELECT id FROM payments WHERE sessionId=:sessionId)")
+    suspend fun allocations(sessionId: String): List<AllocationEntity>
+    @Query("UPDATE allocations SET status='REVERSED', reversedAtMillis=:time WHERE paymentId=:id AND status='ACTIVE'")
+    suspend fun reverse(id: String, time: Long)
+    @Query("SELECT * FROM ledger_events WHERE sessionId=:sessionId ORDER BY rowid DESC")
+    fun events(sessionId: String): Flow<List<LedgerEventEntity>>
+    @Query("SELECT * FROM reminder_drafts WHERE sessionId=:sessionId ORDER BY rowid DESC")
+    fun reminders(sessionId: String): Flow<List<ReminderDraftEntity>>
+    @Query("UPDATE reminder_drafts SET isInvalidated=1 WHERE sessionId=:sessionId")
+    suspend fun invalidate(sessionId: String)
+}
+
+@Dao
+interface NotificationDao {
+    @Insert suspend fun insert(row: NotificationDraftEntity)
+    @Update suspend fun update(row: NotificationDraftEntity)
+    @Query("SELECT * FROM notification_drafts WHERE status='PENDING' ORDER BY receivedAtMillis DESC")
+    fun pending(): Flow<List<NotificationDraftEntity>>
+    @Query("SELECT * FROM notification_drafts WHERE notificationKey=:key")
+    suspend fun byKey(key: String): NotificationDraftEntity?
+    @Query("SELECT * FROM notification_drafts WHERE id=:id") suspend fun draft(id: String): NotificationDraftEntity?
+    @Query("SELECT * FROM payments WHERE bankPackage IS :bank AND accountMask IS :mask AND txnCode=:code")
+    suspend fun payment(bank: String?, mask: String?, code: String): PaymentEntity?
+    @Query("SELECT * FROM notification_drafts WHERE bankPackage=:bank AND accountMask IS :mask AND txnCode=:code AND dedupStatus!='CONFLICT' ORDER BY rowid LIMIT 1")
+    suspend fun matching(bank: String, mask: String?, code: String): NotificationDraftEntity?
+    @Query("""SELECT EXISTS(
+        SELECT 1 FROM payments WHERE amountVnd=:amount AND senderName IS :sender COLLATE NOCASE
+          AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000
+        UNION ALL SELECT 1 FROM notification_drafts WHERE amountVnd=:amount AND senderName IS :sender COLLATE NOCASE
+          AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000)""")
+    suspend fun near(amount: Long, sender: String?, time: Long): Boolean
+}
+
+data class TemplateCount(val personId: String, val count: Int)
+
+@Dao
+interface TemplateDao {
+    @Insert suspend fun insert(row: FaceTemplateEntity)
+    @Query("DELETE FROM face_templates WHERE personId=:id") suspend fun delete(id: String): Int
+    @Query("SELECT * FROM face_templates WHERE modelVersion=:model") suspend fun templates(model: String): List<FaceTemplateEntity>
+    @Query("SELECT personId, COUNT(*) AS count FROM face_templates GROUP BY personId") fun counts(): Flow<List<TemplateCount>>
+}
+
+@Database(entities = [PersonEntity::class, CollectionSessionEntity::class, ObligationEntity::class,
+    PaymentEntity::class, AllocationEntity::class, ProcessedActionEntity::class, LedgerEventEntity::class,
+    ReminderDraftEntity::class, FaceTemplateEntity::class, NotificationDraftEntity::class],
+    version = 1, exportSchema = false)
+@TypeConverters(AliasConverter::class)
+abstract class DebtFlowDatabase : RoomDatabase() {
+    abstract fun ledgerDao(): LedgerDao
+    abstract fun notificationDao(): NotificationDao
+    abstract fun templateDao(): TemplateDao
+}

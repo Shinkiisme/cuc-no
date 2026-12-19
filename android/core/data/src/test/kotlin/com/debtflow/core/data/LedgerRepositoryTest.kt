@@ -1,0 +1,191 @@
+package com.debtflow.core.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.debtflow.core.domain.model.*
+import com.debtflow.core.domain.repository.MutationResult.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import javax.crypto.KeyGenerator
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class LedgerRepositoryTest {
+    private lateinit var db: DebtFlowDatabase
+    private lateinit var repo: LedgerRepositoryImpl
+    private lateinit var session: CollectionSession
+    private val huy = listOf(AllocationAssignment("O3", 50000))
+    private val lan = listOf(AllocationAssignment("O4", 50000))
+
+    @Before fun setup() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), DebtFlowDatabase::class.java).build()
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        repo = LedgerRepositoryImpl(db, AesTemplateCipher(key))
+        session = runBlocking { repo.seedPhucDemoScenario() }
+    }
+
+    @After fun close() = db.close()
+
+    private suspend fun summary() = repo.observeSessionSummary("S1").first()!!
+    private fun credit(key: String, code: String? = "A81", amount: Long = 50000, name: String = "Lê Văn Thanh") =
+        ParsedBankCredit("com.debtflow.app", "••42", code, amount, name,
+            receivedAtMillis = session.createdAtMillis, notificationKey = key)
+
+    @Test fun seedIsIdempotent() = runBlocking {
+        assertEquals(session, repo.seedPhucDemoScenario())
+        assertEquals(4, repo.observePeople().first().size)
+        assertEquals(5, db.ledgerDao().items("S1").size)
+        assertEquals(3, db.ledgerDao().payments("S1").size)
+        val s = summary()
+        assertEquals(215000L, s.totalObligationsVnd)
+        assertEquals(105000L, s.allocatedTotalVnd)
+        assertEquals(50000L, s.pendingScopeUnallocatedVnd)
+        assertEquals(60000L, s.groupRemainingVnd)
+        assertEquals("T3", s.unassignedInScopePayments.single().id)
+        assertEquals(10000L, s.personSummaries.last().remainingVnd)
+        assertTrue(repo.observePendingNotificationDrafts().first().isEmpty())
+    }
+
+    @Test fun doubleTapAndStale() = runBlocking {
+        assertTrue(repo.confirmAllocations("S1", "T3", huy, session.revision, "x") is Success)
+        assertEquals(AlreadyProcessed("x"), repo.confirmAllocations("S1","T3",huy,session.revision,"x"))
+        assertEquals(RevisionConflict(session.revision,session.revision+1),
+            repo.reassignPayment("S1","T3",lan,session.revision,"y"))
+        assertEquals(1, db.ledgerDao().allocations("S1").count { it.value.paymentId == "T3" })
+    }
+
+    @Test fun reassignAndUndo() = runBlocking {
+        val payment = db.ledgerDao().payment("T3")
+        for (person in listOf("P01", "P02", "P03"))
+            assertTrue(repo.generateReminderDraft("S1",person) is ValidationError)
+        val assigned = repo.confirmAllocations("S1","T3",huy,session.revision,"a") as Success
+        assertEquals(60000L, assigned.value.groupRemainingVnd)
+        assertEquals(0L, assigned.value.personSummaries[1].remainingVnd)
+        val changed = repo.reassignPayment("S1","T3",lan,assigned.newRevision,"b") as Success
+        assertEquals(60000L, changed.value.groupRemainingVnd)
+        assertEquals(50000L, changed.value.personSummaries[1].remainingVnd)
+        assertEquals(0L, changed.value.personSummaries[2].remainingVnd)
+        val history = db.ledgerDao().allocations("S1").map { it.value }.filter { it.paymentId == "T3" }
+        val old = history.single { it.status == AllocationStatus.REVERSED }
+        val new = history.single { it.status == AllocationStatus.ACTIVE }
+        assertNotNull(old.reversedAtMillis)
+        assertEquals(old.id, new.replacesAllocationId)
+        assertEquals(old.version + 1, new.version)
+        val undone = repo.undoPaymentAllocations("S1","T3",changed.newRevision,"c") as Success
+        assertEquals(60000L, undone.value.groupRemainingVnd)
+        assertEquals(50000L, undone.value.pendingScopeUnallocatedVnd)
+        assertEquals(2, undone.value.personSummaries.count { it.state == PersonLedgerState.AMBIGUOUS_PENDING })
+        assertEquals(payment, db.ledgerDao().payment("T3"))
+        assertEquals(3, db.ledgerDao().payments("S1").size)
+        assertEquals(4, repo.observeLedgerEvents("S1").first().size)
+    }
+
+    @Test fun remindersArePrivateAndInvalidated() = runBlocking {
+        val draft = (repo.generateReminderDraft("S1","P04") as Success).value
+        assertTrue(draft.messageText.contains("10.000đ") && draft.messageText.contains(session.title))
+        for (secret in listOf("Minh","Huy","Lan","Thanh","50.000","75.000","T3"))
+            assertFalse(draft.messageText.contains(secret))
+        repo.confirmAllocations("S1","T3",huy,session.revision,"x")
+        assertTrue(repo.observeReminderDrafts("S1").first().single().isInvalidated)
+    }
+
+    @Test fun minhCombinedNotDuplicated() = runBlocking {
+        val a = credit("minh","A75",75000,"Nguyễn Văn Minh")
+        for (key in listOf("minh", "minh-update"))
+            assertEquals("T1", repo.ingestNotificationCredit(a.copy(notificationKey = key)).linkedPaymentId)
+        assertEquals("T1",repo.createManualOrPastedPayment("S1",75000,PaymentSource.PASTE,
+            a.bankPackage,a.accountMask,a.txnCode,a.senderName).id)
+        assertEquals(1, db.ledgerDao().payments("S1").count { it.value.txnCode == "A75" })
+        assertEquals(2, db.ledgerDao().allocations("S1").count { it.value.paymentId == "T1" })
+        assertEquals(0L, summary().personSummaries.first().remainingVnd)
+    }
+
+    @Test fun notificationDedup() = runBlocking {
+        val linked = repo.ingestNotificationCredit(credit("a"))
+        assertEquals(linked, repo.ingestNotificationCredit(credit("a")))
+        assertEquals("T3", linked.linkedPaymentId)
+        assertEquals(DedupStatus.LINKED_TO_PAYMENT, repo.ingestNotificationCredit(credit("update")).dedupStatus)
+        assertEquals(DedupStatus.CONFLICT, repo.ingestNotificationCredit(credit("conflict",amount=51000)).dedupStatus)
+        assertEquals(DedupStatus.CONFLICT, repo.ingestNotificationCredit(credit("wrong-sender",name="Lan")).dedupStatus)
+        val unique = repo.ingestNotificationCredit(credit("other","A82"))
+        assertEquals(DedupStatus.UNIQUE, unique.dedupStatus)
+        assertEquals(unique, repo.ingestNotificationCredit(credit("other-update","A82")))
+        assertEquals(DedupStatus.CONFLICT, repo.ingestNotificationCredit(credit("other-conflict","A82",51000)).dedupStatus)
+        assertEquals(DedupStatus.SUSPECT_DUPLICATE, repo.ingestNotificationCredit(credit("unknown",null)).dedupStatus)
+        assertEquals(3, db.ledgerDao().payments("S1").size)
+    }
+
+    @Test fun manualDuplicateResolution() = runBlocking {
+        val a = repo.ingestNotificationCredit(credit("a", null))
+        val b = repo.ingestNotificationCredit(credit("b", null))
+        assertNotEquals(a.id, b.id)
+        assertTrue(repo.resolveSuspectDuplicate(a.id,"T3") is Success)
+        assertTrue(repo.resolveSuspectDuplicate(a.id,"T3") is AlreadyProcessed)
+        val result = repo.resolveSuspectDuplicate(b.id,null,"S1") as Success
+        assertEquals(PaymentVerificationStatus.PENDING_REVIEW, result.value!!.verificationStatus)
+        assertEquals(60000L, summary().groupRemainingVnd)
+        assertEquals(4, db.ledgerDao().payments("S1").size)
+        assertTrue(repo.observePendingNotificationDrafts().first().isEmpty())
+    }
+
+    @Test fun validationAndRollback() = runBlocking {
+        for (parts in listOf(listOf(AllocationAssignment("O3",0)), huy + lan, listOf(AllocationAssignment("O5",11000)))) {
+            assertTrue(repo.confirmAllocations("S1","T3",parts,session.revision,"x") is ValidationError)
+        }
+        val p = repo.createManualOrPastedPayment("S1",50000)
+        val revision = summary().session.revision
+        assertTrue(repo.confirmAllocations("S1",p.id,huy,revision,"x") is ValidationError)
+        val confirmed = repo.confirmAllocations("S1","T3",huy,revision,"x") as Success
+        assertTrue(repo.reassignPayment("S1","T3",huy+lan,confirmed.newRevision,"bad") is ValidationError)
+        assertEquals(confirmed.value, summary())
+    }
+
+    @Test fun deleteOnlyFaceRows() = runBlocking {
+        val before = summary()
+        val links = db.ledgerDao().allocations("S1")
+        val payments = db.ledgerDao().payments("S1")
+        val record = repo.saveFaceTemplate("P01","m",floatArrayOf(1f,2f))
+        assertEquals(record, repo.getAllFaceTemplates("m").single())
+        assertTrue(db.templateDao().templates("m").single().encryptedEmbedding.size > 8)
+        assertEquals(1, repo.deleteFaceTemplatesForPerson("P01"))
+        assertTrue(repo.getAllFaceTemplates("m").isEmpty())
+        assertEquals(before,summary())
+        assertEquals(links, db.ledgerDao().allocations("S1"))
+        assertEquals(payments, db.ledgerDao().payments("S1"))
+        assertNotNull(db.ledgerDao().person("P01"))
+    }
+
+    @Test fun aggregateOverflowRollsBackNewPeopleAndItems() = runBlocking {
+        val before = summary()
+        val line = SplitAllocationLine("new","An",false,"Vé",Long.MAX_VALUE)
+        assertTrue(repo.addObligationsToSession("S1", listOf(line),session.revision,"add") is ValidationError)
+        assertEquals(before,summary())
+        assertNull(db.ledgerDao().person("new"))
+        assertTrue(repo.addObligationsToSession("S1", listOf(line.copy(amountVnd = 1)),session.revision,"add") is Success)
+    }
+
+    @Test fun recheckWhenManualEntryArrivesBeforeConfirmation() = runBlocking {
+        val draft = repo.ingestNotificationCredit(credit("new","A82"))
+        val manual = repo.createManualOrPastedPayment("S1",draft.amountVnd,PaymentSource.MANUAL,
+            draft.bankPackage,draft.accountMask,draft.txnCode,draft.senderName)
+        assertTrue(repo.resolveSuspectDuplicate(draft.id,null,"S1") is ValidationError)
+        assertTrue(repo.resolveSuspectDuplicate(draft.id,manual.id) is Success)
+        assertEquals(1, db.ledgerDao().payments("S1").count { it.value.txnCode == "A82" })
+    }
+
+    @Test fun scopeAndSurplus() = runBlocking {
+        val payment = repo.createManualOrPastedPayment("S1",20000)
+        val start = summary()
+        val verified = repo.verifyPaymentInScope("S1",payment.id,start.session.revision,"scope",true,"P01") as Success
+        assertEquals(60000L,summary().groupRemainingVnd)
+        assertEquals(20000L,summary().personSummaries.first().surplusVnd)
+        assertTrue(repo.markPaymentOutOfScope("S1",payment.id,verified.newRevision,"outside") is Success)
+        assertEquals(0L,summary().overpaymentSurplusVnd)
+        assertEquals(60000L,summary().groupRemainingVnd)
+    }
+}

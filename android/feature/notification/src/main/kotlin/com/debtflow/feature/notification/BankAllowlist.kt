@@ -1,0 +1,59 @@
+package com.debtflow.feature.notification
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.debtflow.core.domain.model.BankAppConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Explicit opt-in set of banking apps whose notifications may be read. Persisted locally. */
+class BankAllowlist(
+    private val prefs: SharedPreferences,
+    val banks: List<BankAppConfig> = DEFAULT_BANKS
+) {
+    private val _enabled = MutableStateFlow(load())
+    val enabledPackages: StateFlow<Set<String>> = _enabled.asStateFlow()
+
+    private fun load(): Set<String> =
+        prefs.getStringSet(KEY_ENABLED, null)?.toSet()
+            ?: banks.filter { it.enabledByDefault }.map { it.packageName }.toSet()
+
+    private fun save(set: Set<String>) {
+        prefs.edit().putStringSet(KEY_ENABLED, HashSet(set)).apply()
+        _enabled.value = set
+    }
+
+    fun isAllowed(packageName: String?): Boolean = packageName != null && packageName in _enabled.value
+
+    fun setEnabled(packageName: String, enabled: Boolean) {
+        if (banks.none { it.packageName == packageName }) return
+        save(if (enabled) _enabled.value + packageName else _enabled.value - packageName)
+    }
+
+    /** User-initiated "enable all supported apps". */
+    fun enableAllDefaults() = save(banks.map { it.packageName }.toSet())
+
+    fun clearAll() = save(emptySet())
+
+    companion object {
+        const val PREFS_NAME = "debtflow_bank_allowlist"
+        private const val KEY_ENABLED = "enabled_packages"
+
+        const val DEMO_BANK_PACKAGE = "com.debtflow.app"
+
+        val DEFAULT_BANKS = listOf(
+            BankAppConfig("com.VCB", "Vietcombank"),
+            BankAppConfig("vn.com.techcombank.bb.app", "Techcombank"),
+            BankAppConfig("com.mbmobile", "MB Bank"),
+            BankAppConfig("com.vnpay.bidv", "BIDV"),
+            BankAppConfig("mobile.acb.com.vn", "ACB"),
+            BankAppConfig("com.vnpay.vpbankonline", "VPBank"),
+            BankAppConfig("com.mservice.momotransfer", "MoMo"),
+            BankAppConfig(DEMO_BANK_PACKAGE, "DebtFlow Demo Bank")
+        )
+
+        fun fromContext(context: Context): BankAllowlist =
+            BankAllowlist(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+    }
+}
