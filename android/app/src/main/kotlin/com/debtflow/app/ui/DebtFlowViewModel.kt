@@ -34,7 +34,6 @@ import com.debtflow.core.domain.model.SplitComputationResult
 import com.debtflow.core.domain.model.SplitItemInput
 import com.debtflow.core.domain.model.SplitMode
 import com.debtflow.core.domain.model.SplitParticipant
-import com.debtflow.core.domain.model.TextLineRole
 import com.debtflow.core.domain.repository.MutationResult
 import com.debtflow.feature.face.EnrollmentResult
 import com.debtflow.feature.face.FaceMatcher
@@ -46,6 +45,14 @@ import com.debtflow.feature.notification.NotificationRuntime
 import com.debtflow.feature.notification.NotificationSimulator
 import com.debtflow.feature.notification.RawNotificationFields
 import com.debtflow.feature.notification.VietnameseBankNotificationParser
+import java.io.IOException
+import java.io.Serializable
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,7 +65,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -67,14 +73,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.Serializable
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.UUID
-import kotlin.math.ceil
-import kotlin.math.max
 
 data class SessionData(
     val summary: SessionLedgerSummary,
@@ -117,6 +115,23 @@ data class PhotoState(
 ) {
     val participants: List<String>
         get() = (assignments.values + extras).map(String::trim).filter(String::isNotEmpty).distinctBy { it.lowercase() }
+}
+
+/** One person's bowl before and after a payment; both are shares of what they owed in full. */
+data class PaidBowl(val person: Person, val before: Float, val after: Float, val remainingVnd: Long)
+data class PaidMoment(val bowls: List<PaidBowl>, val amountVnd: Long, val allClear: Boolean)
+
+fun paidMoment(summary: SessionLedgerSummary, assignments: List<AllocationAssignment>): PaidMoment? {
+    val paid = assignments.associate { it.obligationId to it.amountVnd }
+    val bowls = summary.personSummaries.mapNotNull { ps ->
+        val amount = ps.obligations.sumOf { paid[it.obligation.id] ?: 0L }
+        if (amount <= 0 || ps.totalOwedVnd <= 0) return@mapNotNull null
+        val left = (ps.remainingVnd - amount).coerceAtLeast(0)
+        PaidBowl(ps.person, ps.remainingVnd.toFloat() / ps.totalOwedVnd, left.toFloat() / ps.totalOwedVnd, left)
+    }
+    if (bowls.isEmpty()) return null
+    val amount = paid.values.sum()
+    return PaidMoment(bowls, amount, allClear = summary.personSummaries.sumOf { it.remainingVnd } <= amount)
 }
 
 /** Resolves typed names to saved people (name or alias); unknown names get one fresh id per call site. */
@@ -259,8 +274,12 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
         repository.markPaymentOutOfScope(payment.sessionId, payment.id, data.revision, action)
     }
 
+    private val _paid = MutableStateFlow<PaidMoment?>(null)
+    val paid: StateFlow<PaidMoment?> = _paid.asStateFlow()
+    fun paidShown() { _paid.value = null }
+
     fun confirmAllocations(data: SessionData, payment: Payment, assignments: List<AllocationAssignment>, onDone: () -> Unit) =
-        mutate("Đã xác nhận phân bổ", onDone) { action ->
+        mutate("Đã xác nhận phân bổ", { _paid.value = paidMoment(data.summary, assignments); onDone() }) { action ->
             repository.confirmAllocations(payment.sessionId, payment.id, assignments, data.revision, action)
         }
 

@@ -1,16 +1,17 @@
 DebtFlow dùng các thành phần nguồn mở sau. Cảm ơn các tác giả.
 
-- Nunito (phông chữ): SIL Open Font License 1.1
+- Phudu, Be Vietnam Pro (phông chữ): SIL Open Font License 1.1
 - YuNet (tìm khuôn mặt): MIT License
 - SFace (so khuôn mặt), OpenCV, AndroidX, Jetpack Compose, Kotlin, kotlinx: Apache License 2.0
 
-======== Nunito ========
+======== Phudu, Be Vietnam Pro ========
 
-Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Copyright 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro),
+Copyright 2022 The Phudu Project Authors (https://github.com/duongtrtype/DTPhudu)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
@@ -99,7 +100,6 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-
 
 ======== YuNet ========
 

@@ -59,6 +59,19 @@ class MainUiFormattingTest {
         assertEquals("Còn 10.000đ", labels["Vy"])
     }
 
+    @Test fun paidMomentShowsTheBowlBeforeAndAfter() {
+        val s = summary(seeded)
+        val full = paidMoment(s, listOf(AllocationAssignment("O3", 50_000)))!!
+        assertEquals(listOf("Huy", 1f, 0f, 0L), full.bowls.single().let { listOf(it.person.displayName, it.before, it.after, it.remainingVnd) })
+        assertEquals(false, full.allClear)
+        val part = paidMoment(s, listOf(AllocationAssignment("O4", 20_000), AllocationAssignment("O5", 10_000)))!!
+        assertEquals(listOf(30_000L, 0L), part.bowls.map { it.remainingVnd })
+        assertEquals(0.6f, part.bowls.first().after, 0.001f)
+        val all = listOf("O3" to 50_000L, "O4" to 50_000L, "O5" to 10_000L).map { AllocationAssignment(it.first, it.second) }
+        assertTrue(paidMoment(s, all)!!.allClear)
+        assertNull(paidMoment(s, emptyList()))
+    }
+
     @Test fun syntheticAllocationsPreserveExactRemainingBalances() {
         val s = summary(seeded)
         val synthetic = ReconcileInputs.syntheticAllocations(s)

@@ -53,6 +53,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
@@ -67,29 +69,34 @@ import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.ChoiceChip
+import com.debtflow.app.ui.components.Dishes
 import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.LabeledAmount
+import com.debtflow.app.ui.components.LazySusan
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
-import com.debtflow.app.ui.components.PersonDisc
+import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.PersonPicker
 import com.debtflow.app.ui.components.RemovableChip
-import com.debtflow.app.ui.components.ScreenTitle
+import com.debtflow.app.ui.components.RollingMoney
+import com.debtflow.app.ui.components.Seat
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.Segmented
-import com.debtflow.app.ui.components.ShareBar
+import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.TableArt
+import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
-import com.debtflow.app.ui.components.memberHue
-import com.debtflow.app.ui.components.screenPadding
+import com.debtflow.app.ui.components.memberDish
 import com.debtflow.app.ui.computeSplit
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.CardShape
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.MintGlow
+import com.debtflow.app.ui.theme.Leaf
 import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.Porcelain
 import com.debtflow.app.ui.theme.Sun
 import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.TabularNumbers
@@ -106,13 +113,18 @@ import com.debtflow.core.domain.model.TextLineRole
 fun CreateSessionScreen(vm: DebtFlowViewModel, nav: AppNavigator, onSaved: () -> Unit) {
     val tab by vm.createTab.collectAsStateWithLifecycle()
     val labels = listOf("Chọn ảnh", "Dán chữ", "Chia tiền")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Tạo đơn")
-        Segmented(labels, tab, vm::setCreateTab)
-        when (tab) {
-            0 -> PhotoTab(vm, nav)
-            1 -> TextTab(vm)
-            else -> SplitTab(vm, onSaved)
+    SheetScreen(header = {
+        TableTitle("Tạo đơn", Modifier.padding(bottom = 14.dp), subtitle = "Ai ăn gì, ai ứng tiền?", art = TableArt.Chopsticks)
+        Segmented(labels, tab, track = Porcelain.copy(alpha = 0.82f), onSelect = vm::setCreateTab)
+    }) {
+        item(key = tab) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (tab) {
+                    0 -> PhotoTab(vm, nav)
+                    1 -> TextTab(vm)
+                    else -> SplitTab(vm, onSaved)
+                }
+            }
         }
     }
 }
@@ -146,6 +158,10 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
     }
     SectionHeader("Người tham gia")
     if (photo.participants.isEmpty()) MutedText("Chưa có ai. Chạm vào khuôn mặt hoặc thêm người ngoài ảnh.", Modifier.padding(horizontal = 4.dp))
+    if (photo.participants.isNotEmpty()) LazySusan(
+        photo.participants.mapIndexed { i, name -> Seat(name, name, memberDish(null, name) ?: ((people.size + i) % Dishes.size), 1f, name) },
+        Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+    ) { Text("${photo.participants.size} người", style = MaterialTheme.typography.headlineSmall, color = Porcelain) }
     Wrap {
         photo.participants.forEach { name ->
             RemovableChip(name) { vm.removeParticipant(name) }
@@ -207,7 +223,7 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
             photo.suggestions.forEach { s ->
                 val r = ImageGeometry.map(s.box, frame)
                 val name = photo.assignments[s.faceIndex]
-                val color = if (name != null) MintGlow else Sun
+                val color = if (name != null) Leaf else Sun
                 drawRect(color, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(width = 3.dp.toPx()))
                 val label = name ?: when (s.status) {
                     FaceSuggestionStatus.AMBIGUOUS_DUPLICATE_IN_PHOTO -> "Trùng người"
@@ -241,7 +257,7 @@ private fun PersonPickerDialog(
                 people.forEach { p ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(choice == p.displayName, role = Role.RadioButton, onClick = { choice = p.displayName; newName = "" }),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PersonDisc(p.displayName, p.id, size = 36.dp)
+                        PersonBowl(p.displayName, p.id, size = 36.dp)
                         Text(p.displayName, style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
                         RadioButton(selected = choice == p.displayName, onClick = null)
                     }
@@ -284,7 +300,7 @@ private fun TextTab(vm: DebtFlowViewModel) {
     val lines by vm.draftLines.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
 
-    AppCard { Field(text, vm::setPasteText, "Dán tin nhắn chia tiền", Modifier.fillMaxWidth(), singleLine = false, minLines = 4) }
+    Field(text, vm::setPasteText, "Dán tin nhắn chia tiền", Modifier.fillMaxWidth(), singleLine = false, minLines = 4)
 
     if (text.isBlank()) {
         MutedText("Chưa có tin nhắn? Thử một ví dụ:", Modifier.padding(horizontal = 4.dp))
@@ -313,7 +329,7 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
     }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PersonDisc(name, line.matchedPersonId, size = 36.dp)
+            PersonBowl(name, line.matchedPersonId, size = 36.dp)
             Text(name ?: "Chưa rõ người", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
             StatusChip(badge, tone)
         }
@@ -389,20 +405,20 @@ private fun SplitTab(vm: DebtFlowViewModel, onSaved: () -> Unit) {
     val result = remember(draft, people) { computeSplit(draft, people) }
     var newName by remember { mutableStateOf("") }
 
-    AppCard {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Field(draft.title, { v -> vm.updateSplit { it.copy(title = v) } }, "Tên đợt thu, ví dụ: Cơm trưa", Modifier.fillMaxWidth())
         Field(draft.payerName, { v -> vm.updateSplit { it.copy(payerName = v) } }, "Người ứng tiền (tên bạn)", Modifier.fillMaxWidth())
     }
     val modes = listOf(SplitMode.CUSTOM_ITEMS to "Theo món", SplitMode.EQUAL to "Chia đều")
     Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == draft.mode }) { i -> vm.updateSplit { it.copy(mode = modes[i].first) } }
     if (draft.mode == SplitMode.CUSTOM_ITEMS) {
-        if (draft.rows.isNotEmpty()) ListCard(draft.rows, dividerInset = 18.dp) { row ->
+        if (draft.rows.isNotEmpty()) ListCard(draft.rows, dividerInset = 0.dp) { row ->
             SplitRowEditor(row, onChange = { updated ->
                 vm.updateSplit { d -> d.copy(rows = d.rows.map { if (it.id == row.id) updated else it }) }
             }, onRemove = { vm.updateSplit { d -> d.copy(rows = d.rows.filterNot { it.id == row.id }) } })
         }
         FilledTonalButton(onClick = { vm.updateSplit { it.copy(rows = it.rows + SplitRow()) } }) { Text("+ Thêm dòng") }
-        AppCard { MoneyField(draft.expectedTotalText, "Tổng cần thu (để đối chiếu)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } } }
+        MoneyField(draft.expectedTotalText, "Tổng cần thu (để đối chiếu)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
     } else {
         AppCard {
             MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
@@ -430,8 +446,18 @@ private fun SplitTab(vm: DebtFlowViewModel, onSaved: () -> Unit) {
         is SplitComputationResult.Valid -> {
             Callout(Tone.Positive, "Đã khớp tổng", icon = Icons.Outlined.CheckCircle, body = "Cần thu ${MoneyVnd.formatVnd(result.collectibleTotalVnd)} " +
                 "trên tổng ${MoneyVnd.formatVnd(result.grandTotalVnd)}")
+            // The tray being laid: one bowl per person, already empty for the person who paid the bill.
+            val seats = result.lines.groupBy { it.displayName.lowercase() }.values.mapIndexed { i, own ->
+                val name = own.first().displayName
+                Seat("line-$i", name, memberDish(null, name) ?: ((people.size + i) % Dishes.size), if (own.first().isPayer) 0f else 1f, name)
+            }
+            LazySusan(seats, Modifier.padding(horizontal = 28.dp, vertical = 12.dp)) { width ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Cần thu", color = Porcelain, style = MaterialTheme.typography.labelSmall)
+                    RollingMoney(result.collectibleTotalVnd, MaterialTheme.typography.displaySmall, Porcelain, width)
+                }
+            }
             AppCard {
-                ShareBar(result.lines.map { (memberHue(null, it.displayName) ?: Muted) to it.amountVnd })
                 result.lines.forEach { l ->
                     LabeledAmount(l.displayName + if (l.isPayer) " (người ứng)" else " · ${l.description}", l.amountVnd)
                 }
@@ -448,12 +474,12 @@ private fun SplitTab(vm: DebtFlowViewModel, onSaved: () -> Unit) {
 
 @Composable
 private fun SplitRowEditor(row: SplitRow, onChange: (SplitRow) -> Unit, onRemove: () -> Unit) {
-    Column(Modifier.padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Field(row.personName, { onChange(row.copy(personName = it, personId = null)) }, "Người", Modifier.weight(1f))
             IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Xóa dòng", tint = Muted) }
         }
-        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(row.description, { onChange(row.copy(description = it)) }, "Món", Modifier.weight(1f))
             MoneyField(row.amountText, "Số tiền", Modifier.weight(1f)) { onChange(row.copy(amountText = it)) }
         }

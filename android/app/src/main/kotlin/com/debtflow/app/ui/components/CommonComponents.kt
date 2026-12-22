@@ -1,7 +1,5 @@
 package com.debtflow.app.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -53,16 +49,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -77,30 +70,25 @@ import androidx.compose.ui.unit.sp
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.theme.CardShape
-import com.debtflow.app.ui.theme.CardSurface
-import com.debtflow.app.ui.theme.CoralGlow
-import com.debtflow.app.ui.theme.CoralInk
-import com.debtflow.app.ui.theme.CoralWash
+import com.debtflow.app.ui.theme.ChiliInk
+import com.debtflow.app.ui.theme.ChiliWash
+import com.debtflow.app.ui.theme.Cobalt
+import com.debtflow.app.ui.theme.CobaltInk
+import com.debtflow.app.ui.theme.CobaltWash
 import com.debtflow.app.ui.theme.FieldShape
 import com.debtflow.app.ui.theme.Hairline
-import com.debtflow.app.ui.theme.HeroSecondary
-import com.debtflow.app.ui.theme.HeroText
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.Iris
-import com.debtflow.app.ui.theme.IrisInk
-import com.debtflow.app.ui.theme.IrisWash
-import com.debtflow.app.ui.theme.MemberHues
-import com.debtflow.app.ui.theme.MintGlow
-import com.debtflow.app.ui.theme.MintInk
-import com.debtflow.app.ui.theme.MintWash
+import com.debtflow.app.ui.theme.LeafInk
+import com.debtflow.app.ui.theme.LeafWash
+import com.debtflow.app.ui.theme.Mist
 import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.Outline
+import com.debtflow.app.ui.theme.Porcelain
 import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.SunWash
 import com.debtflow.app.ui.theme.TabularNumbers
-import com.debtflow.app.ui.theme.Well
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.Person
-import kotlin.math.sqrt
 
 /** Everyone in the order they were added, so one person keeps one hue on every screen. */
 val LocalPeople = compositionLocalOf<List<Person>> { emptyList() }
@@ -108,33 +96,22 @@ val LocalPeople = compositionLocalOf<List<Person>> { emptyList() }
 /** Height taken by the floating dock or the system bar; scrolling content must end above it. */
 val LocalBottomInset = compositionLocalOf { 0.dp }
 
-@Composable
-fun screenPadding() = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = LocalBottomInset.current + 24.dp)
-
 fun toneColors(tone: Tone): Pair<Color, Color> = when (tone) {
-    Tone.Positive -> MintWash to MintInk
+    Tone.Positive -> LeafWash to LeafInk
     Tone.Pending -> SunWash to SunInk
-    Tone.Danger -> CoralWash to CoralInk
-    Tone.Neutral -> Well to Muted
+    Tone.Danger -> ChiliWash to ChiliInk
+    Tone.Neutral -> Mist to Muted
 }
 
 // ---------------- Text and money ----------------
 
 @Composable
-fun ScreenTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted)
-    }
-}
-
-@Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp).heightIn(min = 32.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 18.dp).heightIn(min = 36.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f).semantics { heading() })
         trailing?.invoke()
     }
 }
@@ -165,8 +142,10 @@ fun MoneyFigure(
     val text = prefix + MoneyVnd.formatVnd(amountVnd)
     Text(
         buildAnnotatedString {
-            append(text.removeSuffix("đ"))
-            if (text.endsWith("đ")) withStyle(SpanStyle(fontSize = 0.56.em, color = color.copy(alpha = 0.6f))) { append("đ") }
+            // The plus sign in the signboard face is too thin next to its digits.
+            if (prefix.isNotEmpty()) withStyle(SpanStyle(fontFamily = MaterialTheme.typography.titleMedium.fontFamily, fontSize = 0.8.em)) { append(prefix) }
+            append(text.removePrefix(prefix).removeSuffix("đ"))
+            if (text.endsWith("đ")) withStyle(SpanStyle(fontSize = 0.56.em, color = color.copy(alpha = 0.72f))) { append("đ") }
         },
         style = style.merge(TabularNumbers), color = color, maxLines = 1, modifier = modifier,
         autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = style.fontSize)
@@ -196,29 +175,21 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
 
 // ---------------- Surfaces ----------------
 
-fun Modifier.softShadow(shape: Shape) =
-    shadow(10.dp, shape, ambientColor = Ink.copy(alpha = 0.18f), spotColor = Ink.copy(alpha = 0.18f))
-
 @Composable
 fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth().softShadow(CardShape), shape = CardShape, color = CardSurface) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
-    }
+    Column(modifier.fillMaxWidth().background(Mist, CardShape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
 }
 
 /**
- * One white card holding every row, with hairlines that start at the text edge.
+ * Rows straight on the sheet, with hairlines that start at the text edge.
  * shortcut: rows are composed together, fine for a group's tens of rows; use per-item shapes in the LazyColumn past a few hundred.
  */
 @Composable
-fun <T> ListCard(items: List<T>, header: (@Composable () -> Unit)? = null, dividerInset: Dp = 74.dp, row: @Composable (T) -> Unit) {
-    Surface(Modifier.fillMaxWidth().softShadow(CardShape), shape = CardShape, color = CardSurface) {
-        Column(Modifier.padding(vertical = 6.dp)) {
-            header?.invoke()
-            items.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider(Modifier.padding(start = dividerInset, end = 18.dp), color = Hairline)
-                row(item)
-            }
+fun <T> ListCard(items: List<T>, dividerInset: Dp = 66.dp, row: @Composable (T) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        items.forEachIndexed { i, item ->
+            if (i > 0) HorizontalDivider(Modifier.padding(start = dividerInset), color = Hairline)
+            row(item)
         }
     }
 }
@@ -230,8 +201,8 @@ fun ListRow(
     titleEnd: (@Composable () -> Unit)? = null, below: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
-        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().clip(FieldShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         leading?.invoke()
@@ -284,65 +255,14 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
     }
 }
 
-// ---------------- People and shares ----------------
-
-/** The person's own hue; null when the name belongs to nobody we know. */
-@Composable
-fun memberHue(id: String?, name: String?): Color? {
-    val people = LocalPeople.current
-    val index = people.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: people.indexOfFirst { MainUiFormatting.nameMatches(it, name) }
-    return if (index < 0) null else MemberHues[index % MemberHues.size]
-}
-
-/** Flat disc with the initial of the given name, which comes last in Vietnamese. Decorative: the name is always next to it. */
-@Composable
-fun PersonDisc(name: String?, id: String? = null, size: Dp = 44.dp) {
-    val initial = name?.trim()?.substringAfterLast(' ')?.firstOrNull()?.uppercase() ?: "?"
-    Box(Modifier.size(size).background(memberHue(id, name) ?: Well, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Text(initial, color = Ink, style = MaterialTheme.typography.titleMedium.copy(fontSize = (size.value * 0.4f).sp, lineHeight = (size.value * 0.5f).sp))
-    }
-}
-
-/** Stacked bar; each share is drawn in its owner's hue. The same figures are always listed as text. */
-@Composable
-fun ShareBar(shares: List<Pair<Color, Long>>, modifier: Modifier = Modifier, height: Dp = 12.dp) {
-    Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        shares.filter { it.second > 0 }.forEach { (color, amount) ->
-            Box(Modifier.weight(amount.toFloat()).height(height).background(color, CircleShape))
-        }
-    }
-}
-
-/** What has been allocated weighs against the total; the beam is level once everyone has paid. */
-@Composable
-fun TiltBeam(allocatedVnd: Long, totalVnd: Long, modifier: Modifier = Modifier) {
-    val paid = if (totalVnd <= 0) 1f else (allocatedVnd.toFloat() / totalVnd).coerceIn(0f, 1f)
-    val shown by animateFloatAsState(paid, label = "tilt")
-    Canvas(modifier.fillMaxWidth().height(74.dp)) {
-        val beam = 5.dp.toPx()
-        val big = 17.dp.toPx()
-        val center = Offset(size.width / 2, 52.dp.toPx())
-        drawPath(Path().apply {
-            moveTo(center.x, center.y); lineTo(center.x + 11.dp.toPx(), center.y + 16.dp.toPx())
-            lineTo(center.x - 11.dp.toPx(), center.y + 16.dp.toPx()); close()
-        }, HeroSecondary)
-        rotate(5f * (1f - shown), center) {
-            drawLine(HeroText.copy(alpha = 0.45f), Offset(beam, center.y), Offset(size.width - beam, center.y), beam, StrokeCap.Round)
-            val small = big * sqrt(shown)
-            drawCircle(MintGlow, small, Offset(big + beam, center.y - beam / 2 - small))
-            if (totalVnd > 0) drawCircle(CoralGlow, big, Offset(size.width - big - beam, center.y - beam / 2 - big))
-        }
-    }
-}
-
 // ---------------- Controls ----------------
 
 /** Full-width main action. */
-fun Modifier.cta() = fillMaxWidth().heightIn(min = 54.dp)
+fun Modifier.cta() = fillMaxWidth().heightIn(min = 56.dp)
 
 @Composable
 fun DangerButton(text: String, onClick: () -> Unit) {
-    Button(onClick, colors = ButtonDefaults.buttonColors(containerColor = CoralInk)) { Text(text) }
+    Button(onClick, colors = ButtonDefaults.buttonColors(containerColor = ChiliInk)) { Text(text) }
 }
 
 @Composable
@@ -366,15 +286,15 @@ fun NameDialog(title: String, label: String, initial: String, onDismiss: () -> U
 }
 
 @Composable
-fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Well, CircleShape).padding(4.dp).selectableGroup()) {
+fun Segmented(labels: List<String>, selected: Int, track: Color = Mist, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(track, CircleShape).padding(4.dp).selectableGroup()) {
         labels.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).then(if (on) Modifier.softShadow(CircleShape).background(CardSurface, CircleShape) else Modifier)
+                Modifier.weight(1f).then(if (on) Modifier.background(Ink, CircleShape) else Modifier)
                     .clip(CircleShape).selectable(on, role = Role.Tab) { onSelect(i) }.height(48.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Ink else Muted, maxLines = 1) }
+            ) { Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Porcelain else Ink, maxLines = 1) }
         }
     }
 }
@@ -385,8 +305,8 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected, onClick = onClick, shape = CircleShape, border = null,
         label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(vertical = 8.dp)) },
-        colors = FilterChipDefaults.filterChipColors(containerColor = Well, labelColor = Ink,
-            selectedContainerColor = Ink, selectedLabelColor = CardSurface)
+        colors = FilterChipDefaults.filterChipColors(containerColor = CobaltWash, labelColor = Ink,
+            selectedContainerColor = Ink, selectedLabelColor = Porcelain)
     )
 }
 
@@ -396,11 +316,11 @@ fun RemovableChip(name: String, onRemove: () -> Unit) {
         selected = true, onClick = onRemove, shape = CircleShape, border = null,
         label = { Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 8.dp)) },
         trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Bỏ $name", Modifier.size(18.dp)) },
-        colors = InputChipDefaults.inputChipColors(selectedContainerColor = IrisWash, selectedLabelColor = IrisInk, selectedTrailingIconColor = IrisInk)
+        colors = InputChipDefaults.inputChipColors(selectedContainerColor = CobaltWash, selectedLabelColor = CobaltInk, selectedTrailingIconColor = CobaltInk)
     )
 }
 
-/** Filled field without a border; focus is shown by an iris outline. */
+/** White field with a thin outline that turns cobalt on focus; it reads on the sheet and inside a card. */
 @Composable
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, support: String? = null,
@@ -417,11 +337,11 @@ fun Field(
             textStyle = if (number) MaterialTheme.typography.titleMedium.merge(TabularNumbers) else MaterialTheme.typography.bodyLarge,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard), visualTransformation = visual,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = Well, unfocusedContainerColor = Well, disabledContainerColor = Well.copy(alpha = 0.5f),
+                focusedContainerColor = Porcelain, unfocusedContainerColor = Porcelain, disabledContainerColor = Mist,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-                focusedLabelColor = IrisInk
+                focusedLabelColor = CobaltInk
             ),
-            modifier = Modifier.fillMaxWidth().border(2.dp, if (focused) Iris else Color.Transparent, FieldShape)
+            modifier = Modifier.fillMaxWidth().border(if (focused) 2.dp else 1.dp, if (focused) Cobalt else Outline, FieldShape)
         )
         if (support != null) MutedText(support, Modifier.padding(start = 16.dp, top = 4.dp))
     }

@@ -6,12 +6,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -27,10 +21,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -44,12 +38,13 @@ import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MutedText
-import com.debtflow.app.ui.components.PersonDisc
-import com.debtflow.app.ui.components.ScreenTitle
+import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.TableArt
+import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.cta
-import com.debtflow.app.ui.components.screenPadding
 import com.debtflow.app.ui.incoming.listenerStatus
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.Ink
@@ -73,8 +68,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenTitle("Cài đặt") }
+    SheetScreen(header = { TableTitle("Cài đặt", art = TableArt.Teapot, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
         item { SectionHeader("Đọc thông báo ngân hàng") }
         item {
             AppCard {
@@ -96,7 +90,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         }
         item { SectionHeader("Ngân hàng được đọc") }
         item {
-            ListCard(vm.allowlist.banks, dividerInset = 18.dp) { bank ->
+            ListCard(vm.allowlist.banks, dividerInset = 4.dp) { bank ->
                 val on = bank.packageName in enabled
                 ListRow(bank.displayName, Modifier.toggleable(on, role = Role.Switch) { vm.allowlist.setEnabled(bank.packageName, it) },
                     trailing = { Switch(checked = on, onCheckedChange = null) })
@@ -107,7 +101,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         else item {
             ListCard(people) { p ->
                 val n = counts[p.id] ?: 0
-                ListRow(p.displayName, onClick = { nav.person(sessionId ?: "none", p.id) }, leading = { PersonDisc(p.displayName, p.id) },
+                ListRow(p.displayName, onClick = { nav.person(sessionId ?: "none", p.id) }, leading = { PersonBowl(p.displayName, p.id) },
                     trailing = { StatusChip(if (n > 0) "$n mẫu mặt" else "Chưa có mẫu mặt", if (n > 0) Tone.Positive else Tone.Neutral) })
             }
         }

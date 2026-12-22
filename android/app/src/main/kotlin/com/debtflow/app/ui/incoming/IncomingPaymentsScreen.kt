@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -45,17 +45,18 @@ import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
-import com.debtflow.app.ui.components.PersonDisc
-import com.debtflow.app.ui.components.ScreenTitle
+import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.TableArt
+import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
-import com.debtflow.app.ui.components.screenPadding
 import com.debtflow.app.ui.ledger.PaymentRow
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.MintInk
+import com.debtflow.app.ui.theme.LeafInk
 import com.debtflow.core.domain.model.DedupStatus
 import com.debtflow.core.domain.model.ListenerConnectionState
 import com.debtflow.core.domain.model.ListenerHealthSnapshot
@@ -87,10 +88,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var showSim by remember { mutableStateOf(false) }
     val d = data
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            ScreenTitle("Tiền về", d?.let { "Đưa vào: ${it.summary.session.title}" })
-        }
+    SheetScreen(header = { TableTitle("Tiền về", art = TableArt.Coins, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" }) }) {
         item {
             val (label, tone) = listenerStatus(health)
             Callout(tone, "Thông báo ngân hàng: $label",
@@ -138,7 +136,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                     }
                 }
                 item {
-                    ListCard(NotificationSimulator.scenario(), dividerInset = 18.dp) { n ->
+                    ListCard(NotificationSimulator.scenario(), dividerInset = 4.dp) { n ->
                         ListRow(n.label, meta = n.bigText.replace('\n', ' '), onClick = { vm.simulate(n) },
                             below = simResults[n.key]?.let { r -> { StatusChip(r, if (r.startsWith("Đã bỏ qua")) Tone.Neutral else Tone.Positive) } })
                     }
@@ -163,13 +161,13 @@ private fun DraftCard(
     }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PersonDisc(draft.senderName)
+            PersonBowl(draft.senderName)
             Column(Modifier.weight(1f)) {
                 Text(draft.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText(listOfNotNull(draft.txnCode?.let { "Mã $it" }, draft.note).joinToString(" · "))
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                VndText(draft.amountVnd, prefix = "+", color = MintInk)
+                VndText(draft.amountVnd, prefix = "+", color = LeafInk)
                 StatusChip(label, tone)
             }
         }

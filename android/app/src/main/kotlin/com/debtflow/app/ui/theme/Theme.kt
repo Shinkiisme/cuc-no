@@ -6,6 +6,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -13,108 +14,115 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.debtflow.app.R
 
 // Tokens from android/DESIGN.md. Screens never declare their own colors.
 
-val Canvas = Color(0xFFF5F3EE)
-val CardSurface = Color(0xFFFFFFFF)
-val Well = Color(0xFFECE9E1)
-val Hairline = Color(0xFFE4E0D6)
-val Ink = Color(0xFF17152B)
-val Muted = Color(0xFF625F70)
+/** The white sheet laid over the table, and every surface on it. */
+val Porcelain = Color(0xFFFFFFFF)
+val Mist = Color(0xFFF0F3FF)
+val Hairline = Color(0xFFDFE5F8)
+val Outline = Color(0xFFB9C3E6)
+val Ink = Color(0xFF141B45)
+val Muted = Color(0xFF596088)
 
-/** Actions only, never data. */
-val Iris = Color(0xFF5B4BFF)
-val IrisInk = Color(0xFF4A3AE8)
-val IrisWash = Color(0xFFECEAFF)
+/** Porcelain blue: the tray, the painted rims and every action. */
+val Cobalt = Color(0xFF2438C9)
+val CobaltLight = Color(0xFF3D53EA)
+val CobaltDeep = Color(0xFF1A29A0)
+val CobaltInk = Color(0xFF2030B4)
+val CobaltWash = Color(0xFFE2E8FF)
 
-// Solid = bars and shapes; Ink = readable text; Wash = tinted background.
-val Mint = Color(0xFF0FA968)
-val MintInk = Color(0xFF0A6E45)
-val MintWash = Color(0xFFDDF5EA)
-val CoralInk = Color(0xFFB3301F)
-val CoralWash = Color(0xFFFDE6E1)
-val Sun = Color(0xFFFFBE2E)
-val SunInk = Color(0xFF7A4F00)
-val SunWash = Color(0xFFFFF0CC)
+// Solid = shapes; Ink = readable text; Wash = tinted background.
+val Leaf = Color(0xFF7ED957)
+val LeafInk = Color(0xFF1B6A2B)
+val LeafWash = Color(0xFFDDF4D6)
+val ChiliInk = Color(0xFFB4241A)
+val ChiliWash = Color(0xFFFFE2DC)
+val Sun = Color(0xFFFFC42E)
+val SunInk = Color(0xFF754800)
+val SunWash = Color(0xFFFFF0C4)
 
-// On the ink hero card only.
-val HeroText = Color(0xFFFFFFFF)
-val HeroSecondary = Color(0xFFB9B6CC)
-val MintGlow = Color(0xFF4BE3A4)
-val CoralGlow = Color(0xFFFF8B7A)
-
-/** One flat hue per person, in the order they were added. */
-val MemberHues = listOf(
-    Sun, Color(0xFF36B5F2), Color(0xFFFF86B3), Color(0xFFB5DD3C), Color(0xFFFF9B6A), Color(0xFF5FD3BC), Color(0xFFC3A6FF)
+/** Each order gets its own table. Ink text reaches 7:1 or more on all of them. */
+private val Tables = listOf(
+    Color(0xFFFFA9C4), Color(0xFF9ADFC4), Color(0xFFFFB780), Color(0xFF9FCEFF), Color(0xFFCFC0FF), Color(0xFFFFDF7A)
 )
+
+/** By age, so two orders in a row never share a table. */
+fun tableColor(age: Int): Color = Tables[age.coerceAtLeast(0) % Tables.size]
+
+/** Table color of the order on screen. */
+val LocalTable = compositionLocalOf { Tables[0] }
 
 private val Colors = lightColorScheme(
-    primary = Iris,
-    onPrimary = CardSurface,
-    primaryContainer = IrisWash,
-    onPrimaryContainer = IrisInk,
+    primary = Cobalt,
+    onPrimary = Porcelain,
+    primaryContainer = CobaltWash,
+    onPrimaryContainer = CobaltInk,
     secondary = Ink,
-    onSecondary = CardSurface,
-    secondaryContainer = IrisWash,
-    onSecondaryContainer = IrisInk,
-    tertiary = Mint,
-    background = Canvas,
+    onSecondary = Porcelain,
+    secondaryContainer = CobaltWash,
+    onSecondaryContainer = CobaltInk,
+    tertiary = Leaf,
+    background = Porcelain,
     onBackground = Ink,
-    surface = CardSurface,
+    surface = Porcelain,
     onSurface = Ink,
-    surfaceVariant = Well,
+    surfaceVariant = Mist,
     onSurfaceVariant = Muted,
-    surfaceContainerLowest = CardSurface,
-    surfaceContainerLow = Canvas,
-    surfaceContainer = CardSurface,
-    surfaceContainerHigh = CardSurface,
-    surfaceContainerHighest = Well,
+    surfaceContainerLowest = Porcelain,
+    surfaceContainerLow = Porcelain,
+    surfaceContainer = Porcelain,
+    surfaceContainerHigh = Porcelain,
+    surfaceContainerHighest = Mist,
     inverseSurface = Ink,
-    inverseOnSurface = CardSurface,
+    inverseOnSurface = Porcelain,
     outline = Muted,
     outlineVariant = Hairline,
-    error = CoralInk,
-    errorContainer = CoralWash,
-    onErrorContainer = CoralInk
+    error = ChiliInk,
+    errorContainer = ChiliWash,
+    onErrorContainer = ChiliInk
 )
 
-val HeroShape = RoundedCornerShape(34.dp)
-val CardShape = RoundedCornerShape(28.dp)
+val SheetRadius = 36.dp
+val CardShape = RoundedCornerShape(26.dp)
 val FieldShape = RoundedCornerShape(16.dp)
 
-private val AppShapes = Shapes(extraLarge = CardShape, large = RoundedCornerShape(24.dp), small = RoundedCornerShape(50))
+private val AppShapes = Shapes(extraLarge = RoundedCornerShape(32.dp), large = RoundedCornerShape(22.dp), small = RoundedCornerShape(50))
 
+/** Phudu, drawn after Vietnamese shop signs. It only has capitals: titles, names of places and money, never sentences. */
 @OptIn(ExperimentalTextApi::class)
-private fun nunito(weight: FontWeight) =
-    Font(R.font.nunito, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+val Signboard = FontFamily(Font(R.font.phudu, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800))))
 
-/** Numbers, headings and buttons. Descriptive text stays in the system font. */
-val Rounded = FontFamily(nunito(FontWeight.SemiBold), nunito(FontWeight.Bold), nunito(FontWeight.ExtraBold))
+private val Plain = FontFamily(
+    Font(R.font.bevietnampro_regular, FontWeight.Normal), Font(R.font.bevietnampro_semibold, FontWeight.SemiBold),
+    Font(R.font.bevietnampro_bold, FontWeight.Bold)
+)
 
-private fun rounded(size: Int, line: Int, weight: FontWeight = FontWeight.ExtraBold, tracking: Double = 0.0) =
-    TextStyle(fontFamily = Rounded, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = tracking.em)
+private fun sign(size: Int, line: Int) =
+    TextStyle(fontFamily = Signboard, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight.ExtraBold, lineBreak = LineBreak.Heading)
 
-private fun plain(size: Int, line: Int) = TextStyle(fontFamily = FontFamily.Default, fontSize = size.sp, lineHeight = line.sp)
+private fun plain(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Plain, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 private val AppTypography = Typography(
-    displayMedium = rounded(48, 54, tracking = -0.02),
-    displaySmall = rounded(40, 46, tracking = -0.02),
-    headlineMedium = rounded(32, 38, tracking = -0.015),
-    headlineSmall = rounded(24, 30, tracking = -0.01),
-    titleLarge = rounded(20, 26),
-    titleMedium = rounded(17, 23, FontWeight.Bold),
-    titleSmall = rounded(16, 22, FontWeight.Bold),
-    bodyLarge = plain(16, 23),
-    bodyMedium = plain(15, 21),
-    bodySmall = plain(14, 19),
-    labelLarge = rounded(17, 22, FontWeight.Bold),
-    labelMedium = rounded(14, 18, FontWeight.Bold),
-    labelSmall = rounded(12, 16, FontWeight.Bold)
+    displayLarge = sign(64, 70),
+    displayMedium = sign(48, 56),
+    displaySmall = sign(40, 48),
+    headlineMedium = sign(38, 44),
+    headlineSmall = sign(26, 32),
+    titleLarge = sign(23, 29),
+    titleMedium = plain(17, 24, FontWeight.Bold),
+    titleSmall = plain(15, 21, FontWeight.Bold),
+    bodyLarge = plain(16, 24),
+    bodyMedium = plain(15, 22),
+    bodySmall = plain(13, 19),
+    labelLarge = plain(16, 22, FontWeight.Bold),
+    labelMedium = plain(14, 19, FontWeight.SemiBold),
+    labelSmall = plain(12, 16, FontWeight.SemiBold)
 )
 
 /** Tabular figures so VND columns line up. Use on every money amount. */

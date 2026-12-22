@@ -1,5 +1,6 @@
 package com.debtflow.app.ui
 
+import androidx.compose.ui.semantics.role
 import com.debtflow.core.domain.model.Allocation
 import com.debtflow.core.domain.model.AllocationAssignment
 import com.debtflow.core.domain.model.AllocationStatus
