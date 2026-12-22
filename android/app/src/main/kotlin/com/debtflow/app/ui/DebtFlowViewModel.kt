@@ -452,6 +452,7 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
     val createTab: StateFlow<Int> = _createTab.asStateFlow()
     fun setCreateTab(tab: Int) { _createTab.value = tab }
     fun updateSplit(transform: (SplitDraft) -> SplitDraft) = _split.update(transform)
+    fun removeRow(id: String) = updateSplit { d -> d.copy(rows = d.rows.filterNot { it.id == id }) }
 
     fun saveSplit(onSaved: () -> Unit) {
         if (_busy.value) return

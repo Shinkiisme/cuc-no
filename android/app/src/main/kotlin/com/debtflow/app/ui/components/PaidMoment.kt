@@ -27,10 +27,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,10 +38,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.debtflow.app.R
 import com.debtflow.app.ui.PaidMoment
+import com.debtflow.app.ui.theme.GlazeInk
+import com.debtflow.app.ui.theme.GlazeWash
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.LocalTable
-import com.debtflow.app.ui.theme.Porcelain
+import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.Table
 import com.debtflow.core.domain.model.MoneyVnd
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -52,7 +55,8 @@ import kotlinx.coroutines.launch
 /** Plays once after money is allocated: a coin drops in, the bowl empties, and a cleared bowl throws lotus petals. */
 @Composable
 fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
-    val table = LocalTable.current
+    val table = Table
+    val money = rememberPicture(R.drawable.coin, 100.dp)
     val haptics = LocalHapticFeedback.current
     val open = remember(moment) { Animatable(0f) }
     val coin = remember(moment) { Animatable(0f) }
@@ -80,11 +84,11 @@ fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
                 drawRect(table)
                 this@drawWithContent.drawContent()
             }
-        }.drawBehind { if (petals.value > 0f) fallingPetals(petals.value, lerp(table, Porcelain, 0.65f)) },
+        }.drawBehind { if (petals.value > 0f) fallingPetals(petals.value, GlazeWash, GlazeInk) },
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.padding(28.dp)) {
-            val size = when (moment.bowls.size) { 1 -> 260.dp; 2 -> 156.dp; else -> 104.dp }
+            val size = when (moment.bowls.size) { 1 -> 250.dp; 2 -> 156.dp; else -> 104.dp }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 moment.bowls.take(3).forEach { b ->
                     Box(contentAlignment = Alignment.Center) {
@@ -97,7 +101,7 @@ fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
                             rotationX = coin.value * 720f
                             val s = 1.25f - 0.45f * coin.value
                             scaleX = s; scaleY = s
-                        }.drawBehind { drawCoin(center, size.toPx() * 0.16f) })
+                        }.drawBehind { drawPicture(money, center, size.toPx() * 0.4f) })
                     }
                 }
             }
@@ -110,14 +114,16 @@ fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
                     cleared -> "${first.person.displayName} đã trả đủ"
                     else -> "${first.person.displayName} còn ${MoneyVnd.formatVnd(first.remainingVnd)}"
                 }, style = MaterialTheme.typography.headlineMedium, color = Ink, textAlign = TextAlign.Center)
-                Text("Vừa ghi nhận ${MoneyVnd.formatVnd(moment.amountVnd)}", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Text("Vừa ghi nhận ${MoneyVnd.formatVnd(moment.amountVnd)}", style = MaterialTheme.typography.bodyLarge, color = Muted)
             }
         }
     }
 }
 
-private fun DrawScope.fallingPetals(t: Float, color: Color) {
-    val length = 15.dp.toPx()
+/** Painted petals: a pale wash with a blue edge. */
+private fun DrawScope.fallingPetals(t: Float, wash: Color, line: Color) {
+    val length = 13.dp.toPx()
+    val edge = Stroke(1.dp.toPx())
     repeat(26) { i ->
         // Fixed pseudo-random spread: the same burst every time, no state to keep.
         val lane = ((i * 73) % 100) / 100f
@@ -126,11 +132,12 @@ private fun DrawScope.fallingPetals(t: Float, color: Color) {
         if (p <= 0f || p >= 1f) return@repeat
         val at = Offset(size.width * lane + sin(p * 6f + i) * 26.dp.toPx(), -length + (size.height + length * 2) * p)
         rotate(i * 47f + p * 260f, at) {
-            drawPath(Path().apply {
+            val petal = Path().apply {
                 moveTo(at.x - length, at.y)
-                quadraticTo(at.x, at.y - length * 0.8f, at.x + length, at.y)
-                quadraticTo(at.x, at.y + length * 0.8f, at.x - length, at.y)
-            }, color)
+                quadraticTo(at.x, at.y - length * 0.85f, at.x + length, at.y)
+                quadraticTo(at.x, at.y + length * 0.85f, at.x - length, at.y)
+            }
+            drawPath(petal, wash); drawPath(petal, line.copy(alpha = 0.55f), style = edge)
         }
     }
 }

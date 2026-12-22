@@ -9,13 +9,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,11 +26,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.BuildConfig
+import com.debtflow.app.R
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.Tone
+import com.debtflow.app.ui.components.AlertDialog
 import com.debtflow.app.ui.components.AppCard
+import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.ConfirmDialog
 import com.debtflow.app.ui.components.EmptyState
+import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MutedText
@@ -42,8 +42,8 @@ import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
-import com.debtflow.app.ui.components.TableArt
 import com.debtflow.app.ui.components.TableTitle
+import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.cta
 import com.debtflow.app.ui.incoming.listenerStatus
 import com.debtflow.app.ui.navigation.AppNavigator
@@ -68,7 +68,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
-    SheetScreen(header = { TableTitle("Cài đặt", art = TableArt.Teapot, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
+    SheetScreen(header = { TableTitle("Cài đặt", art = R.drawable.art_teapot, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
         item { SectionHeader("Đọc thông báo ngân hàng") }
         item {
             AppCard {
@@ -90,7 +90,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         }
         item { SectionHeader("Ngân hàng được đọc") }
         item {
-            ListCard(vm.allowlist.banks, dividerInset = 4.dp) { bank ->
+            ListCard(vm.allowlist.banks, dividerInset = 16.dp) { bank ->
                 val on = bank.packageName in enabled
                 ListRow(bank.displayName, Modifier.toggleable(on, role = Role.Switch) { vm.allowlist.setEnabled(bank.packageName, it) },
                     trailing = { Switch(checked = on, onCheckedChange = null) })

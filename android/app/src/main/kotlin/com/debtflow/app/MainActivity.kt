@@ -12,8 +12,7 @@ import com.debtflow.app.ui.theme.DebtFlowTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app is light only, so the bar icons stay dark even when the phone uses a dark theme.
-        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         setContent { DebtFlowTheme { DebtFlowApp() } }
     }

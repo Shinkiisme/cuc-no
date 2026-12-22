@@ -26,6 +26,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MainUiFormattingTest {
+    @Test fun trayNamesDropTheFamilyNameOnlyWhenNobodyIsConfused() {
+        assertEquals(listOf("Bảo Châu", "Minh bạn Lan", "Lê An", ""), MainUiFormatting.trayNames(listOf("Nguyễn Hoàng Bảo Châu", "Minh bạn Lan", "Lê An", "")))
+        assertEquals(listOf("Trần Thị Thu Hà", "Lê Thu Hà"), MainUiFormatting.trayNames(listOf("Trần Thị Thu Hà", "Lê Thu Hà")))
+    }
+
     private val session = CollectionSession("S1", "Cơm trưa & trà sữa", "Phúc", 0)
     private val people = listOf(
         Person("P01", "Minh", listOf("Nguyễn Văn Minh"), 0), Person("P02", "Huy", createdAtMillis = 0),

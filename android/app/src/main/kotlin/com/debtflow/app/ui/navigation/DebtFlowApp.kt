@@ -3,7 +3,6 @@ package com.debtflow.app.ui.navigation
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -12,23 +11,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -39,6 +34,7 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,16 +51,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -87,13 +83,17 @@ import com.debtflow.app.ui.ledger.LedgerHomeScreen
 import com.debtflow.app.ui.person.PersonDetailScreen
 import com.debtflow.app.ui.reconcile.ReconcileScreen
 import com.debtflow.app.ui.settings.SettingsScreen
-import com.debtflow.app.ui.theme.Cobalt
+import com.debtflow.app.ui.theme.Card
+import com.debtflow.app.ui.theme.ChiliSolid
 import com.debtflow.app.ui.theme.FieldShape
-import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.LocalTable
-import com.debtflow.app.ui.theme.Porcelain
-import com.debtflow.app.ui.theme.Sun
-import com.debtflow.app.ui.theme.tableColor
+import com.debtflow.app.ui.theme.Glaze
+import com.debtflow.app.ui.theme.GlazeInk
+import com.debtflow.app.ui.theme.GlazeWash
+import com.debtflow.app.ui.theme.Hairline
+import com.debtflow.app.ui.theme.LocalTray
+import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.OnGlaze
+import com.debtflow.app.ui.theme.Table
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -131,16 +131,17 @@ fun DebtFlowApp(vm: DebtFlowViewModel = viewModel()) {
     val order by vm.currentSessionId.collectAsStateWithLifecycle()
     val orders by vm.sessions.collectAsStateWithLifecycle()
     val paid by vm.paid.collectAsStateWithLifecycle()
-    val table by animateColorAsState(tableColor(orders.sortedBy { it.createdAtMillis }.indexOfFirst { it.id == order }), tween(500), label = "table")
+    // By age, so two orders in a row never share a tray.
+    val tray = orders.sortedBy { it.createdAtMillis }.indexOfFirst { it.id == order }.coerceAtLeast(0)
 
     Scaffold(
-        modifier = Modifier.background(Porcelain).imePadding(),
-        containerColor = Porcelain,
+        modifier = Modifier.background(Table).imePadding(),
+        containerColor = Table,
         snackbarHost = { SnackbarHost(snackbar) { Snackbar(it, shape = FieldShape) } },
-        // Hidden while typing so the dock does not ride on top of the keyboard.
-        bottomBar = { if (topLevel && !WindowInsets.isImeVisible) Dock(route, waiting = drafts.size, table, navigator::tab) }
+        // Hidden while typing so the dock does not ride on the keyboard.
+        bottomBar = { if (topLevel && !WindowInsets.isImeVisible) Dock(route, waiting = drafts.size, navigator::tab) }
     ) { padding ->
-        CompositionLocalProvider(LocalPeople provides people, LocalBottomInset provides padding.calculateBottomPadding(), LocalTable provides table) {
+        CompositionLocalProvider(LocalPeople provides people, LocalBottomInset provides padding.calculateBottomPadding(), LocalTray provides tray) {
             SharedTransitionLayout {
                 NavHost(nav, startDestination = "ledger", enterTransition = { fadeIn(tween(260)) }, exitTransition = { fadeOut(tween(200)) }) {
                     // A bowl on the tray and the big bowl on the person's page are the same bowl.
@@ -162,46 +163,39 @@ fun DebtFlowApp(vm: DebtFlowViewModel = viewModel()) {
             }
         }
     }
-    CompositionLocalProvider(LocalPeople provides people, LocalTable provides table) { paid?.let { PaidMomentOverlay(it, vm::paidShown) } }
+    CompositionLocalProvider(LocalPeople provides people, LocalTray provides tray) { paid?.let { PaidMomentOverlay(it, vm::paidShown) } }
 }
 
-/** Floating tabs plus the one add button; content scrolls away under the fade. */
+/** Tabs plus the one add button, on a white edge along the bottom. */
 @Composable
-private fun Dock(route: String?, waiting: Int, table: Color, onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(listOf(Porcelain.copy(alpha = 0f), Porcelain))))
-        Row(
-            Modifier.fillMaxWidth().background(Porcelain).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BoxWithConstraints(Modifier.weight(1f).height(66.dp).background(Ink, CircleShape).padding(6.dp)) {
-                val slot = maxWidth / Tabs.size
-                val at = Tabs.indexOfFirst { it.route == route }
-                val x by animateDpAsState(slot * at.coerceAtLeast(0), spring(0.7f, 380f), label = "tab")
-                val seen by animateFloatAsState(if (at < 0) 0f else 1f, label = "tab seen")
-                Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.size(slot, maxHeight).graphicsLayer { alpha = seen }.background(table, CircleShape))
-                Row(Modifier.selectableGroup()) {
-                    Tabs.forEach { tab ->
-                        val on = route == tab.route
-                        val tint by animateColorAsState(if (on) Ink else Porcelain, label = "tab ink")
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(on, role = Role.Tab) { onSelect(tab.route) },
-                            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            BadgedBox(badge = {
-                                if (waiting > 0 && tab.route == "incoming") Badge(containerColor = Sun, contentColor = Ink,
-                                    modifier = Modifier.semantics { contentDescription = "$waiting khoản chờ xem" }) { Text("$waiting") }
-                            }) {
-                                Icon(if (on) tab.selectedIcon else tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
-                            }
-                            Text(tab.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
-                        }
+private fun Dock(route: String?, waiting: Int, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Card)) {
+        HorizontalDivider(color = Hairline)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+            Tabs.forEach { tab ->
+                val on = route == tab.route
+                val tint by animateColorAsState(if (on) GlazeInk else Muted, label = "tab ink")
+                val seen by animateFloatAsState(if (on) 1f else 0f, spring(0.75f, 500f), label = "tab mark")
+                Column(
+                    Modifier.weight(1f).clip(FieldShape).selectable(on, role = Role.Tab) { onSelect(tab.route) }.padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val wash = GlazeWash
+                    Box(Modifier.size(58.dp, 30.dp).drawBehind {
+                        val w = size.width * (0.5f + 0.5f * seen)
+                        drawRoundRect(wash, Offset((size.width - w) / 2, 0f), Size(w, size.height), CornerRadius(size.height / 2), alpha = seen.coerceIn(0f, 1f))
+                    }, contentAlignment = Alignment.Center) {
+                        BadgedBox(badge = {
+                            if (waiting > 0 && tab.route == "incoming") Badge(containerColor = ChiliSolid, contentColor = OnGlaze,
+                                modifier = Modifier.semantics { contentDescription = "$waiting khoản chờ xem" }) { Text("$waiting") }
+                        }) { Icon(if (on) tab.selectedIcon else tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp)) }
                     }
+                    Text(tab.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
                 }
             }
             val creating = route == CreateRoute
-            Surface(onClick = { onSelect(CreateRoute) }, shape = CircleShape, color = if (creating) Ink else Cobalt, contentColor = Porcelain,
-                modifier = Modifier.size(66.dp).semantics { contentDescription = "Tạo đơn"; role = Role.Tab; selected = creating }) {
+            Surface(onClick = { onSelect(CreateRoute) }, shape = RoundedCornerShape(18.dp), color = if (creating) GlazeWash else Glaze, contentColor = if (creating) GlazeInk else OnGlaze,
+                modifier = Modifier.padding(start = 12.dp).size(54.dp).semantics { contentDescription = "Tạo đơn"; role = Role.Tab; selected = creating }) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(28.dp)) }
             }
         }

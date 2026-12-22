@@ -17,6 +17,7 @@ import com.debtflow.core.domain.model.PersonBalanceSummary
 import com.debtflow.core.domain.model.PersonLedgerState
 import com.debtflow.core.domain.model.SessionLedgerSummary
 import com.debtflow.core.domain.model.TextLineRole
+import com.debtflow.core.domain.model.foldName
 import com.debtflow.core.domain.model.sameName
 import kotlin.math.abs
 
@@ -25,6 +26,18 @@ enum class Tone { Positive, Pending, Danger, Neutral }
 data class StatusLabel(val text: String, val tone: Tone)
 
 object MainUiFormatting {
+    // Only family names that are rarely given names, so a nickname such as "Minh bạn Lan" is never cut.
+    private val familyNames = setOf("nguyen", "tran", "le", "pham", "huynh", "phan", "vo", "dang", "bui", "do", "ho", "ngo", "ly")
+
+    /** Short names for under a bowl: "Nguyễn Hoàng Bảo Châu" is "Bảo Châu", unless that would name two people. */
+    fun trayNames(names: List<String>): List<String> {
+        val short = names.map { name ->
+            val words = name.trim().split(' ').filter(String::isNotEmpty)
+            if (words.size > 2 && foldName(words[0]) in familyNames) words.takeLast(2).joinToString(" ") else name
+        }
+        return names.mapIndexed { i, name -> if (short.count { sameName(it, short[i]) } > 1) name else short[i] }
+    }
+
     fun personStatus(ps: PersonBalanceSummary): StatusLabel = when (ps.state) {
         PersonLedgerState.SETTLED -> StatusLabel("Đã đủ", Tone.Positive)
         PersonLedgerState.AMBIGUOUS_PENDING -> StatusLabel("Chờ xác nhận", Tone.Pending)

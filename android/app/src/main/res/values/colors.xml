@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="table">#FFA9C4</color>
-    <color name="cobalt">#2438C9</color>
+    <color name="table">#F1F4F3</color>
+    <color name="glaze">#21418F</color>
 </resources>

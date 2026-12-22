@@ -2,6 +2,6 @@
 <resources>
     <style name="Theme.DebtFlow" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/table</item>
-        <item name="android:windowSplashScreenBackground">@color/cobalt</item>
+        <item name="android:windowSplashScreenBackground">@color/glaze</item>
     </style>
 </resources>

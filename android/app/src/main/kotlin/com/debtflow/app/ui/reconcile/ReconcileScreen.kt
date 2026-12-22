@@ -6,13 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -31,18 +27,23 @@ import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.ReconcileInputs
 import com.debtflow.app.ui.SessionData
 import com.debtflow.app.ui.Tone
+import com.debtflow.app.ui.components.AlertDialog
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.BackButton
+import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.Field
+import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
@@ -51,6 +52,7 @@ import com.debtflow.app.ui.ledger.sourceLabel
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.ChiliInk
 import com.debtflow.app.ui.theme.Ink
+import com.debtflow.app.ui.theme.LeafInk
 import com.debtflow.core.domain.engine.ReconciliationEngine
 import com.debtflow.core.domain.model.AllocationAssignment
 import com.debtflow.core.domain.model.MoneyVnd
@@ -130,17 +132,17 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
 @Composable
 private fun PaymentHeader(p: Payment, allocated: Boolean) {
     val status = MainUiFormatting.paymentStatus(p, allocated)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(p.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.semantics { heading() })
-            MoneyFigure(p.amountVnd, prefix = "+", style = MaterialTheme.typography.displayLarge)
-            StatusChip(status.text, status.tone)
+            MoneyFigure(p.amountVnd, prefix = "+", style = MaterialTheme.typography.displayMedium, color = LeafInk)
+            StatusChip(status.text, status.tone, Modifier.padding(top = 2.dp))
         }
-        PersonBowl(p.senderName, size = 104.dp)
+        SenderPicture(p.senderName, 116.dp)
     }
-    Column(Modifier.padding(start = 4.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        MutedText(listOfNotNull(sourceLabel(p.source), p.txnCode?.let { "Mã GD $it" }, p.accountMask?.let { "TK $it" }).joinToString(" · "), color = Ink)
+    Column(Modifier.padding(start = 4.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (!p.note.isNullOrBlank()) Text("Nội dung: ${p.note}", style = MaterialTheme.typography.bodyMedium, color = Ink)
+        MutedText(listOfNotNull(sourceLabel(p.source), p.txnCode?.let { "Mã GD $it" }, p.accountMask?.let { "TK $it" }).joinToString(" · "))
     }
 }
 

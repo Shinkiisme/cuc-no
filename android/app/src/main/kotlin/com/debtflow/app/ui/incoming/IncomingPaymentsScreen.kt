@@ -11,15 +11,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,23 +30,27 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.BuildConfig
+import com.debtflow.app.R
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
+import com.debtflow.app.ui.components.AlertDialog
 import com.debtflow.app.ui.components.AppCard
+import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.Field
+import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
-import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
-import com.debtflow.app.ui.components.TableArt
 import com.debtflow.app.ui.components.TableTitle
+import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.ledger.PaymentRow
@@ -88,18 +88,19 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var showSim by remember { mutableStateOf(false) }
     val d = data
 
-    SheetScreen(header = { TableTitle("Tiền về", art = TableArt.Coins, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" }) }) {
+    SheetScreen(header = { TableTitle("Tiền về", art = R.drawable.art_coins, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" } ?: "Chưa có đợt thu để nhận tiền.") }) {
         item {
             val (label, tone) = listenerStatus(health)
-            Callout(tone, "Thông báo ngân hàng: $label",
-                body = if (health.state == ListenerConnectionState.CONNECTED) "${health.enabledPackages.size} ứng dụng đã bật. Chỉ đọc trên máy."
-                else "Bật quyền đọc thông báo và chọn ngân hàng ở Cài đặt.") {
+            // Working is the normal state, so it takes one quiet row; anything else asks for attention.
+            if (health.state == ListenerConnectionState.CONNECTED) ListCard(listOf(label)) {
+                ListRow("Thông báo ngân hàng", meta = "${health.enabledPackages.size} ứng dụng đã bật. Chỉ đọc trên máy.", onClick = { nav.tab("settings") }, trailing = { StatusChip(it, tone) })
+            } else Callout(tone, "Thông báo ngân hàng: $label", body = "Bật quyền đọc thông báo và chọn ngân hàng ở Cài đặt.") {
                 FilledTonalButton(onClick = { nav.tab("settings") }) { Text("Mở Cài đặt") }
             }
         }
         item {
             Wrap {
-                Button(onClick = { showManual = true }, enabled = d != null) { Text("+ Nhập tay") }
+                Button(onClick = { showManual = true }, enabled = d != null) { Text("Nhập tay") }
                 if (BuildConfig.DEBUG) FilledTonalButton(onClick = { showSim = true }) { Text("Mô phỏng thông báo") }
             }
         }
@@ -136,7 +137,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                     }
                 }
                 item {
-                    ListCard(NotificationSimulator.scenario(), dividerInset = 4.dp) { n ->
+                    ListCard(NotificationSimulator.scenario(), dividerInset = 16.dp) { n ->
                         ListRow(n.label, meta = n.bigText.replace('\n', ' '), onClick = { vm.simulate(n) },
                             below = simResults[n.key]?.let { r -> { StatusChip(r, if (r.startsWith("Đã bỏ qua")) Tone.Neutral else Tone.Positive) } })
                     }
@@ -161,7 +162,7 @@ private fun DraftCard(
     }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PersonBowl(draft.senderName)
+            SenderPicture(draft.senderName)
             Column(Modifier.weight(1f)) {
                 Text(draft.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText(listOfNotNull(draft.txnCode?.let { "Mã $it" }, draft.note).joinToString(" · "))
