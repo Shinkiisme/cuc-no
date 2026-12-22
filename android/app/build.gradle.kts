@@ -18,8 +18,8 @@ android {
         applicationId = "com.debtflow.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.6.0"
+        versionCode = 9
+        versionName = "1.7.0"
     }
 
     signingConfigs {
@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":feature:voice"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.opencv) // Already packed for faces; here it draws QR codes.
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

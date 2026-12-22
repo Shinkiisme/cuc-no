@@ -1,6 +1,7 @@
 package com.debtflow.app.ui.incoming
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -31,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.BuildConfig
 import com.debtflow.app.ui.DebtFlowViewModel
+import com.debtflow.app.ui.DraftGuess
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AlertDialog
@@ -54,6 +57,7 @@ import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.Tick
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
+import com.debtflow.app.ui.ledger.OrderItem
 import com.debtflow.app.ui.ledger.PaymentRow
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.Ink
@@ -65,6 +69,7 @@ import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.NotificationDraft
 import com.debtflow.core.domain.model.ParsedBankCredit
 import com.debtflow.core.domain.model.Payment
+import com.debtflow.core.domain.model.SessionLedgerSummary
 import com.debtflow.feature.notification.NotificationSimulator
 import java.text.DateFormat
 import java.util.Date
@@ -84,6 +89,8 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val drafts by vm.pendingDrafts.collectAsStateWithLifecycle()
     val data by vm.currentData.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
+    val guesses by vm.guesses.collectAsStateWithLifecycle()
+    val orders by vm.orders.collectAsStateWithLifecycle()
     val simResults by vm.simResults.collectAsStateWithLifecycle()
     var showManual by remember { mutableStateOf(false) }
     var showSim by remember { mutableStateOf(false) }
@@ -108,9 +115,14 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         item { SectionHeader("Chờ bạn xem") }
         if (drafts.isEmpty()) item { EmptyState("Chưa có tiền mới") }
         items(drafts, key = { it.id }) { draft ->
-            DraftCard(draft, canAct = d != null,
+            DraftCard(draft, canAct = d != null, guess = guesses[draft.id],
+                orders = orders.filter { it.groupRemainingVnd > 0 }.ifEmpty { listOfNotNull(d?.summary) },
                 mergeTarget = d?.let { MainUiFormatting.mergeTarget(draft, it.payments) },
-                onAccept = { d?.let { s -> vm.acceptDraft(draft, s.summary.session.id) { p -> nav.reconcile(p.sessionId, p.id) } } },
+                onGuess = { g -> vm.acceptGuess(draft, g) { p ->
+                    // A sender seen for the first time: the next page offers to remember the name.
+                    if (!p.senderName.isNullOrBlank() && !MainUiFormatting.senderKnown(vm.people.value, p.senderName)) nav.reconcile(p.sessionId, p.id)
+                } },
+                onAccept = { order -> vm.acceptDraft(draft, order) { p -> nav.reconcile(p.sessionId, p.id) } },
                 onMerge = { id -> vm.mergeDraft(draft, id) },
                 onDismiss = { vm.dismissDraft(draft) })
         }
@@ -149,8 +161,8 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
 
 @Composable
 private fun DraftCard(
-    draft: NotificationDraft, canAct: Boolean, mergeTarget: Payment?,
-    onAccept: () -> Unit, onMerge: (String) -> Unit, onDismiss: () -> Unit
+    draft: NotificationDraft, canAct: Boolean, guess: DraftGuess?, orders: List<SessionLedgerSummary>, mergeTarget: Payment?,
+    onGuess: (DraftGuess) -> Unit, onAccept: (sessionId: String) -> Unit, onMerge: (String) -> Unit, onDismiss: () -> Unit
 ) {
     // A payment entered after the notification arrived can still make a "new" draft a repeat.
     val status = if (draft.dedupStatus == DedupStatus.UNIQUE && mergeTarget != null) DedupStatus.SUSPECT_DUPLICATE else draft.dedupStatus
@@ -178,16 +190,38 @@ private fun DraftCard(
                 mergeTarget.txnCode?.let { "Mã $it" },
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     .format(Date(mergeTarget.occurredAtMillis ?: mergeTarget.receivedAtMillis))).joinToString(" · "))
+        val g = guess?.takeIf { status == DedupStatus.UNIQUE }
+        if (g != null) Text("Chắc là ${g.candidate.personName} trả “${g.sessionTitle}”" + when {
+            g.candidate.isPartial -> ", mới một phần"
+            g.candidate.unallocatedRemainderVnd > 0 -> ", dư ${MoneyVnd.formatVnd(g.candidate.unallocatedRemainderVnd)}"
+            else -> ""
+        }, style = MaterialTheme.typography.bodyMedium, color = Ink)
         Wrap {
             when (status) {
                 DedupStatus.SUSPECT_DUPLICATE -> {
                     Button(onClick = { mergeTarget?.let { onMerge(it.id) } }, enabled = canAct && mergeTarget != null) { Text("Gộp lại") }
-                    FilledTonalButton(onClick = onAccept, enabled = canAct) { Text("Không trùng") }
+                    OrderChoice("Không trùng", orders, canAct, main = false, onAccept)
                 }
                 DedupStatus.CONFLICT -> MutedText("Trùng mã nhưng khác nội dung. Xem lại trong app ngân hàng.")
-                else -> Button(onClick = onAccept, enabled = canAct) { Text("Nhận vào đơn") }
+                else -> {
+                    if (g != null) Button(onClick = { onGuess(g) }) { Text("Trừ nợ ${g.candidate.personName}") }
+                    OrderChoice(if (g != null) "Không phải" else "Nhận vào đơn", orders, canAct, main = g == null, onAccept)
+                }
             }
             TextButton(onClick = onDismiss) { Text("Bỏ qua") }
+        }
+    }
+}
+
+/** Takes the money into an order; asks which one only when several are still open. */
+@Composable
+private fun OrderChoice(label: String, orders: List<SessionLedgerSummary>, enabled: Boolean, main: Boolean, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val go = { if (orders.size > 1) open = true else orders.firstOrNull()?.let { onPick(it.session.id) } ?: Unit }
+    Box {
+        if (main) Button(onClick = go, enabled = enabled) { Text(label) } else FilledTonalButton(onClick = go, enabled = enabled) { Text(label) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            orders.forEach { o -> OrderItem(o.session.title, o.groupRemainingVnd) { open = false; onPick(o.session.id) } }
         }
     }
 }

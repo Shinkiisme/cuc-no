@@ -7,6 +7,7 @@ import com.debtflow.core.domain.model.LedgerEvent
 import com.debtflow.core.domain.model.NotificationDraft
 import com.debtflow.core.domain.model.Obligation
 import com.debtflow.core.domain.model.ParsedBankCredit
+import com.debtflow.core.domain.model.PayTo
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentSource
 import com.debtflow.core.domain.model.Person
@@ -147,7 +148,8 @@ interface LedgerRepository {
 
     suspend fun generateReminderDraft(
         sessionId: String,
-        personId: String
+        personId: String,
+        payTo: PayTo? = null
     ): MutationResult<ReminderDraft>
 
     suspend fun saveFaceTemplate(

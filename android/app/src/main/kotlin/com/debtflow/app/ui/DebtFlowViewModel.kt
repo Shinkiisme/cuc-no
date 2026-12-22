@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -234,6 +235,17 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     fun selectSession(id: String) { selected.value = id }
 
+    /** What is owed in every order. shortcut: the 60 newest orders, enough until somebody keeps years of them. */
+    val orders: StateFlow<List<SessionLedgerSummary>> = sessions
+        .flatMapLatest { list ->
+            if (list.isEmpty()) flowOf(emptyList()) else combine(list.take(60).map { repository.observeSessionSummary(it.id) }) { it.filterNotNull() }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** For each waiting transfer, the order and person it most likely belongs to. */
+    val guesses: StateFlow<Map<String, DraftGuess>> = combine(pendingDrafts, orders) { drafts, orders ->
+        drafts.mapNotNull { d -> guessOrder(d, orders)?.let { d.id to it } }.toMap()
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     /** The order already on screen, so a page opened from it has its rows in the first frame. */
     fun shownData(sessionId: String): SessionData? = currentData.value?.takeIf { it.summary.session.id == sessionId }
 
@@ -375,7 +387,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
     }
 
     fun generateReminder(sessionId: String, personId: String) = mutate("Đã soạn lời nhắc") {
-        repository.generateReminderDraft(sessionId, personId)
+        repository.generateReminderDraft(sessionId, personId, sessions.value.firstOrNull { it.id == sessionId }?.let { settings.payTo(it.payerName) })
     }
 
     private fun launchSafely(block: suspend () -> Unit) = viewModelScope.launch {
@@ -413,6 +425,22 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         val result = repository.resolveSuspectDuplicate(draft.id, null, sessionId)
         notify(describe(result, "Đã đưa vào đơn"))
         ((result as? MutationResult.Success)?.value)?.let(onPayment)
+    }
+
+    /** The user agreed with the guess: takes the money into that order and clears the debt in one go. */
+    fun acceptGuess(draft: NotificationDraft, guess: DraftGuess, onPayment: (Payment) -> Unit) {
+        var payment: Payment? = null
+        mutate("Đã trừ nợ ${guess.candidate.personName}", { payment?.let(onPayment) }) { action ->
+            val taken = repository.resolveSuspectDuplicate(draft.id, null, guess.sessionId) as? MutationResult.Success
+                ?: return@mutate MutationResult.ValidationError("Khoản này vừa đổi, xem lại đi")
+            val id = checkNotNull(taken.value).id
+            payment = taken.value
+            val before = checkNotNull(repository.observeSessionSummary(guess.sessionId).first())
+            val verified = repository.verifyPaymentInScope(guess.sessionId, id, taken.newRevision, "$action-verify")
+            if (verified !is MutationResult.Success) return@mutate verified
+            repository.confirmAllocations(guess.sessionId, id, guess.candidate.assignments, verified.newRevision, action)
+                .also { if (it is MutationResult.Success) _paid.value = paidMoment(before, guess.candidate.assignments) }
+        }
     }
 
     fun mergeDraft(draft: NotificationDraft, paymentId: String) = launchSafely {

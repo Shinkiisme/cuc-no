@@ -85,6 +85,11 @@ class LedgerRepositoryTest {
         assertEquals(4, repo.observeLedgerEvents("S1").first().size)
     }
 
+    @Test fun reminderSaysWhereToPay() = runBlocking {
+        val withAccount = (repo.generateReminderDraft("S1", "P04", PayTo(Banks.first(), "0123456789", "")) as Success).value
+        assertTrue(withAccount.messageText, withAccount.messageText.contains("\nVietcombank 0123456789\nGhi: ${payCode("S1", "P04")}\nCảm ơn bạn!"))
+    }
+
     @Test fun remindersArePrivateAndInvalidated() = runBlocking {
         val draft = (repo.generateReminderDraft("S1","P04") as Success).value
         assertTrue(draft.messageText.contains("10.000đ") && draft.messageText.contains(session.title))

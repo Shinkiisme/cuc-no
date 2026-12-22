@@ -1,11 +1,13 @@
 package com.debtflow.app.ui.settings
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +42,7 @@ import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.PayToDialog
 import com.debtflow.app.ui.components.PersonBuddy
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.Segmented
@@ -53,6 +56,7 @@ import com.debtflow.app.ui.incoming.listenerStatus
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.core.domain.model.ListenerConnectionState
+import com.debtflow.core.domain.model.PayTo
 import com.debtflow.feature.notification.ListenerHealthMonitor
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -68,6 +72,11 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val counts by vm.faceCounts.collectAsStateWithLifecycle()
     val sessionId by vm.currentSessionId.collectAsStateWithLifecycle()
     var restoring by remember { mutableStateOf<Uri?>(null) }
+    var account by remember { mutableStateOf<Pair<String, PayTo?>?>(null) }
+    val askAlerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
+        vm.settings.alerts = given
+        if (!given) vm.notify("Máy đang chặn thông báo của app")
+    }
     var showLicenses by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
@@ -82,6 +91,17 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         item {
             ListRow("Bớt vô tri", Modifier.toggleable(vm.settings.calm, role = Role.Switch) { vm.settings.calm = it }, meta = "Mọi người đứng yên.",
                 trailing = { EggSwitch(vm.settings.calm) })
+        }
+        item { SectionHeader("Nhận tiền") }
+        item {
+            val accounts = vm.settings.payTos.toList()
+            if (accounts.isNotEmpty()) ListCard(accounts, dividerInset = 4.dp) { (name, to) ->
+                ListRow(name, meta = "${to.bank.name} · ${to.account}", onClick = { account = name to to })
+            }
+            if (vm.settings.payTo(vm.settings.payerName) == null) AppCard {
+                MutedText("Có số tài khoản thì lời nhắc kèm mã QR.\nQuét là xong, khỏi gõ.")
+                FilledTonalButton(onClick = { account = vm.settings.payerName to null }, modifier = Modifier.cta()) { Text("Thêm tài khoản") }
+            }
         }
         item { SectionHeader("Thông báo ngân hàng") }
         item {
@@ -98,6 +118,15 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                     }, modifier = Modifier.cta()) { Text("Mở Thông tin ứng dụng") }
                 }
             }
+        }
+        item {
+            val on = vm.settings.alerts && NotificationManagerCompat.from(context).areNotificationsEnabled()
+            ListRow("Báo khi có tiền về", Modifier.toggleable(on, role = Role.Switch) { want ->
+                vm.settings.alerts = want
+                if (want && !on) {
+                    if (Build.VERSION.SDK_INT >= 33) askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.notify("Máy đang chặn thông báo của app")
+                }
+            }, trailing = { EggSwitch(on) })
         }
         item { SectionHeader("Ngân hàng") }
         item {
@@ -133,6 +162,11 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             }
         }
     }
+    account?.let { (name, to) -> PayToDialog(name, to, { account = null }) { payer, new ->
+        vm.settings.savePayTo(payer, new)
+        // The first account named here is the user's own.
+        if (vm.settings.payerName.isBlank()) vm.settings.payerName = payer.trim()
+    } }
     restoring?.let { uri ->
         ConfirmDialog("Thay cả sổ đang có?", "Mọi đơn trên máy sẽ bị thay bằng file này.",
             "Thay sổ", { restoring = null }) { vm.restoreBackup(uri) }

@@ -9,6 +9,9 @@ import com.debtflow.core.data.DebtFlowDatabase
 import com.debtflow.core.data.KeystoreTemplateCipher
 import com.debtflow.core.data.LedgerDao
 import com.debtflow.core.data.LedgerRepositoryImpl
+import com.debtflow.core.domain.model.Banks
+import com.debtflow.core.domain.model.PayTo
+import com.debtflow.core.domain.model.sameName
 import com.debtflow.core.domain.repository.LedgerRepository
 import com.debtflow.feature.face.FaceEnrollmentManager
 import com.debtflow.feature.face.OpenCvFaceEngine
@@ -58,6 +61,29 @@ class AppSettingsStore(context: Context) {
         looks = all
         lookPrefs.edit().clear().apply { all.forEach { (id, look) -> putInt(id, look) } }.apply()
     }
+
+    private val payPrefs = context.getSharedPreferences("debtflow_pay_to", Context.MODE_PRIVATE)
+
+    /** Where each person who pays for the group wants the money, by their name. */
+    var payTos by mutableStateOf(payPrefs.all.mapNotNull { (payer, saved) ->
+        val (bin, account, owner) = (saved as? String)?.split('|', limit = 3)?.takeIf { it.size == 3 } ?: return@mapNotNull null
+        Banks.firstOrNull { it.bin == bin }?.let { payer to PayTo(it, account, owner) }
+    }.toMap())
+        private set
+
+    fun payTo(payer: String): PayTo? = payTos.entries.firstOrNull { sameName(it.key, payer) }?.value
+
+    fun savePayTo(payer: String, to: PayTo?) {
+        payTos = payTos.filterKeys { !sameName(it, payer) } + listOfNotNull(to?.let { payer.trim() to it })
+        payPrefs.edit().clear().apply { payTos.forEach { (name, p) -> putString(name, "${p.bank.bin}|${p.account}|${p.owner}") } }.apply()
+    }
+
+    private val alertsState = mutableStateOf(prefs.getBoolean("alerts", false))
+
+    /** Tell the user when money comes in while the app is closed. */
+    var alerts: Boolean
+        get() = alertsState.value
+        set(value) { alertsState.value = value; prefs.edit().putBoolean("alerts", value).apply() }
 }
 
 class AppGraph(
@@ -93,5 +119,6 @@ class DebtFlowApplication : Application() {
             BillPhotoReader(this), SpeechReader(this)
         )
         appScope.launch { allowlist.enabledPackages.collect { NotificationRuntime.health.setEnabledPackages(it) } }
+        appScope.launch { MoneyAlerts(this@DebtFlowApplication).follow(repository.observePendingNotificationDrafts()) { graph.settings.alerts } }
     }
 }

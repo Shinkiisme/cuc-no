@@ -311,11 +311,12 @@ class LedgerRepositoryImpl(
         summary(before.copy(revision = Math.incrementExact(before.revision)))
     }
 
-    override suspend fun generateReminderDraft(sessionId: String, personId: String) = transaction {
+    override suspend fun generateReminderDraft(sessionId: String, personId: String, payTo: PayTo?) = transaction {
         val session = session(sessionId)
         val person = requireNotNull(summary(session).personSummaries.find { it.person.id == personId }) { "Người này chưa nợ gì" }
         require(person.canRemindIndividually) { person.blockRemindReason ?: "Chưa nhắc được" }
-        val message = "Bạn ơi, “${session.title}” còn ${MoneyVnd.formatVnd(person.remainingVnd)} nha. Cảm ơn bạn!"
+        val where = payTo?.let { "\n${it.bank.name} ${it.account} ${it.owner}".trimEnd() + "\nGhi: ${payCode(sessionId, personId)}\n" } ?: " "
+        val message = "Bạn ơi, “${session.title}” còn ${MoneyVnd.formatVnd(person.remainingVnd)} nha.${where}Cảm ơn bạn!"
         val draft = ReminderDraft(id(), sessionId, personId, session.revision, message, false, System.currentTimeMillis())
         ledger.insert(ReminderDraftEntity(draft))
         Success(draft, session.revision)

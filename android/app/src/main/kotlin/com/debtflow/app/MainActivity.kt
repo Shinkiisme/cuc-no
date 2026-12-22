@@ -19,19 +19,21 @@ import com.debtflow.app.ui.theme.DebtFlowTheme
 import com.debtflow.app.ui.theme.Table
 
 class MainActivity : ComponentActivity() {
-    /** What another app shared with this one, until the screen has taken it. */
+    private val handled = setOf(Intent.ACTION_SEND, MoneyAlerts.OPEN_INCOMING)
+
+    /** What another app shared with this one, or a tapped alert, until the screen has taken it. */
     private val shared = mutableStateOf<Intent?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        shared.value = intent.takeIf { it.action == Intent.ACTION_SEND }
+        shared.value = intent.takeIf { it.action in handled }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Not again when the activity is only recreated.
-        if (savedInstanceState == null) shared.value = intent.takeIf { it.action == Intent.ACTION_SEND }
+        if (savedInstanceState == null) shared.value = intent.takeIf { it.action in handled }
         val settings = (application as DebtFlowApplication).graph.settings
         setContent {
             val night = settings.dark ?: isSystemInDarkTheme()
@@ -42,7 +44,8 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(bars, bars)
                     window.setBackgroundDrawable(Table.toArgb().toDrawable())
                 }
-                DebtFlowApp(shared.value?.getStringExtra(Intent.EXTRA_TEXT), shared.value?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) }) { shared.value = null }
+                DebtFlowApp(shared.value?.getStringExtra(Intent.EXTRA_TEXT), shared.value?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) },
+                    openIncoming = shared.value?.action == MoneyAlerts.OPEN_INCOMING) { shared.value = null }
             }
         }
     }

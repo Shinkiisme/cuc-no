@@ -107,7 +107,7 @@ class AppNavigator(private val nav: NavHostController) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DebtFlowApp(sharedText: String?, sharedImage: Uri?, vm: DebtFlowViewModel = viewModel(), onSharedTaken: () -> Unit) {
+fun DebtFlowApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: DebtFlowViewModel = viewModel(), onSharedTaken: () -> Unit) {
     val nav = rememberNavController()
     val navigator = remember(nav) { AppNavigator(nav) }
     LaunchedEffect(sharedText, sharedImage) {
@@ -115,6 +115,9 @@ fun DebtFlowApp(sharedText: String?, sharedImage: Uri?, vm: DebtFlowViewModel = 
         vm.openShared(sharedText, sharedImage)
         navigator.tab(CreateRoute)
         onSharedTaken()
+    }
+    LaunchedEffect(openIncoming) {
+        if (openIncoming) { navigator.tab("incoming"); onSharedTaken() }
     }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -145,7 +148,7 @@ fun DebtFlowApp(sharedText: String?, sharedImage: Uri?, vm: DebtFlowViewModel = 
                     ReconcileScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("paymentId").orEmpty(), navigator)
                 }
                 composable("person/{sessionId}/{personId}") { e ->
-                    PersonDetailScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("personId").orEmpty(), onBack = { navigator.back() })
+                    PersonDetailScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("personId").orEmpty(), navigator)
                 }
             }
         }

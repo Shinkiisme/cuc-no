@@ -179,7 +179,7 @@ class ReconciliationEngine {
         val label = rows.joinToString(" và ") { it.obligation.description.lowercase() }
         val id = payment.id + ":" + assignments.joinToString("+") { it.obligationId }
         return Option(ReconciliationCandidate(id, person.id, person.displayName, assignments,
-            safeSubVnd(budget, left), left, reasons, score, exact, partial, rows.size > 1),
+            safeSubVnd(budget, left), left, reasons, score, exact, partial, rows.size > 1, sender || near || coded),
             rows.first().obligation.createdAtMillis, label, sender, near, coded, reference || matches.isNotEmpty())
     }
 

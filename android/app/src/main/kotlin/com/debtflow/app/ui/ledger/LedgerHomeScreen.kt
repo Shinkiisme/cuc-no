@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -88,7 +89,9 @@ import com.debtflow.app.ui.components.cta
 import com.debtflow.app.ui.components.rememberCrowd
 import com.debtflow.app.ui.components.toEdges
 import com.debtflow.app.ui.components.toneColors
+import com.debtflow.app.ui.groupMessage
 import com.debtflow.app.ui.navigation.AppNavigator
+import com.debtflow.app.ui.shareText
 import com.debtflow.app.ui.theme.CardShape
 import com.debtflow.app.ui.theme.ChiliInk
 import com.debtflow.app.ui.theme.FieldShape
@@ -116,6 +119,8 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val currentId by vm.currentSessionId.collectAsStateWithLifecycle()
     val data by vm.currentData.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
+    val orders by vm.orders.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -134,7 +139,7 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val crowd = rememberCrowd(session?.id)
     // Another order starts at its top, and its people walk in.
     key(session?.id) { SheetScreen(header = {
-        if (current != null) OrderHeader(current, sessions, crowd, onSelect = vm::selectSession, onRename = { renaming = true }, onDelete = { deleting = true },
+        if (current != null) OrderHeader(current, sessions, orders.associate { it.session.id to it.groupRemainingVnd }, crowd, onSelect = vm::selectSession, onRename = { renaming = true }, onDelete = { deleting = true },
             onMoney = { nav.reconcile(it.sessionId, it.id) }) { nav.person(current.summary.session.id, it) }
         else {
             TableTitle(stringResource(R.string.app_name))
@@ -181,7 +186,17 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             Callout(Tone.Pending, "${d.summary.pendingReviewPayments.size} khoản tiền chờ bạn xem ở dưới")
         }
         if (rows.isNotEmpty()) {
-            item { SectionHeader("Từng người") }
+            item {
+                val payTo = vm.settings.payTo(d.summary.session.payerName)
+                val message = groupMessage(d.summary, payTo)
+                SectionHeader("Từng người") {
+                    if (message != null) TextButton(onClick = {
+                        rows.filter { it.state == PersonLedgerState.AMBIGUOUS_PENDING }.takeIf { it.isNotEmpty() }
+                            ?.let { vm.notify("Chưa nhắc ${it.joinToString { p -> p.person.displayName }}: có tiền chưa rõ của ai") }
+                        shareText(context, message)
+                    }) { Text("Gửi cả nhóm") }
+                }
+            }
             item { ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } } }
         }
         if (d.payments.isNotEmpty()) {
@@ -212,13 +227,13 @@ private fun Alone() {
 
 @Composable
 private fun OrderHeader(
-    d: SessionData, orders: List<CollectionSession>, crowd: Crowd, onSelect: (String) -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
+    d: SessionData, orders: List<CollectionSession>, owed: Map<String, Long>, crowd: Crowd, onSelect: (String) -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
     onMoney: (Payment) -> Unit, onPerson: (String) -> Unit
 ) {
     val s = d.summary
     val extra = s.pendingScopeUnallocatedVnd > 0 || s.overpaymentSurplusVnd > 0
     Row(verticalAlignment = Alignment.Top) {
-        OrderName(s.session, orders, onSelect, Modifier.weight(1f))
+        OrderName(s.session, orders, owed, onSelect, Modifier.weight(1f))
         var menu by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { menu = true }) { SymbolIcon(Symbols.More, 40.dp, description = "Tùy chọn đơn") }
@@ -278,7 +293,7 @@ private fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> U
 
 /** The order's name; with more than one order it opens the list of them. */
 @Composable
-private fun OrderName(session: CollectionSession, orders: List<CollectionSession>, onSelect: (String) -> Unit, modifier: Modifier) {
+private fun OrderName(session: CollectionSession, orders: List<CollectionSession>, owed: Map<String, Long>, onSelect: (String) -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
@@ -294,14 +309,22 @@ private fun OrderName(session: CollectionSession, orders: List<CollectionSession
                 modifier = Modifier.semantics { heading(); contentDescription = session.title })
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            orders.forEach { o ->
-                val on = o.id == session.id
-                DropdownMenuItem(text = { Text(o.title, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = if (on) ({ SymbolIcon(Symbols.Check, 34.dp, description = "Đang xem") }) else null,
-                    onClick = { open = false; onSelect(o.id) })
-            }
+            orders.forEach { o -> OrderItem(o.title, owed[o.id], on = o.id == session.id) { open = false; onSelect(o.id) } }
         }
     }
+}
+
+/** One order in a menu, with what is still owed in it. */
+@Composable
+fun OrderItem(title: String, owedVnd: Long?, on: Boolean = false, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(title, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (owedVnd != null) MutedText(if (owedVnd > 0) "Còn ${MoneyVnd.formatVnd(owedVnd)}" else "Xong")
+            }
+        },
+        trailingIcon = if (on) ({ SymbolIcon(Symbols.Check, 34.dp, description = "Đang xem") }) else null, onClick = onClick)
 }
 
 @Composable

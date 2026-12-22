@@ -161,7 +161,7 @@ private fun confirmSection(
     result.decisionQuestion?.let { q -> item { Callout(Tone.Pending, q) } }
     if (result.isTruncated) item { MutedText("Khoản cũ hơn thì tự chọn ở dưới.") }
     item { SectionHeader("Chắc là của") }
-    if (result.candidates.isEmpty()) item { EmptyState("Không đoán được", "Tự chọn ở dưới, hoặc để sau.") }
+    if (result.candidates.isEmpty() && result.groups.isEmpty()) item { EmptyState("Không đoán được", "Tự chọn ở dưới, hoặc để sau.") }
     items(result.candidates.take(6), key = { it.id }) { c ->
         CandidateCard(c, d, "Trừ nợ ${c.personName}", busy) {
             // Stay when the sender is still unknown so the screen can offer to remember them.
@@ -169,6 +169,8 @@ private fun confirmSection(
             vm.confirmAllocations(d, payment, c.assignments) { if (known) nav.back() }
         }
     }
+    if (result.groups.isNotEmpty()) item { SectionHeader("Hay là trả cho cả") }
+    items(result.groups, key = { it.id }) { c -> CandidateCard(c, d, "Trừ nợ ${c.personName}", busy) { vm.confirmAllocations(d, payment, c.assignments) { nav.back() } } }
     item { SectionHeader("Tự chọn") }
     item { ManualPicker(vm, d, payment, busy, nav) }
     item {
@@ -232,7 +234,10 @@ private fun reassignSection(
 
 @Composable
 private fun CandidateCard(c: ReconciliationCandidate, d: SessionData, actionLabel: String, busy: Boolean, onConfirm: () -> Unit) {
-    val desc = d.summary.personSummaries.flatMap { it.obligations }.associate { it.obligation.id to it.obligation.description }
+    val several = c.assignments.mapNotNull { a -> d.summary.personSummaries.firstOrNull { ps -> ps.obligations.any { it.obligation.id == a.obligationId } } }.distinct().size > 1
+    val desc = d.summary.personSummaries.flatMap { ps -> ps.obligations.map { ob ->
+        ob.obligation.id to if (several) "${ps.person.displayName} · ${ob.obligation.description}" else ob.obligation.description
+    } }.toMap()
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PersonBuddy(c.personName, c.personId, 56.dp)

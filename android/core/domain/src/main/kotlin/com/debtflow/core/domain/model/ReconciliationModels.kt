@@ -16,7 +16,9 @@ data class ReconciliationCandidate(
     val score: Int,
     val isExactMatch: Boolean,
     val isPartial: Boolean,
-    val isCombined: Boolean
+    val isCombined: Boolean,
+    /** The transfer itself points at this person: their name or their code, not only a fitting amount. */
+    val knownPayer: Boolean = false
 )
 
 data class ReconciliationResult(

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- The launcher keeps a wide margin; a 24dp icon cannot afford one. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="1.75" android:scaleY="1.75">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.84" android:scaleY="0.84" android:translateY="2">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M43.0 35.0C38.0 28.0 41.0 20.0 46.5 21.5C47.0 15.5 55.5 14.0 57.5 19.5C62.0 16.5 68.0 20.5 65.0 26.5C68.0 29.0 66.0 34.0 62.0 37.0Z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M30 42Q30 28 44 28H64Q78 28 78 42V77L74.0 83L70.0 77L66.0 83L62.0 77L58.0 83L54.0 77L50.0 83L46.0 77L42.0 83L38.0 77L34.0 83L30.0 77ZM37.9 38.4H49.1a1.4 1.4 0 0 1 0 2.8H37.9a1.4 1.4 0 0 1 0 -2.8ZM58.9 38.4H70.1a1.4 1.4 0 0 1 0 2.8H58.9a1.4 1.4 0 0 1 0 -2.8ZM40.4 41.2H46.6V44a3.1 3.1 0 0 1 -6.2 0ZM61.4 41.2H67.6V44a3.1 3.1 0 0 1 -6.2 0ZM48.5 47.5Q54 44 59.5 47.5Q57 53.5 54 53.5Q51 53.5 48.5 47.5ZM37 60.5H52a1.5 1.5 0 0 1 0 3H37a1.5 1.5 0 0 1 0 -3ZM37 68H47a1.5 1.5 0 0 1 0 3H37a1.5 1.5 0 0 1 0 -3ZM61 65.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z" />
+    </group>
+    </group>
+</vector>
