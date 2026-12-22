@@ -43,7 +43,6 @@ import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.CloseUp
 import com.debtflow.app.ui.components.ConfirmDialog
 import com.debtflow.app.ui.components.Crowd
-import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
@@ -116,12 +115,12 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
         item {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(person?.displayName ?: "Không tìm thấy người", style = MaterialTheme.typography.headlineMedium, color = Ink, modifier = Modifier.weight(1f).semantics { heading() })
+                    Text(person?.displayName ?: "Không thấy người này", style = MaterialTheme.typography.headlineMedium, color = Ink, modifier = Modifier.weight(1f).semantics { heading() })
                     if (person != null) TextButton(onClick = { renaming = true }) { Text("Đổi tên") }
                 }
                 if (ps != null) {
                     if (ps.remainingVnd > 0) {
-                        Text("Còn phải trả", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                        Text("Còn nợ", style = MaterialTheme.typography.bodyMedium, color = Muted)
                         MoneyFigure(ps.remainingVnd, style = MaterialTheme.typography.displayMedium)
                     }
                     val s = MainUiFormatting.personStatus(ps)
@@ -130,31 +129,30 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
             }
         }
         if (ps != null) {
-            item { SectionHeader("Nhắc riêng") }
+            item { SectionHeader("Nhắc nợ") }
             item {
                 AppCard {
-                    MutedText("Chỉ tạo nháp để bạn tự gửi. Ứng dụng không bao giờ tự gửi tin.")
-                    MainButton(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy) { Text("Tạo nháp nhắc riêng") }
+                    MutedText("App chỉ soạn, bạn tự gửi.")
+                    MainButton(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy) { Text("Soạn lời nhắc") }
                     if (!ps.canRemindIndividually) ps.blockRemindReason?.let { MutedText(it) }
                 }
             }
             items(reminders, key = { it.id }) { ReminderCard(it) }
             item {
                 AppCard {
-                    LabeledAmount("Phải trả", ps.totalOwedVnd)
-                    LabeledAmount("Đã ghi nhận", ps.allocatedVnd, color = LeafInk)
+                    LabeledAmount("Tổng nợ", ps.totalOwedVnd)
+                    LabeledAmount("Đã trả", ps.allocatedVnd, color = LeafInk)
                     if (ps.surplusVnd > 0) LabeledAmount("Trả dư", ps.surplusVnd)
-                    data?.summary?.session?.title?.let { MutedText("Đợt thu: $it") }
+                    data?.summary?.session?.title?.let { MutedText("Trong “$it”") }
                 }
             }
-            item { SectionHeader("Các khoản") }
-            item {
-                if (ps.obligations.isEmpty()) EmptyState("Chưa có khoản nào", "Thêm khoản ở Sổ thu.")
-                else ListCard(ps.obligations, dividerInset = 4.dp) { ob ->
+            if (ps.obligations.isNotEmpty()) item { SectionHeader("Các khoản") }
+            if (ps.obligations.isNotEmpty()) item {
+                ListCard(ps.obligations, dividerInset = 4.dp) { ob ->
                     Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
                         LabeledAmount(ob.obligation.description, ob.obligation.amountVnd, Modifier.padding(end = 4.dp), labelColor = Ink)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            MutedText(if (ob.remainingVnd > 0) "Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}" else "Đã trả đủ", Modifier.weight(1f))
+                            MutedText(when (ob.remainingVnd) { 0L -> "Xong"; ob.obligation.amountVnd -> "Chưa trả"; else -> "Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}" }, Modifier.weight(1f))
                             TextButton(onClick = { editing = ob.obligation }, enabled = !busy) { Text("Sửa", style = MaterialTheme.typography.titleSmall) }
                             TextButton(onClick = { voiding = ob.obligation }, enabled = !busy) {
                                 Text("Xóa", style = MaterialTheme.typography.titleSmall, color = ChiliInk)
@@ -164,31 +162,30 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                 }
             }
         }
-        if (person != null) item { SectionHeader("Tên người gửi đã nhớ") }
+        if (person != null) item { SectionHeader("Tên trên ngân hàng") }
         if (person != null) item {
             AppCard {
-                MutedText("Tiền từ các tên này sẽ được gợi ý cho ${person.displayName}. Bạn vẫn phải xác nhận.")
+                MutedText("Tiền từ tên này, app đoán là của ${person.displayName}.")
                 if (person.aliases.isNotEmpty()) Wrap {
                     person.aliases.forEach { name -> RemovableChip(name) { vm.removeAlias(person, name) } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Field(alias, { alias = it }, "Tên trên tài khoản", Modifier.weight(1f))
+                    Field(alias, { alias = it }, "Tên tài khoản", Modifier.weight(1f))
                     TextButton(onClick = { vm.addAlias(person, alias); alias = "" }, enabled = alias.isNotBlank()) { Text("Thêm") }
                 }
             }
         }
-        item { SectionHeader("Hồ sơ khuôn mặt") }
+        item { SectionHeader("Nhớ mặt") }
         item {
             AppCard {
-                Text("${counts[personId] ?: 0} mẫu đã lưu", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Chỉ lưu đặc trưng khuôn mặt đã mã hóa trên máy, không lưu ảnh gốc, không gửi lên mạng. " +
-                    "Hãy hỏi ý kiến ${person?.displayName ?: "người này"} trước khi đăng ký.")
+                if ((counts[personId] ?: 0) > 0) Text("Đã có ${counts[personId]} mẫu", style = MaterialTheme.typography.titleSmall, color = Ink)
+                MutedText("Để app đoán trong ảnh nhóm. Không giữ ảnh, chỉ lưu trên máy này. Hỏi ${person?.displayName ?: "người này"} trước đã.")
                 FilledTonalButton(
                     onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     enabled = !faceBusy && person != null, modifier = Modifier.cta()
-                ) { Text(if (faceBusy) "Đang xử lý…" else "Đăng ký khuôn mặt (1–3 ảnh)") }
+                ) { Text(if (faceBusy) "Đang xem ảnh…" else "Chọn 1 đến 3 ảnh") }
                 if ((counts[personId] ?: 0) > 0) {
-                    TextButton(onClick = { confirmDelete = true }, modifier = Modifier.cta()) { Text("Xóa mẫu khuôn mặt", color = ChiliInk) }
+                    TextButton(onClick = { confirmDelete = true }, modifier = Modifier.cta()) { Text("Xóa mẫu mặt", color = ChiliInk) }
                 }
             }
         }
@@ -196,8 +193,8 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
             TextButton(onClick = { deleting = true }, modifier = Modifier.cta()) { Text("Xóa người này", color = ChiliInk) }
         }
     }
-    if (renaming && person != null) NameDialog("Đổi tên", "Tên hiển thị", person.displayName, { renaming = false }) { vm.renamePerson(person, it) }
-    if (deleting && person != null) ConfirmDialog("Xóa ${person.displayName}?", "Tên đã nhớ và mẫu khuôn mặt của người này sẽ bị xóa.",
+    if (renaming && person != null) NameDialog("Đổi tên", "Tên", person.displayName, { renaming = false }) { vm.renamePerson(person, it) }
+    if (deleting && person != null) ConfirmDialog("Xóa ${person.displayName}?", "Tên ngân hàng và mẫu mặt đã nhớ cũng mất.",
         "Xóa", { deleting = false }) { vm.deletePerson(person, onBack) }
     val d = data
     editing?.let { item ->
@@ -207,11 +204,11 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
         }
     }
     voiding?.let { item ->
-        ConfirmDialog("Xóa khoản này?", "${item.description} ${MoneyVnd.formatVnd(item.amountVnd)} sẽ không còn tính vào đợt thu.",
+        ConfirmDialog("Xóa khoản này?", "${item.description} ${MoneyVnd.formatVnd(item.amountVnd)} sẽ bị bỏ khỏi đơn.",
             "Xóa khoản", { voiding = null }) { d?.let { vm.voidObligation(it, item.id) } }
     }
-    if (confirmDelete) ConfirmDialog("Xóa mẫu khuôn mặt?",
-        "Mọi mẫu khuôn mặt của ${person?.displayName ?: "người này"} sẽ bị xóa. Lịch sử sổ nợ vẫn giữ nguyên.",
+    if (confirmDelete) ConfirmDialog("Xóa mẫu mặt?",
+        "App sẽ quên mặt ${person?.displayName ?: "người này"}. Nợ vẫn còn nguyên.",
         "Xóa", { confirmDelete = false }) { vm.deleteFaceTemplates(personId) }
 }
 
@@ -219,21 +216,20 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
 private fun ReminderCard(draft: ReminderDraft) {
     val context = LocalContext.current
     if (draft.isInvalidated) {
-        Callout(Tone.Danger, "Sổ đã thay đổi, đừng dùng lời nhắc này", body = draft.messageText)
+        Callout(Tone.Danger, "Số nợ đã đổi, đừng gửi câu này", body = draft.messageText)
         return
     }
     AppCard {
-        StatusChip("Nháp, bạn tự gửi", Tone.Positive)
         Text(draft.messageText, style = MaterialTheme.typography.bodyLarge, color = Ink)
         Wrap {
             FilledTonalButton(onClick = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("DebtFlow", draft.messageText))
+                clipboard.setPrimaryClip(ClipData.newPlainText("Lời nhắc", draft.messageText))
             }) { Text("Sao chép") }
             Button(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, draft.messageText)
-                context.startActivity(Intent.createChooser(send, "Gửi nhắc nhở"))
-            }) { Text("Chia sẻ") }
+                context.startActivity(Intent.createChooser(send, "Gửi lời nhắc"))
+            }) { Text("Gửi qua…") }
         }
     }
 }

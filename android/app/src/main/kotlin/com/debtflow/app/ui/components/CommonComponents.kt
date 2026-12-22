@@ -266,11 +266,11 @@ fun Callout(
 }
 
 @Composable
-fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
+fun EmptyState(title: String, body: String? = null, modifier: Modifier = Modifier) {
     AppCard(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = Muted)
+            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Muted)
         }
     }
 }

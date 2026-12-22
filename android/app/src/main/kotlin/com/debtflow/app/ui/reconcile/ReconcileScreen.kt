@@ -74,7 +74,7 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
     val d = data
     val payment = d?.payments?.firstOrNull { it.id == paymentId }
     if (d == null || payment == null) {
-        SheetScreen(header = { BackButton { nav.back() } }) { item { EmptyState("Đang tải giao dịch", "Nếu giao dịch đã bị gộp hoặc xóa, hãy quay lại.") } }
+        SheetScreen(header = { BackButton { nav.back() } }) { item { EmptyState("Đang mở…", "Lâu quá thì khoản này đã bị xóa.") } }
         return
     }
     val own = d.allocationsOf(payment.id)
@@ -86,37 +86,36 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
     }) {
         when (payment.verificationStatus) {
             PaymentVerificationStatus.PENDING_REVIEW -> item {
-                Callout(Tone.Pending, "Tiền này có thuộc “${d.summary.session.title}” không?",
-                    body = "Chưa trừ nợ của ai cho tới khi bạn xác nhận.") {
+                Callout(Tone.Pending, "Tiền này của “${d.summary.session.title}” à?",
+                    body = "Chưa trừ nợ ai.") {
                     Wrap {
-                        Button(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Thuộc đợt thu này") }
-                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
-                        TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = ChiliInk) }
+                        Button(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Đúng") }
+                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Trả dư") }
+                        TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Không phải", color = ChiliInk) }
                     }
                 }
             }
             PaymentVerificationStatus.VERIFIED_IN_SCOPE -> when {
                 payment.isOverpaymentSurplus -> item {
-                    Callout(Tone.Pending, "Đang giữ là tiền trả dư",
-                        body = "Khoản này không bù cho nợ của người khác.") {
-                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Bỏ đánh dấu trả dư") }
+                    Callout(Tone.Pending, "Tiền trả dư",
+                        body = "Không bù cho nợ của ai.") {
+                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Không phải trả dư") }
                     }
                 }
                 own.isEmpty() -> confirmSection(this, vm, d, payment, busy, nav)
                 else -> {
-                    item { SectionHeader("Đang phân bổ") }
+                    item { SectionHeader("Đã trừ cho") }
                     item {
                         AppCard {
                             own.forEach { LabeledAmount(obligationName[it.obligationId] ?: "Khoản", it.amountVnd) }
-                            FilledTonalButton(onClick = { vm.undo(d, payment) }, enabled = !busy) { Text("Hoàn tác phân bổ") }
-                            MutedText("Hoàn tác giữ lại lịch sử, tiền quay về trạng thái chờ gán.")
+                            FilledTonalButton(onClick = { vm.undo(d, payment) }, enabled = !busy) { Text("Hoàn tác") }
                         }
                     }
                     val holders = d.summary.personSummaries.filter { ps -> ps.obligations.any { ob -> own.any { it.obligationId == ob.obligation.id } } }
                     MainUiFormatting.rememberSenderFor(payment, holders.map { it.person }, people)?.let { p ->
                         item {
-                            Callout(Tone.Neutral, "Lần sau gợi ý “${payment.senderName}” cho ${p.displayName}?",
-                                body = "Chỉ nhớ nếu ${p.displayName} thường dùng tài khoản này. Nếu là người trả hộ một lần thì bỏ qua.") {
+                            Callout(Tone.Neutral, "Nhớ “${payment.senderName}” là ${p.displayName}?",
+                                body = "Trả hộ một lần thì thôi.") {
                                 FilledTonalButton(onClick = { vm.addAlias(p, payment.senderName.orEmpty()) }, enabled = !busy) { Text("Nhớ tên này") }
                             }
                         }
@@ -126,9 +125,9 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
             }
             else -> item {
                 Callout(Tone.Neutral, MainUiFormatting.paymentStatus(payment, false).text,
-                    body = "Giao dịch này không tính vào đợt thu.") {
+                    body = "Không tính vào nợ của ai.") {
                     if (payment.verificationStatus == PaymentVerificationStatus.OUT_OF_SCOPE)
-                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Đưa lại vào đợt thu") }
+                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Đưa lại vào đơn") }
                 }
             }
         }
@@ -140,15 +139,15 @@ private fun PaymentHeader(p: Payment, allocated: Boolean) {
     val status = MainUiFormatting.paymentStatus(p, allocated)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(p.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.semantics { heading() })
+            Text(p.senderName ?: "Chưa rõ ai gửi", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.semantics { heading() })
             MoneyFigure(p.amountVnd, prefix = "+", style = MaterialTheme.typography.displayMedium, color = LeafInk)
             StatusChip(status.text, status.tone, Modifier.padding(top = 2.dp))
         }
         SenderPicture(p.senderName, 116.dp)
     }
     Column(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (!p.note.isNullOrBlank()) Text("Nội dung: ${p.note}", style = MaterialTheme.typography.bodyMedium, color = Ink)
-        MutedText(listOfNotNull(sourceLabel(p.source), p.txnCode?.let { "Mã GD $it" }, p.accountMask?.let { "TK $it" }).joinToString(" · "))
+        if (!p.note.isNullOrBlank()) Text("“${p.note}”", style = MaterialTheme.typography.bodyMedium, color = Ink)
+        MutedText(listOfNotNull(sourceLabel(p.source), p.txnCode?.let { "Mã $it" }, p.accountMask?.let { "TK $it" }).joinToString(" · "))
     }
 }
 
@@ -159,23 +158,23 @@ private fun confirmSection(
     val people = d.summary.personSummaries.map { it.person }
     val result = ReconciliationEngine().reconcile(payment, people,
         ReconcileInputs.obligations(d.summary), ReconcileInputs.syntheticAllocations(d.summary))
-    result.decisionQuestion?.let { q -> item { Callout(Tone.Pending, q, body = "Chọn đúng người trước khi xác nhận.") } }
-    if (result.isTruncated) item { MutedText("Chỉ xét 12 khoản gần nhất của mỗi người. Dùng chọn tay bên dưới cho khoản cũ hơn.") }
-    item { SectionHeader("Gợi ý phân bổ") }
-    if (result.candidates.isEmpty()) item { EmptyState("Không có gợi ý", "Không còn khoản mở phù hợp. Hãy chọn tay hoặc để chờ gán.") }
+    result.decisionQuestion?.let { q -> item { Callout(Tone.Pending, q) } }
+    if (result.isTruncated) item { MutedText("Khoản cũ hơn thì tự chọn ở dưới.") }
+    item { SectionHeader("Chắc là của") }
+    if (result.candidates.isEmpty()) item { EmptyState("Không đoán được", "Tự chọn ở dưới, hoặc để sau.") }
     items(result.candidates.take(6), key = { it.id }) { c ->
-        CandidateCard(c, d, "Xác nhận phân bổ", busy) {
+        CandidateCard(c, d, "Trừ nợ ${c.personName}", busy) {
             // Stay when the sender is still unknown so the screen can offer to remember them.
             val known = payment.senderName.isNullOrBlank() || MainUiFormatting.senderKnown(vm.people.value, payment.senderName)
             vm.confirmAllocations(d, payment, c.assignments) { if (known) nav.back() }
         }
     }
-    item { SectionHeader("Chọn tay") }
+    item { SectionHeader("Tự chọn") }
     item { ManualPicker(vm, d, payment, busy, nav) }
     item {
         Wrap {
-            FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
-            TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = ChiliInk) }
+            FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Trả dư") }
+            TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Không phải", color = ChiliInk) }
         }
     }
 }
@@ -189,12 +188,10 @@ private fun reassignSection(
     val holderIds = holders.map { it.person.id }.toSet()
     val targets = ReconcileInputs.openForReassign(d.summary, own).filter { it.obligation.personId !in holderIds }
         .groupBy { it.obligation.personId }
-    item { SectionHeader("Đổi người gán") }
+    item { SectionHeader("Nhầm người?") }
     item {
         AppCard {
-            MutedText("Khoản này đang giữ ${MoneyVnd.formatVnd(own.sumOf { it.amountVnd })} cho ${holders.joinToString { it.person.displayName }}. " +
-                "Chọn người khác để chuyển trong một bước; phân bổ cũ được đảo ngược cùng lúc.")
-            if (targets.isEmpty()) MutedText("Không còn người nào có khoản mở.")
+            if (targets.isEmpty()) MutedText("Không còn ai nợ.")
             var pending by remember { mutableStateOf<Pair<String, List<AllocationAssignment>>?>(null) }
             Wrap {
                 targets.forEach { (personId, rows) ->
@@ -216,7 +213,7 @@ private fun reassignSection(
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { pending = null; vm.reassign(d, payment, assignments) { nav.back() } }, enabled = !busy) { Text("Xác nhận đổi") }
+                        Button(onClick = { pending = null; vm.reassign(d, payment, assignments) { nav.back() } }, enabled = !busy) { Text("Chuyển") }
                     },
                     dismissButton = { TextButton(onClick = { pending = null }) { Text("Hủy") } }
                 )
@@ -226,9 +223,10 @@ private fun reassignSection(
     // Synthetic allocations count this payment's own amounts as held, so the engine only proposes other open rows.
     val preview = ReconciliationEngine().reconcile(payment.copy(assignedPersonId = null), d.summary.personSummaries.map { it.person },
         ReconcileInputs.obligations(d.summary), ReconcileInputs.syntheticAllocations(d.summary))
-    if (preview.candidates.isNotEmpty()) item { SectionHeader("Gợi ý khác") }
-    items(preview.candidates.filter { it.personId !in holderIds }.take(4), key = { "r-" + it.id }) { c ->
-        CandidateCard(c, d, "Đổi sang ${c.personName}", busy) { vm.reassign(d, payment, c.assignments) { nav.back() } }
+    val others = preview.candidates.filter { it.personId !in holderIds }.take(4)
+    if (others.isNotEmpty()) item { SectionHeader("Hoặc là của") }
+    items(others, key = { "r-" + it.id }) { c ->
+        CandidateCard(c, d, "Chuyển sang ${c.personName}", busy) { vm.reassign(d, payment, c.assignments) { nav.back() } }
     }
 }
 
@@ -245,13 +243,13 @@ private fun CandidateCard(c: ReconciliationCandidate, d: SessionData, actionLabe
             VndText(c.totalAllocatedVnd, style = MaterialTheme.typography.titleLarge)
         }
         Wrap {
-            if (c.isExactMatch) StatusChip("Khớp đủ", Tone.Positive)
-            if (c.isPartial) StatusChip("Một phần", Tone.Pending)
+            if (c.isExactMatch) StatusChip("Vừa đủ", Tone.Positive)
+            if (c.isPartial) StatusChip("Trả một phần", Tone.Pending)
             if (c.isCombined) StatusChip("Gộp ${c.assignments.size} khoản", Tone.Neutral)
             if (c.unallocatedRemainderVnd > 0) StatusChip("Dư ${MoneyVnd.formatVnd(c.unallocatedRemainderVnd)}", Tone.Pending)
         }
         if (c.assignments.size > 1) c.assignments.forEach { LabeledAmount(desc[it.obligationId] ?: "Khoản", it.amountVnd) }
-        if (c.evidenceReasons.isNotEmpty()) MutedText(c.evidenceReasons.joinToString("\n") { "• $it" })
+        if (c.evidenceReasons.isNotEmpty()) MutedText(c.evidenceReasons.joinToString(" · "))
         if (c.isExactMatch) MainButton(onClick = onConfirm, enabled = !busy) { Text(actionLabel) }
         else FilledTonalButton(onClick = onConfirm, enabled = !busy, modifier = Modifier.cta()) { Text(actionLabel) }
     }
@@ -270,7 +268,7 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
     val invalid = chosen.isEmpty() || chosen.any { a -> a.amountVnd <= 0 || a.amountVnd > open.first { it.obligation.id == a.obligationId }.remainingVnd } ||
         total > payment.amountVnd
     AppCard {
-        if (open.isEmpty()) MutedText("Không còn khoản mở trong đợt thu.")
+        if (open.isEmpty()) MutedText("Không còn ai nợ.")
         open.forEach { ob ->
             val id = ob.obligation.id
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -288,9 +286,8 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
                     Modifier.width(132.dp), keyboard = KeyboardType.Number)
             }
         }
-        LabeledAmount("Đã chọn / tiền về", total, color = if (total > payment.amountVnd) ChiliInk else Ink)
-        MutedText("Tiền về: ${MoneyVnd.formatVnd(payment.amountVnd)}")
-        MainButton(onClick = { vm.confirmAllocations(d, payment, chosen) { nav.back() } }, enabled = !busy && !invalid) { Text("Xác nhận phân bổ") }
-        TextButton(onClick = { vm.notify("Đã để chờ gán, chưa trừ nợ của ai"); nav.back() }, modifier = Modifier.cta()) { Text("Để chờ gán") }
+        LabeledAmount("Đã chọn, trong ${MoneyVnd.formatVnd(payment.amountVnd)}", total, color = if (total > payment.amountVnd) ChiliInk else Ink)
+        MainButton(onClick = { vm.confirmAllocations(d, payment, chosen) { nav.back() } }, enabled = !busy && !invalid) { Text("Trừ nợ") }
+        TextButton(onClick = { vm.notify("Để đó, chưa trừ nợ ai"); nav.back() }, modifier = Modifier.cta()) { Text("Để sau") }
     }
 }

@@ -1,4 +1,4 @@
-DebtFlow dùng các thành phần nguồn mở sau. Cảm ơn các tác giả.
+Cục Nợ dùng các thành phần nguồn mở sau. Cảm ơn các tác giả.
 
 - Bricolage Grotesque (phông chữ): SIL Open Font License 1.1
 - YuNet (tìm khuôn mặt): MIT License

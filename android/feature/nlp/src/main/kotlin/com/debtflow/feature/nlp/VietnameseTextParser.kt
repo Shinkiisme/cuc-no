@@ -147,7 +147,7 @@ class VietnameseTextParser {
             d.advance || d.billContext || sum == d.value -> { d.role = BILL_TOTAL; payer = d.who?.name }
             else -> {
                 d.role = OBLIGATION
-                (others + d).forEach { it.reason = "Người trả cả bill hay phần nợ?" }
+                (others + d).forEach { it.reason = "Ứng cả bill hay nợ phần này?" }
             }
         }
         if (d.role == BILL_TOTAL) d.who = null
@@ -175,7 +175,7 @@ class VietnameseTextParser {
                         val after = MoneyVnd.safeSubVnd(before, value)
                         claimed = MoneyVnd.safeAddVnd(claimed, value)
                         net[who] = after
-                        d.reason = "Chưa xác minh đã nhận tiền"
+                        d.reason = "Chưa chắc đã nhận tiền"
                     }
                     REMAINING_CHECK -> if (who in debtors) {
                         d.discrepancy = MoneyVnd.safeSubVnd(before, value)
@@ -184,7 +184,7 @@ class VietnameseTextParser {
                     else -> Unit
                 }
             } catch (_: ArithmeticException) {
-                d.reason = "Số tiền hoặc số lượng vượt giới hạn"
+                d.reason = "Số lớn quá"
                 d.value = null
             }
         }
@@ -193,15 +193,15 @@ class VietnameseTextParser {
         if (total != null && value != null && total.reason == null && drafts.any { it.role == OBLIGATION } &&
             drafts.none { it.role == OBLIGATION && it.value == null }) {
             val difference = value - total.ownShare - owed
-            if (difference > 0) total.reason = "Các khoản còn thiếu ${MoneyVnd.formatVnd(difference)} so với tổng"
-            if (difference < 0) total.reason = "Các khoản dư ${MoneyVnd.formatVnd(-difference)} so với tổng"
+            if (difference > 0) total.reason = "Thiếu ${MoneyVnd.formatVnd(difference)} so với tổng"
+            if (difference < 0) total.reason = "Dư ${MoneyVnd.formatVnd(-difference)} so với tổng"
         }
         suggestSameAmount(drafts)
         val lines = drafts.map { d ->
             val who = d.who
             val ids = who?.ids.orEmpty()
             if (d.role != BILL_TOTAL) {
-                if (ids.size > 1) d.reason = "Trùng tên, cần chọn người"
+                if (ids.size > 1) d.reason = "Trùng tên, chọn một người"
                 else if (who == null && d.reason == null) d.reason = "Cần chọn người"
             }
             ParsedDraftLine(UUID.randomUUID().toString(), rawClause = d.raw, personName = who?.name,
@@ -224,7 +224,7 @@ class VietnameseTextParser {
             d.role = OBLIGATION
             d.value = source.value
             d.description = source.description
-            d.reason = "Bằng khoản của ${source.who!!.name}, cần bạn xác nhận"
+            d.reason = "Tính bằng ${source.who!!.name}, đúng không?"
         }
     }
 }
@@ -716,7 +716,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                 row.value = null
             }
         } catch (_: ArithmeticException) {
-            row.reason = "Số tiền hoặc số lượng vượt giới hạn"
+            row.reason = "Số lớn quá"
             row.value = null
         }
     }
@@ -739,7 +739,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
     private fun clean(part: String) = part.trim { !it.isLetterOrDigit() }.removePrefix("thêm ").trim()
 
     private companion object {
-        const val DEFAULT = "Khoản phải thu"
+        const val DEFAULT = "Khoản nợ"
         const val SPLIT = "Chia đều"
         const val NO_SAME = "Chưa rõ bằng khoản nào, hãy nhập số tiền"
         const val MAX_LINES = 2000

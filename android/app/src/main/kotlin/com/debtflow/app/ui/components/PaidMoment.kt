@@ -124,7 +124,7 @@ fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
                     cleared -> "${first.person.displayName} đã trả đủ"
                     else -> "${first.person.displayName} còn ${MoneyVnd.formatVnd(first.remainingVnd)}"
                 }, style = MaterialTheme.typography.headlineMedium, color = Ink, textAlign = TextAlign.Center)
-                Text("Vừa ghi nhận ${MoneyVnd.formatVnd(moment.amountVnd)}. ${if (moment.shares.size > 1) "Không ai" else first.person.displayName + " không"} nói gì.",
+                Text("Nhận ${MoneyVnd.formatVnd(moment.amountVnd)}. ${if (moment.shares.size > 1) "Không ai" else first.person.displayName + " không"} nói gì.",
                     style = MaterialTheme.typography.bodyLarge, color = Muted, textAlign = TextAlign.Center)
             }
         }

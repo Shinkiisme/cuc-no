@@ -49,6 +49,9 @@ object MainUiFormatting {
         }
     }
 
+    /** How far a sum is from what it should be, without a minus sign to puzzle over. */
+    fun offBy(diffVnd: Long) = "${if (diffVnd < 0) "Thiếu" else "Dư"} ${MoneyVnd.formatVnd(abs(diffVnd))}"
+
     fun personStatus(ps: PersonBalanceSummary): StatusLabel = when (ps.state) {
         PersonLedgerState.SETTLED -> StatusLabel("Đã đủ", Tone.Positive)
         PersonLedgerState.AMBIGUOUS_PENDING -> StatusLabel("Chờ xác nhận", Tone.Pending)
@@ -57,13 +60,13 @@ object MainUiFormatting {
     }
 
     fun paymentStatus(payment: Payment, hasActiveAllocations: Boolean): StatusLabel = when (payment.verificationStatus) {
-        PaymentVerificationStatus.PENDING_REVIEW -> StatusLabel("Chờ kiểm", Tone.Pending)
+        PaymentVerificationStatus.PENDING_REVIEW -> StatusLabel("Chờ bạn xem", Tone.Pending)
         PaymentVerificationStatus.VERIFIED_IN_SCOPE -> when {
             payment.isOverpaymentSurplus -> StatusLabel("Trả dư", Tone.Pending)
-            hasActiveAllocations -> StatusLabel("Đã phân bổ", Tone.Positive)
-            else -> StatusLabel("Chờ gán", Tone.Pending)
+            hasActiveAllocations -> StatusLabel("Đã trừ nợ", Tone.Positive)
+            else -> StatusLabel("Chưa rõ của ai", Tone.Pending)
         }
-        PaymentVerificationStatus.OUT_OF_SCOPE -> StatusLabel("Ngoài đợt", Tone.Neutral)
+        PaymentVerificationStatus.OUT_OF_SCOPE -> StatusLabel("Ngoài đơn", Tone.Neutral)
         PaymentVerificationStatus.DUPLICATE_MERGED -> StatusLabel("Đã gộp", Tone.Neutral)
         PaymentVerificationStatus.REVERSED -> StatusLabel("Đã hủy", Tone.Danger)
     }
@@ -103,8 +106,8 @@ object MainUiFormatting {
         val name = person?.displayName ?: typedName.trim()
         val reason = when {
             name.isEmpty() -> "Cần chọn người"
-            role == TextLineRole.OBLIGATION && line.amountVnd == null -> "Kiểm tra lại số tiền"
-            role == TextLineRole.PAYMENT_CLAIM -> "Chưa xác minh đã nhận tiền"
+            role == TextLineRole.OBLIGATION && line.amountVnd == null -> "Xem lại số tiền"
+            role == TextLineRole.PAYMENT_CLAIM -> "Chưa chắc đã nhận tiền"
             else -> null
         }
         return line.copy(personName = name.ifEmpty { null }, matchedPersonId = person?.id, ambiguousPersonIds = emptyList(),

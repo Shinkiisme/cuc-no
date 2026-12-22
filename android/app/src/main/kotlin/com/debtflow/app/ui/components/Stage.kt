@@ -164,7 +164,7 @@ fun Stage(crowd: Crowd, seats: List<Seat>, modifier: Modifier = Modifier, money:
                 }
             }
             if (money != null) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(48.dp)
-                .semantics { contentDescription = "${money.amount} chờ gán"; role = Role.Button; onClick { onMoney(); true } })
+                .semantics { contentDescription = "${money.amount} chưa rõ của ai"; role = Role.Button; onClick { onMoney(); true } })
         }
     }
 }

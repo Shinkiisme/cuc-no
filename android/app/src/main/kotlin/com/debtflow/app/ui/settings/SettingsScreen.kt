@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.BuildConfig
+import com.debtflow.app.R
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AlertDialog
@@ -33,7 +35,6 @@ import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.ConfirmDialog
 import com.debtflow.app.ui.components.EggSwitch
-import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
@@ -71,7 +72,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
-    SheetScreen(header = { TableTitle("Cài đặt", symbol = Symbols.Settings, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
+    SheetScreen(header = { TableTitle("Cài đặt", symbol = Symbols.Settings) }) {
         item {
             val modes = listOf(null to "Theo máy", false to "Sáng", true to "Tối")
             SectionHeader("Giao diện") {
@@ -79,28 +80,26 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             }
         }
         item {
-            ListRow("Bớt vô tri", Modifier.toggleable(vm.settings.calm, role = Role.Switch) { vm.settings.calm = it }, meta = "Mọi người đứng yên. Chạm vào ai thì mở người đó.",
+            ListRow("Bớt vô tri", Modifier.toggleable(vm.settings.calm, role = Role.Switch) { vm.settings.calm = it }, meta = "Mọi người đứng yên.",
                 trailing = { EggSwitch(vm.settings.calm) })
         }
-        item { SectionHeader("Đọc thông báo ngân hàng") }
+        item { SectionHeader("Thông báo ngân hàng") }
         item {
             AppCard {
                 val (label, tone) = listenerStatus(health)
                 StatusChip(label, tone)
-                MutedText("DebtFlow chỉ đọc thông báo của ngân hàng bạn bật bên dưới, để gợi ý tiền về. " +
-                    "Nội dung, số dư và OTP không rời khỏi máy và không bao giờ tự trừ nợ.")
-                MainButton(onClick = { context.startActivity(ListenerHealthMonitor.buildNotificationListenerSettingsIntent()) }) { Text("Mở cài đặt quyền thông báo") }
+                MutedText("Chỉ đọc ngân hàng bạn bật ở dưới.\nKhông gửi đi đâu, không tự trừ nợ.")
+                MainButton(onClick = { context.startActivity(ListenerHealthMonitor.buildNotificationListenerSettingsIntent()) }) { Text("Mở phần cấp quyền") }
                 // Android 13+ greys out this permission for apps installed from an APK file until the user allows it.
                 if (Build.VERSION.SDK_INT >= 33 && health.state == ListenerConnectionState.NOT_ENABLED) {
-                    MutedText("Nếu máy báo “Cài đặt bị hạn chế”: mở Thông tin ứng dụng, bấm dấu ⋮ ở góc trên, " +
-                        "chọn “Cho phép cài đặt bị hạn chế”, rồi quay lại bật quyền.")
+                    MutedText("Bị chặn? Mở Thông tin ứng dụng, bấm ⋮, chọn “Cho phép cài đặt bị hạn chế”.")
                     TextButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     }, modifier = Modifier.cta()) { Text("Mở Thông tin ứng dụng") }
                 }
             }
         }
-        item { SectionHeader("Ngân hàng được đọc") }
+        item { SectionHeader("Ngân hàng") }
         item {
             ListCard(vm.allowlist.banks, dividerInset = 4.dp) { bank ->
                 val on = bank.packageName in enabled
@@ -108,38 +107,35 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                     trailing = { EggSwitch(on) })
             }
         }
-        item { SectionHeader("Người đã lưu") }
-        if (people.isEmpty()) item { EmptyState("Chưa có người nào", "Người trong đợt thu sẽ hiện ở đây.") }
-        else item {
+        if (people.isNotEmpty()) item { SectionHeader("Mọi người") }
+        if (people.isNotEmpty()) item {
             ListCard(people) { p ->
                 val n = counts[p.id] ?: 0
                 ListRow(p.displayName, onClick = { nav.person(sessionId ?: "none", p.id) }, leading = { PersonBuddy(p.displayName, p.id) },
-                    trailing = { StatusChip(if (n > 0) "$n mẫu mặt" else "Chưa có mẫu mặt", if (n > 0) Tone.Positive else Tone.Neutral) })
+                    trailing = { if (n > 0) StatusChip("Đã nhớ mặt", Tone.Positive) })
             }
         }
         item { SectionHeader("Sao lưu sổ") }
         item {
             AppCard {
-                MutedText("Sổ chỉ nằm trên máy này: gỡ app hoặc mất máy là mất sổ. Hãy lưu một bản sao ra file. " +
-                    "File chứa tên và số tiền, không có mẫu khuôn mặt.")
-                Button(onClick = { save.launch("DebtFlow-" + SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) + ".json") },
+                MutedText("Gỡ app hay mất máy là mất sổ.\nLưu một file phòng hờ.")
+                Button(onClick = { save.launch("CucNo-" + SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) + ".json") },
                     modifier = Modifier.cta()) { Text("Lưu bản sao") }
-                FilledTonalButton(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.cta()) { Text("Khôi phục từ bản sao") }
+                FilledTonalButton(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.cta()) { Text("Khôi phục") }
             }
         }
         item { SectionHeader("Giới thiệu") }
         item {
             AppCard {
-                Text("DebtFlow ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Miễn phí. Đọc hóa đơn, nghe giọng nói, nhận mặt và đọc tin nhắn đều chạy ngay trên máy. " +
-                    "Ảnh và tiếng nói dùng xong là bỏ, không lưu lại. App không có quyền truy cập mạng nên không thể tự gửi dữ liệu của bạn đi đâu.")
+                Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Ink)
+                MutedText("Miễn phí, không dùng mạng.\nẢnh và giọng nói dùng xong là bỏ.")
                 TextButton(onClick = { showLicenses = true }) { Text("Giấy phép nguồn mở") }
             }
         }
     }
     restoring?.let { uri ->
-        ConfirmDialog("Thay toàn bộ sổ hiện tại?", "Mọi đợt thu và giao dịch đang có trên máy sẽ được thay bằng dữ liệu trong file.",
-            "Thay bằng bản sao", { restoring = null }) { vm.restoreBackup(uri) }
+        ConfirmDialog("Thay cả sổ đang có?", "Mọi đơn trên máy sẽ bị thay bằng file này.",
+            "Thay sổ", { restoring = null }) { vm.restoreBackup(uri) }
     }
     if (showLicenses) {
         val text = remember { context.assets.open("licenses.txt").bufferedReader().use { it.readText() } }

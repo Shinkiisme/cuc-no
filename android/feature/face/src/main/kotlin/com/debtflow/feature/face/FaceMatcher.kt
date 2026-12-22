@@ -26,7 +26,7 @@ object FaceMatcher {
                 status = FaceSuggestionStatus.AMBIGUOUS_DUPLICATE_IN_PHOTO,
                 suggestedPersonId = null,
                 suggestedPersonName = null,
-                reason = "Nhiều khuôn mặt trong ảnh giống cùng một người, vui lòng chọn thủ công"
+                reason = "Trong ảnh có mấy mặt giống một người"
             ) else it
         }
     }
@@ -44,10 +44,10 @@ object FaceMatcher {
         if (face.confidence < config.minConfidence ||
             (config.minBlurScore > 0f && face.blurScore < config.minBlurScore) ||
             emb == null || emb.isEmpty()
-        ) return result(FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY, "Ảnh khuôn mặt mờ hoặc chưa đủ rõ")
+        ) return result(FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY, "Mặt này mờ quá")
 
         if (byPerson.size < config.minEnrolledPeople) {
-            return result(FaceSuggestionStatus.INSUFFICIENT_PROFILES, "Cần đăng ký khuôn mặt cho ít nhất ${config.minEnrolledPeople} người")
+            return result(FaceSuggestionStatus.INSUFFICIENT_PROFILES, "Nhớ mặt ít nhất ${config.minEnrolledPeople} người thì app mới đoán được")
         }
 
         val top = byPerson.mapNotNull { (id, ts) ->
@@ -55,12 +55,12 @@ object FaceMatcher {
             best?.let { FaceMatchScore(id, people.getValue(id).displayName, it) }
         }.sortedByDescending { it.cosineScore }.take(3)
 
-        val t1 = top.firstOrNull() ?: return result(FaceSuggestionStatus.BELOW_THRESHOLD, "Không có mẫu khuôn mặt tương thích")
-        if (t1.cosineScore < config.minScore) return result(FaceSuggestionStatus.BELOW_THRESHOLD, "Độ giống chưa đủ để gợi ý", top)
+        val t1 = top.firstOrNull() ?: return result(FaceSuggestionStatus.BELOW_THRESHOLD, "Chưa nhớ mặt ai")
+        if (t1.cosineScore < config.minScore) return result(FaceSuggestionStatus.BELOW_THRESHOLD, "Không giống ai đã nhớ", top)
         val t2 = top.getOrNull(1)
         if (t2 != null && t1.cosineScore - t2.cosineScore < config.minMargin) {
-            return result(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, "Hai người có độ giống quá gần nhau", top)
+            return result(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, "Giống hai người ngang nhau", top)
         }
-        return result(FaceSuggestionStatus.SUGGESTED, "Gợi ý ${t1.personName}, cần bạn xác nhận", top, t1)
+        return result(FaceSuggestionStatus.SUGGESTED, "Chắc là ${t1.personName}", top, t1)
     }
 }

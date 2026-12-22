@@ -21,6 +21,10 @@ data class BillState(
     /** How far the lines are from what the bill says; null when it says nothing. */
     val offBy get() = bill.statedTotalVnd?.let { MoneyVnd.safeSubVnd(total, it) }
 
+    /** What the others owe if the bill is right. Lines that are off stay off after the move, so a dish the photo missed cannot be saved unnoticed. */
+    fun due(lines: List<SplitAllocationLine>, payer: String) =
+        (lines.filterNot { it.displayName.equals(payer, true) }.sumOf { it.amountVnd } - (offBy ?: 0L)).coerceAtLeast(0L)
+
     fun toggle(itemId: String, who: List<String>): BillState {
         val now = owners[itemId].orEmpty()
         val next = if (now.containsAll(who)) now - who.toSet() else now + (who - now.toSet())

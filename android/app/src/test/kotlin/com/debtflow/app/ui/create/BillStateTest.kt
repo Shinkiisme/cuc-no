@@ -43,6 +43,13 @@ class BillStateTest {
         assertEquals(84_001L, shares(moved).values.sum())
     }
 
+    @Test fun aBillThatDoesNotAddUpStillDoesNotAfterTheMove() {
+        fun due(stated: Long?) = BillState.of(bill.copy(statedTotalVnd = stated), "Tôi", listOf("Huy")).let { s -> s.toggle("tea", listOf("Huy")).let { it.due(it.lines(), "Tôi") } }
+        val huy = due(null)
+        assertEquals(huy, due(84_001L))
+        assertEquals(huy + 25_000L, due(84_001L + 25_000L))
+    }
+
     @Test fun survivesTheAppBeingClosedByAndroid() {
         val s = BillState.of(bill, "Tôi", listOf("Huy")).toggle("tea", listOf("Huy", "Tôi"))
         val bytes = ByteArrayOutputStream().also { ObjectOutputStream(it).writeObject(s) }.toByteArray()

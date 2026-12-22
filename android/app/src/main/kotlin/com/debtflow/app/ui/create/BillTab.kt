@@ -96,14 +96,14 @@ fun BillTab(vm: DebtFlowViewModel) {
     var shot by rememberSaveable { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) shot?.let(vm::readBill) }
     val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val photograph = { vm.newShot().let { shot = it; try { camera.launch(it) } catch (_: android.content.ActivityNotFoundException) { vm.notify("Máy này không có ứng dụng chụp ảnh") } } }
+    val photograph = { vm.newShot().let { shot = it; try { camera.launch(it) } catch (_: android.content.ActivityNotFoundException) { vm.notify("Máy này không có app chụp ảnh") } } }
     var editing by remember { mutableStateOf<BillItem?>(null) }
     var charging by remember { mutableStateOf<BillCharge?>(null) }
 
     error?.let { Callout(Tone.Pending, it) }
     if (reading) Column(Modifier.fillMaxWidth().padding(vertical = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Loading()
-        MutedText("Đang đọc hóa đơn…")
+        MutedText("Đang đọc…")
     }
     val s = state
     if (s == null) {
@@ -111,46 +111,45 @@ fun BillTab(vm: DebtFlowViewModel) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy((-6).dp), verticalAlignment = Alignment.Bottom) { Buddy(2, 78.dp); Buddy(14, 98.dp); Buddy(0, 74.dp) }
                 Text("Chụp hóa đơn là đủ", style = MaterialTheme.typography.titleLarge, color = Ink)
-                Text("App đọc tên món và giá, bạn chỉ cần chạm xem ai ăn gì. Ảnh màn hình đơn GrabFood, ShopeeFood cũng đọc được. Đọc ngay trên máy, ảnh không được lưu.",
+                Text("App đọc món và giá, bạn chỉ ai ăn gì.\nĐơn GrabFood, ShopeeFood cũng đọc.",
                     style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
                 MainButton(onClick = photograph) { Text("Chụp hóa đơn") }
-                FilledTonalButton(onClick = { choose() }, modifier = Modifier.cta()) { Text("Chọn ảnh có sẵn") }
+                FilledTonalButton(onClick = { choose() }, modifier = Modifier.cta()) { Text("Chọn ảnh") }
             }
         }
         return
     }
 
-    MutedText(if (brush == null) "Chọn một người ở dưới, rồi chạm các món người đó ăn." else "Chạm món ${when (brush) { DebtFlowViewModel.WRITER -> "bạn"; DebtFlowViewModel.EVERYBODY -> "cả nhóm"; else -> brush }} ăn. Món nào ăn chung thì chọn thêm người khác rồi chạm tiếp.", Modifier.padding(horizontal = 4.dp))
+    MutedText(if (brush == null) "Chọn người ở dưới, rồi chạm món họ ăn. Ăn chung cũng được." else "Chạm món ${when (brush) { DebtFlowViewModel.WRITER -> "bạn"; DebtFlowViewModel.EVERYBODY -> "cả nhóm"; else -> brush }} ăn.", Modifier.padding(horizontal = 4.dp))
     val looks = s.eaters.zip(looksFor(s.eaters)).toMap()
     ListCard(s.bill.items, dividerInset = 4.dp) { item ->
         ItemRow(item, s.owners[item.id].orEmpty().mapNotNull { n -> looks[n]?.let { n to it } }, onEdit = { editing = item }) { vm.giveItem(item.id) }
     }
     AddButton("Thêm món") { editing = BillItem(UUID.randomUUID().toString(), "", 1, 0L) }
 
-    SectionHeader("Phí và giảm giá") {
+    if (s.bill.charges.isNotEmpty()) SectionHeader("Phí, giảm giá") {
         if (s.bill.charges.any { it.amountVnd > 0 }) Segmented(listOf("Theo món", "Chia đều"), if (s.chargesEqually) 1 else 0) { i -> vm.updateBill { it.copy(chargesEqually = i == 1) } }
     }
-    if (s.bill.charges.isEmpty()) MutedText("Không có phí hay giảm giá.", Modifier.padding(horizontal = 4.dp))
-    else ListCard(s.bill.charges, dividerInset = 4.dp) { c ->
+    if (s.bill.charges.isNotEmpty()) ListCard(s.bill.charges, dividerInset = 4.dp) { c ->
         Row(Modifier.fillMaxWidth().clip(FieldShape).clickable(onClickLabel = "Sửa") { charging = c }.heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             LabeledAmount(c.label, c.amountVnd, color = if (c.amountVnd < 0) LeafInk else Ink, labelColor = Ink)
         }
     }
-    AddButton("Thêm phí hoặc giảm giá") { charging = BillCharge(UUID.randomUUID().toString(), "", 0L) }
+    AddButton("Thêm phí, giảm giá") { charging = BillCharge(UUID.randomUUID().toString(), "", 0L) }
 
     val off = s.offBy
     when {
-        off == null -> LabeledAmount("Cộng lại", s.total)
-        off == 0L -> Callout(Tone.Positive, "Khớp tổng trên hóa đơn", body = MoneyVnd.formatVnd(s.total))
-        else -> Callout(Tone.Danger, "Lệch ${MoneyVnd.formatVnd(kotlin.math.abs(off))} so với hóa đơn",
-            body = "Các dòng cộng lại ${MoneyVnd.formatVnd(s.total)}, hóa đơn ghi ${MoneyVnd.formatVnd(s.bill.statedTotalVnd!!)}. " +
-                if (off < 0) "Có thể thiếu món hoặc đọc sai giá." else "Có thể thừa món hoặc đọc sai giá.")
+        off == null -> LabeledAmount("Tổng", s.total)
+        off == 0L -> Callout(Tone.Positive, "Khớp hóa đơn", body = MoneyVnd.formatVnd(s.total))
+        else -> Callout(Tone.Danger, "${MainUiFormatting.offBy(off)} so với hóa đơn",
+            body = "Cộng được ${MoneyVnd.formatVnd(s.total)}, hóa đơn ghi ${MoneyVnd.formatVnd(s.bill.statedTotalVnd!!)}. " +
+                if (off < 0) "Thiếu món hoặc sai giá?" else "Thừa món hoặc sai giá?")
     }
-    Row { TextButton(onClick = { choose() }) { Text("Đọc ảnh khác") }; TextButton(onClick = vm::clearBill) { Text("Bỏ hóa đơn này", color = ChiliInk) } }
+    Row { TextButton(onClick = { choose() }) { Text("Ảnh khác") }; TextButton(onClick = vm::clearBill) { Text("Bỏ hóa đơn", color = ChiliInk) } }
 
     editing?.let { item ->
         LineDialog("Món", item.name, item.amountVnd, item.quantity.takeIf { it > 1 }?.let { "Giá của cả $it phần" }, canRemove = s.bill.items.any { it.id == item.id },
-            extra = if (item.quantity > 1) ({ FilledTonalButton(onClick = { editing = null; vm.updateBill { it.apart(item) } }) { Text("Tách thành ${item.quantity} phần riêng") } }) else null,
+            extra = if (item.quantity > 1) ({ FilledTonalButton(onClick = { editing = null; vm.updateBill { it.apart(item) } }) { Text("Tách làm ${item.quantity} phần") } }) else null,
             onRemove = { editing = null; vm.updateBill { it.remove(item.id) } }, onDismiss = { editing = null }) { name, amount ->
             editing = null; vm.updateBill { it.edit(item.copy(name = name, amountVnd = amount, reviewReason = null)) }
         }
@@ -158,7 +157,7 @@ fun BillTab(vm: DebtFlowViewModel) {
     charging?.let { c ->
         var off1 by remember(c.id) { mutableStateOf(c.amountVnd < 0) }
         LineDialog("Tên", c.label, kotlin.math.abs(c.amountVnd), null, canRemove = s.bill.charges.any { it.id == c.id },
-            extra = { Segmented(listOf("Phí cộng thêm", "Giảm giá"), if (off1) 1 else 0) { off1 = it == 1 } },
+            extra = { Segmented(listOf("Phí", "Giảm giá"), if (off1) 1 else 0) { off1 = it == 1 } },
             onRemove = { charging = null; vm.updateBill { it.remove(c.id) } }, onDismiss = { charging = null }) { name, amount ->
             charging = null; vm.updateBill { it.edit(c.copy(label = name, amountVnd = if (off1) -amount else amount)) }
         }
@@ -173,7 +172,7 @@ private fun ItemRow(item: BillItem, owners: List<Pair<String, Int>>, onEdit: () 
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.name.ifBlank { "Món chưa có tên" }, style = MaterialTheme.typography.titleSmall, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.name.ifBlank { "Chưa có tên" }, style = MaterialTheme.typography.titleSmall, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (item.reviewReason != null) MutedText(item.reviewReason!!, color = SunInk)
             // As tall as a face, so the list stays still when one lands on it.
             Row(Modifier.heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -226,8 +225,12 @@ fun BillFooter(vm: DebtFlowViewModel) {
         looksFor(away).forEachIndexed { i, look -> Eater(away[i], " ", false, { vm.pickEater(away[i]) }, Modifier.alpha(0.5f)) { Buddy(look, 40.dp) } }
     }
     val left = s.left.size
+    // The callout with the details can be out of sight; this cannot.
+    s.offBy?.takeIf { it != 0L && left == 0 }?.let {
+        Text("${MainUiFormatting.offBy(it)} so với hóa đơn", style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = ChiliInk, modifier = Modifier.padding(horizontal = 4.dp))
+    }
     MainButton(onClick = vm::transferBillToSplit, enabled = left == 0 && s.bill.items.isNotEmpty()) {
-        Text(if (left > 0) "Còn $left món chưa ai nhận" else "Đưa sang Chia tiền")
+        Text(if (left > 0) "Còn $left món chưa ai nhận" else "Sang Chia tiền")
     }
     if (adding) PersonPickerDialog("Ai nữa?", null, people, null, onPick = { it?.let(vm::pickEater); adding = false }, onDismiss = { adding = false })
 }
@@ -252,14 +255,14 @@ private fun LineDialog(
     val amount = MainUiFormatting.parseVndInput(amountText)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (canRemove) "Sửa dòng này" else "Thêm dòng") },
+        title = { Text(if (canRemove) "Sửa" else "Thêm") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 extra?.invoke()
                 Field(typed, { typed = it }, label, Modifier.fillMaxWidth())
                 MoneyField(amountText, "Số tiền") { amountText = it }
                 note?.let { MutedText(it) }
-                if (canRemove) TextButton(onClick = onRemove) { Text("Xóa dòng này", color = ChiliInk) }
+                if (canRemove) TextButton(onClick = onRemove) { Text("Xóa", color = ChiliInk) }
             }
         },
         confirmButton = { Button(onClick = { amount?.let { onSave(typed.trim(), it) } }, enabled = amount != null && typed.isNotBlank()) { Text("Lưu") } },

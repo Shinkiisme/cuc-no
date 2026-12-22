@@ -6,9 +6,9 @@ import java.math.BigInteger
 
 class BillSplitter {
     fun splitEqual(grandTotalVnd: Long, participants: List<SplitParticipant>): SplitComputationResult {
-        if (grandTotalVnd <= 0 || participants.isEmpty()) return ValidationError("Kiểm tra tổng và người tham gia")
+        if (grandTotalVnd <= 0 || participants.isEmpty()) return ValidationError("Cần tổng tiền và người chia")
         if (participants.count { it.isPayer } != 1) return ValidationError("Chọn đúng một người ứng")
-        if (participants.distinctBy { it.personId }.size != participants.size) return ValidationError("Trùng người tham gia")
+        if (participants.distinctBy { it.personId }.size != participants.size) return ValidationError("Có người bị trùng")
         val share = grandTotalVnd / participants.size
         val remainder = grandTotalVnd % participants.size
         val lines = participants.mapIndexed { index, p ->
@@ -24,9 +24,9 @@ class BillSplitter {
         payerPersonId: String? = null,
         expectedGrandTotalVnd: Long? = null
     ): SplitComputationResult {
-        if (items.isEmpty() || items.any { it.amountVnd <= 0 }) return ValidationError("Cần món có giá dương")
+        if (items.isEmpty() || items.any { it.amountVnd <= 0 }) return ValidationError("Có món chưa có giá")
         if (expectedCollectibleTotalVnd == null && expectedGrandTotalVnd == null)
-            return ValidationError("Nhập tổng cần kiểm tra")
+            return ValidationError("Nhập tổng cần thu")
         return totals(items.map {
             SplitAllocationLine(it.personId, it.personName, it.personId == payerPersonId, it.description, it.amountVnd)
         }, expectedGrandTotalVnd, expectedCollectibleTotalVnd)
@@ -114,7 +114,7 @@ class BillSplitter {
             }
             SplitComputationResult.Valid(lines, friends, total, due)
         } catch (_: ArithmeticException) {
-            ValidationError("Số tiền vượt giới hạn")
+            ValidationError("Số tiền lớn quá")
         }
     }
 }

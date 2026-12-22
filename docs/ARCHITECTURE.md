@@ -1,5 +1,7 @@
 # DebtFlow Android — Architecture
 
+The app is shown to users as "Cục Nợ"; the code, the package and the backup format keep the name DebtFlow.
+
 This document defines the multi-module architecture, ownership boundaries, and non-negotiable invariants for the DebtFlow Android MVP (derived from `DebtFlow-MVP-AI.pdf`).
 
 ## Module Layout (`android/`)

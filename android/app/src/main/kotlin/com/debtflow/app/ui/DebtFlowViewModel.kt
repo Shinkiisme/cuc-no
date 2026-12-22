@@ -162,7 +162,7 @@ class PersonResolver(private val people: List<Person>) {
 fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolver = PersonResolver(people)): SplitComputationResult {
     val splitter = BillSplitter()
     val payer = draft.payerName.trim()
-    if (payer.isEmpty()) return SplitComputationResult.ValidationError("Nhập tên người ứng tiền")
+    if (payer.isEmpty()) return SplitComputationResult.ValidationError("Ai ứng tiền?")
     return when (draft.mode) {
         SplitMode.EQUAL -> {
             val total = MainUiFormatting.parseVndInput(draft.equalTotalText)
@@ -184,10 +184,10 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
         }
         SplitMode.CUSTOM_ITEMS -> {
             val rows = draft.rows.filter { it.personName.isNotBlank() || it.amountText.isNotBlank() }
-            if (rows.any { it.personName.isBlank() }) return SplitComputationResult.ValidationError("Nhập tên cho từng dòng")
+            if (rows.any { it.personName.isBlank() }) return SplitComputationResult.ValidationError("Có dòng chưa có tên")
             val items = rows.map {
                 SplitItemInput(it.id, it.personId ?: resolver.id(it.personName), it.personName.trim(),
-                    it.description.trim().ifEmpty { "Khoản phải thu" }, MainUiFormatting.parseVndInput(it.amountText) ?: 0L)
+                    it.description.trim().ifEmpty { "Khoản nợ" }, MainUiFormatting.parseVndInput(it.amountText) ?: 0L)
             }
             splitter.splitCustom(items, MainUiFormatting.parseVndInput(draft.expectedTotalText), resolver.id(payer))
         }
@@ -257,9 +257,9 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     private fun describe(result: MutationResult<*>, success: String): String = when (result) {
         is MutationResult.Success -> success
-        is MutationResult.AlreadyProcessed -> "Thao tác này đã được ghi trước đó"
+        is MutationResult.AlreadyProcessed -> "Cái này ghi rồi"
         is MutationResult.RevisionConflict ->
-            "Sổ vừa thay đổi (bản ${result.expectedRevision} → ${result.actualRevision}). Đã làm mới, hãy kiểm tra rồi thử lại."
+            "Sổ vừa đổi. Xem lại rồi thử lần nữa."
         is MutationResult.ValidationError -> result.message
     }
 
@@ -274,9 +274,9 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
-                notify(e.message ?: "Dữ liệu không hợp lệ")
+                notify(e.message ?: "Có chỗ chưa đúng, xem lại đi")
             } catch (e: IllegalStateException) {
-                notify(e.message ?: "Không thực hiện được")
+                notify(e.message ?: "Chưa được, thử lại đi")
             } finally {
                 _busy.value = false
             }
@@ -284,11 +284,11 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
     }
 
     fun verifyInScope(data: SessionData, payment: Payment, surplus: Boolean) =
-        mutate(if (surplus) "Đã ghi nhận là tiền trả dư" else "Đã xác nhận thuộc đợt thu") { action ->
+        mutate(if (surplus) "Đã ghi là trả dư" else "Đã nhận vào đơn") { action ->
             repository.verifyPaymentInScope(payment.sessionId, payment.id, data.revision, action, isOverpaymentSurplus = surplus)
         }
 
-    fun markOutOfScope(data: SessionData, payment: Payment) = mutate("Đã đánh dấu ngoài đợt thu") { action ->
+    fun markOutOfScope(data: SessionData, payment: Payment) = mutate("Đã bỏ khỏi đơn") { action ->
         repository.markPaymentOutOfScope(payment.sessionId, payment.id, data.revision, action)
     }
 
@@ -297,26 +297,26 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
     fun paidShown() { _paid.value = null }
 
     fun confirmAllocations(data: SessionData, payment: Payment, assignments: List<AllocationAssignment>, onDone: () -> Unit) =
-        mutate("Đã xác nhận phân bổ", { _paid.value = paidMoment(data.summary, assignments); onDone() }) { action ->
+        mutate("Đã trừ nợ", { _paid.value = paidMoment(data.summary, assignments); onDone() }) { action ->
             repository.confirmAllocations(payment.sessionId, payment.id, assignments, data.revision, action)
         }
 
     fun reassign(data: SessionData, payment: Payment, assignments: List<AllocationAssignment>, onDone: () -> Unit) =
-        mutate("Đã đổi người gán", onDone) { action ->
+        mutate("Đã chuyển người", onDone) { action ->
             repository.reassignPayment(payment.sessionId, payment.id, assignments, data.revision, action)
         }
 
-    fun undo(data: SessionData, payment: Payment) = mutate("Đã hoàn tác phân bổ") { action ->
+    fun undo(data: SessionData, payment: Payment) = mutate("Đã hoàn tác") { action ->
         repository.undoPaymentAllocations(payment.sessionId, payment.id, data.revision, action)
     }
 
     /** [person] null creates a new person, or uses the only saved one with that name. */
     fun addObligation(data: SessionData, person: Person?, name: String, description: String, amountVnd: Long) {
         val same = people.value.filter { MainUiFormatting.nameMatches(it, name) }
-        if (person == null && same.size > 1) return notify("Trùng tên, hãy chọn người trong danh sách")
+        if (person == null && same.size > 1) return notify("Trùng tên, chọn người trong danh sách")
         val target = person ?: same.singleOrNull()
         val display = target?.displayName ?: name.trim()
-        if (display.equals(data.summary.session.payerName.trim(), true)) return notify("Người ứng tiền không cần trả lại cho chính mình")
+        if (display.equals(data.summary.session.payerName.trim(), true)) return notify("Người ứng đâu cần trả cho chính mình")
         mutate("Đã thêm khoản cho $display") { action ->
             repository.addObligationsToSession(data.summary.session.id, listOf(SplitAllocationLine(
                 target?.id ?: "person-${UUID.randomUUID()}", display, false, description.trim(), amountVnd)), data.revision, action)
@@ -327,7 +327,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         repository.updateObligation(data.summary.session.id, obligationId, description, amountVnd, data.revision, action)
     }
 
-    fun voidObligation(data: SessionData, obligationId: String) = mutate("Đã xóa khoản khỏi đợt thu") { action ->
+    fun voidObligation(data: SessionData, obligationId: String) = mutate("Đã xóa khoản") { action ->
         repository.voidObligation(data.summary.session.id, obligationId, data.revision, action)
     }
 
@@ -362,7 +362,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     fun renameSession(sessionId: String, title: String) = launchSafely {
         repository.renameSession(sessionId, title)
-        notify("Đã đổi tên đợt thu")
+        notify("Đã đổi tên đơn")
     }
 
     fun deleteSession(session: CollectionSession) = launchSafely {
@@ -374,7 +374,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         notify("Đã xóa “${session.title}”")
     }
 
-    fun generateReminder(sessionId: String, personId: String) = mutate("Đã tạo nháp nhắc riêng") {
+    fun generateReminder(sessionId: String, personId: String) = mutate("Đã soạn lời nhắc") {
         repository.generateReminderDraft(sessionId, personId)
     }
 
@@ -384,7 +384,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            notify(e.message ?: "Không thực hiện được")
+            notify(e.message ?: "Chưa được, thử lại đi")
         }
     }
 
@@ -404,23 +404,23 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             accountMask = pasted?.accountMask, occurredAtMillis = pasted?.occurredAtMillis, txnCode = txnCode.ifBlank { null },
             senderName = sender.ifBlank { null }, note = note.ifBlank { null }, verifyInScopeImmediately = verifyNow
         )
-        notify(if (payment.id in before) "Mã giao dịch này đã có trong sổ, không thêm lần nữa"
-            else "Đã thêm giao dịch ${MoneyVnd.formatVnd(payment.amountVnd)}")
+        notify(if (payment.id in before) "Khoản này có trong sổ rồi"
+            else "Đã thêm ${MoneyVnd.formatVnd(payment.amountVnd)}")
         onCreated(payment)
     }
 
     fun acceptDraft(draft: NotificationDraft, sessionId: String, onPayment: (Payment) -> Unit) = launchSafely {
         val result = repository.resolveSuspectDuplicate(draft.id, null, sessionId)
-        notify(describe(result, "Đã đưa vào đợt thu, hãy kiểm tra và xác nhận"))
+        notify(describe(result, "Đã đưa vào đơn"))
         ((result as? MutationResult.Success)?.value)?.let(onPayment)
     }
 
     fun mergeDraft(draft: NotificationDraft, paymentId: String) = launchSafely {
-        notify(describe(repository.resolveSuspectDuplicate(draft.id, paymentId, null), "Đã gộp vào giao dịch có sẵn"))
+        notify(describe(repository.resolveSuspectDuplicate(draft.id, paymentId, null), "Đã gộp"))
     }
 
     fun dismissDraft(draft: NotificationDraft) = launchSafely {
-        notify(if (repository.dismissNotificationDraft(draft.id)) "Đã bỏ qua thông báo" else "Thông báo đã được xử lý")
+        notify(if (repository.dismissNotificationDraft(draft.id)) "Đã bỏ qua" else "Cái này xử lý rồi")
     }
 
     // ---------- Notification simulator ----------
@@ -480,18 +480,18 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         val draft = _split.value
         val result = computeSplit(draft, people.value)
         if (result !is SplitComputationResult.Valid || result.collectibleLines.isEmpty()) {
-            notify("Chưa thể lưu: hãy kiểm tra tổng và các dòng")
+            notify("Chưa lưu được, xem lại tổng và các dòng")
             return
         }
         _busy.value = true
         launchSafely {
             try {
-                val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { "Đợt thu " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()) },
+                val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { "Đơn " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()) },
                     draft.payerName.trim(), result.collectibleLines)
                 selectSession(session.id)
                 settings.payerName = draft.payerName.trim()
                 _split.value = SplitDraft(payerName = settings.payerName)
-                notify("Đã lưu “${session.title}” vào sổ nợ")
+                notify("Đã lưu “${session.title}”")
                 onSaved()
                 learnFaces()
             } finally {
@@ -511,7 +511,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
     fun setPasteText(input: String) {
         // Saved state must stay well under Android's 1 MB limit.
         val text = input.take(MaxPasteChars)
-        if (text.length < input.length) notify("Tin nhắn quá dài, chỉ giữ $MaxPasteChars ký tự đầu")
+        if (text.length < input.length) notify("Dài quá, chỉ giữ $MaxPasteChars ký tự đầu")
         _pasteText.value = text
         val read = parser.parse(text, people.value, _photo.value.participants)
         _draftLines.value = read.lines
@@ -527,13 +527,13 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             SplitRow(personName = it.matchedPersonId?.let(known::get)?.displayName ?: it.personName ?: "",
                 description = it.description, amountText = it.amountVnd.toString(), personId = it.matchedPersonId)
         }
-        if (rows.isEmpty()) return notify("Chưa có khoản nợ hợp lệ để chuyển")
+        if (rows.isEmpty()) return notify("Chưa có dòng nào dùng được")
         // A bill total in the message that agrees with the lines has already done the checking.
         val checked = _draftLines.value.any { it.role == TextLineRole.BILL_TOTAL && !it.needsReview } && _draftLines.value.none { it.role != TextLineRole.PAYMENT_CLAIM && it.needsReview }
         val payer = saved.get<String>("draftPayer")
         _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, payerName = payer ?: it.payerName,
             expectedTotalText = if (checked) rows.sumOf { r -> r.amountText.toLong() }.toString() else "") }
-        if (!checked) notify("Nhập tổng cần thu để đối chiếu trước khi lưu")
+        if (!checked) notify("Nhập thêm tổng cần thu để so")
         _createTab.value = TAB_SPLIT
     }
 
@@ -554,13 +554,13 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
                 val names = people.value.map { it.displayName } + _photo.value.participants
                 val text = graph.speech.listen(names, { stopListening }, onLevel = { v -> _heard.update { it?.copy(level = v) } },
                     onHeard = { t -> _heard.update { it?.copy(text = t) } })
-                if (text.isBlank()) notify("Chưa nghe được gì. Thử nói gần micro hơn.")
+                if (text.isBlank()) notify("Chưa nghe được gì. Nói gần máy hơn.")
                 else setPasteText(listOf(_pasteText.value.trim(), text).filter(String::isNotEmpty).joinToString("\n"))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
                 // Microphone taken by a call, or the speech library cannot load on this phone.
-                notify("Không nghe được trên máy này lúc này. Bạn vẫn có thể gõ hoặc dán.")
+                notify("Máy này chưa nghe được. Gõ hoặc dán giúp.")
             } finally {
                 _heard.value = null
             }
@@ -598,7 +598,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             try {
                 val lines = graph.billReader.read(uri)
                 val draft = withContext(Dispatchers.Default) { BillParser.parse(lines, people.value) }
-                if (draft.items.isEmpty()) _billError.value = "Không đọc được món nào. Hãy chụp thẳng, đủ sáng, thấy rõ cột giá, rồi thử lại."
+                if (draft.items.isEmpty()) _billError.value = "Không đọc được món nào. Chụp thẳng, đủ sáng, rõ cột giá."
                 else {
                     val payer = _split.value.payerName.trim().ifEmpty { WRITER }
                     _bill.value = BillState.of(draft, payer, _photo.value.participants)
@@ -607,7 +607,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                _billError.value = "Không mở được ảnh này. Hãy chọn ảnh khác."
+                _billError.value = "Không mở được ảnh này. Chọn ảnh khác."
             } finally {
                 // Photos taken for reading are not kept.
                 withContext(Dispatchers.IO) { shots.deleteRecursively() }
@@ -628,7 +628,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         _billBrush.value = next.eaters.first { it.equals(name, true) }
     }
     fun giveItem(itemId: String) {
-        val who = _billBrush.value ?: return notify("Chọn người ở dưới trước, rồi chạm món")
+        val who = _billBrush.value ?: return notify("Chọn người ở dưới trước đã")
         updateBill { it.toggle(itemId, if (who == EVERYBODY) it.eaters else listOf(who)) }
     }
 
@@ -637,15 +637,14 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         val lines = try {
             s.lines()
         } catch (_: IllegalArgumentException) {
-            return notify("Giảm giá đang lớn hơn cả hóa đơn, hãy kiểm tra lại")
+            return notify("Giảm giá lớn hơn cả hóa đơn rồi")
         } catch (_: ArithmeticException) {
-            return notify("Số tiền vượt giới hạn")
+            return notify("Số tiền lớn quá")
         }
         val payer = _split.value.payerName.trim().ifEmpty { WRITER }
         val rows = lines.map { SplitRow(personName = it.displayName, description = it.description, amountText = it.amountVnd.toString()) }
         _split.update { it.copy(title = it.title.ifBlank { s.bill.title.orEmpty() }, payerName = payer, mode = SplitMode.CUSTOM_ITEMS, rows = rows,
-            // The bill itself was the check, so the total to collect is simply everybody else's part.
-            expectedTotalText = lines.filterNot { l -> l.displayName.equals(payer, true) }.sumOf { l -> l.amountVnd }.toString()) }
+            expectedTotalText = s.due(lines, payer).toString()) }
         clearBill()
         _createTab.value = TAB_SPLIT
     }
@@ -681,7 +680,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             learned++
         }
         _photo.value = PhotoState()
-        if (learned > 0) notify("Đã nhớ mặt $learned người, lần sau app tự gợi ý")
+        if (learned > 0) notify("Đã nhớ mặt $learned người")
     }
 
     fun removeParticipant(name: String) = _photo.update { s ->
@@ -700,7 +699,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
                 null
             }
             if (image == null) {
-                _photo.update { it.copy(uri = null, loading = false, error = "Không đọc được ảnh này. Hãy chọn ảnh khác.") }
+                _photo.update { it.copy(uri = null, loading = false, error = "Không đọc được ảnh này. Chọn ảnh khác.") }
                 return@launch
             }
             try {
@@ -710,14 +709,14 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
                 val clear = suggestions.zip(faces).filter { (_, face) -> graph.enrollment.isClear(face) }.associate { (s, face) -> s.faceIndex to face }
                 _photo.update { it.copy(image = image, loading = false, suggestions = suggestions, clear = clear,
                     assignments = suggestions.mapNotNull { s -> s.suggestedPersonName?.let { s.faceIndex to it } }.toMap(),
-                    error = if (suggestions.isEmpty()) "Không thấy khuôn mặt nào. Bạn vẫn có thể thêm người thủ công." else null) }
+                    error = if (suggestions.isEmpty()) "Không thấy mặt ai. Tự thêm tên ở dưới." else null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
                 // Missing native library, model or corrupt image: keep the photo, offer manual entry.
                 ensureActive()
                 _photo.update { it.copy(image = image, loading = false,
-                    error = "Không nhận diện được khuôn mặt trên thiết bị này. Hãy thêm người thủ công.") }
+                    error = "Máy này không nhận mặt được. Tự thêm tên ở dưới.") }
             }
         }
     }
@@ -742,7 +741,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     fun transferPhotoToSplit() {
         val names = _photo.value.participants
-        if (names.isEmpty()) return notify("Chưa có người nào được chọn")
+        if (names.isEmpty()) return notify("Chưa chọn ai")
         _split.update { it.copy(mode = SplitMode.EQUAL, equalNames = names.filterNot { n -> n.equals(it.payerName.trim(), true) }) }
         _createTab.value = TAB_SPLIT
     }
@@ -758,13 +757,13 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         viewModelScope.launch {
             try {
                 when (val r = graph.enrollment.enroll(personId, uris.map(Uri::toString))) {
-                    is EnrollmentResult.Success -> notify("Đã lưu ${r.templates.size} mẫu khuôn mặt (đã mã hóa trên máy)")
+                    is EnrollmentResult.Success -> notify("Đã nhớ ${r.templates.size} mẫu mặt")
                     is EnrollmentResult.Rejected -> notify(r.message)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                notify("Không đăng ký được: thiếu mô hình nhận diện hoặc ảnh lỗi")
+                notify("Chưa nhớ được mặt. Thử ảnh khác.")
             } finally {
                 _faceBusy.value = false
             }
@@ -773,7 +772,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     fun deleteFaceTemplates(personId: String) = launchSafely {
         val n = graph.enrollment.deleteTemplates(personId)
-        notify("Đã xóa $n mẫu khuôn mặt. Lịch sử sổ nợ vẫn giữ nguyên.")
+        notify("Đã xóa $n mẫu mặt")
     }
 
     // ---------- Example and backup ----------
@@ -781,7 +780,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
     fun openExample() = launchSafely {
         val session = repository.seedPhucDemoScenario()
         selectSession(session.id)
-        notify("Đã mở ví dụ “${session.title}”")
+        notify("Đơn mẫu đây, nghịch thoải mái")
     }
 
     fun saveBackup(uri: Uri) = launchSafely {
@@ -793,7 +792,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
                 false
             }
         }
-        notify(if (saved) "Đã lưu bản sao. File chứa tên và số tiền, hãy cất ở nơi riêng tư." else "Không ghi được file, hãy chọn nơi khác")
+        notify(if (saved) "Đã lưu bản sao. File có tên và số tiền, cất kỹ nha." else "Không ghi được vào đây. Chọn chỗ khác.")
     }
 
     fun restoreBackup(uri: Uri) = launchSafely {
@@ -806,7 +805,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
                             val n = reader.read(chunk)
                             if (n < 0) break
                             append(chunk, 0, n)
-                            require(length <= MAX_BACKUP_CHARS) { "File quá lớn, không phải bản sao DebtFlow" }
+                            require(length <= MAX_BACKUP_CHARS) { "File to quá, không phải bản sao của app" }
                         }
                     }
                 }
@@ -815,7 +814,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             }
         } ?: return@launchSafely notify("Không đọc được file này")
         repository.restoreBackup(json)
-        notify("Đã khôi phục sổ từ bản sao")
+        notify("Đã khôi phục sổ")
     }
 
     companion object {

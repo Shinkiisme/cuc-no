@@ -1,6 +1,8 @@
-# DebtFlow: "vô tri"
+# Cục Nợ: "vô tri"
 
 Everybody who owes money is a piece of food or an animal, standing around, looking at nothing. So is every icon, switch and message of the app. What has to be read is not a joke: amounts, the words on buttons and reminder texts are plain and serious.
+
+The app is called **Cục Nợ**: everybody in it is a lump ("cục") as big as their debt, and "cục nợ" is what one fondly calls a person who is a burden. The code, the package `com.debtflow.app` and the backup format keep the old name, so updates and old backups keep working. The launcher icon is a hen ("cục cục") whose body is the bill: torn edge, two lines, a coin where the total goes. It has the same flat colours and blank face as everybody else, and a one-colour version for themed icons.
 
 ## Rules
 
@@ -10,6 +12,15 @@ Everybody who owes money is a piece of food or an animal, standing around, looki
 - **Playing never touches the ledger.** The crowd (`components/Crowd.kt`) knows amounts only to draw them. A tap opens a person; dropping the coin on somebody only opens the page where the user decides.
 - **One dry remark at a time**, under the title of the sheet. It states what happened ("Huy nằm. Không rõ lý do."), never jokes about the debt itself, and is hidden from screen readers.
 - **Everything has a serious way too**: the list under the stage has everybody and every amount, each person on the stage is a button for TalkBack with the exact amount, and "Bớt vô tri" in Settings (or animations turned off on the phone) makes everybody stand still.
+
+## Words
+
+- **Short.** A hint is one line, two at most, broken after a sentence. If the screen already shows it, it is not written.
+- **Everyday words, one per thing**: đơn (an order), tiền về (money that came in), trừ nợ (give that money to a debt), hoàn tác, trả dư, của ai. Never đợt thu, phân bổ, chờ gán or giao dịch.
+- **Buttons say what happens**: "Trừ nợ Huy", "Lưu đơn", "Xóa đơn".
+- **An error says what to do next**: "Không mở được ảnh này. Chọn ảnh khác."
+- **An empty section is not shown**, instead of a card saying it is empty.
+- **These stay, however short**: the app only writes reminders and never sends them; what is kept on the phone and what is not; ask before remembering a face; what a delete takes away; removing the app loses the ledger.
 
 ## Icons and controls
 

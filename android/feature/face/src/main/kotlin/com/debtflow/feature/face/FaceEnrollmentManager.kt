@@ -17,20 +17,20 @@ class FaceEnrollmentManager(
     private val config: FaceRecognitionConfig = FaceRecognitionConfig()
 ) {
     suspend fun enroll(personId: String, imageUris: List<String>): EnrollmentResult {
-        if (imageUris.size !in 1..MAX_PHOTOS) return EnrollmentResult.Rejected("Hãy chọn từ 1 đến $MAX_PHOTOS ảnh")
+        if (imageUris.size !in 1..MAX_PHOTOS) return EnrollmentResult.Rejected("Chọn từ 1 đến $MAX_PHOTOS ảnh")
         val embeddings = ArrayList<FloatArray>()
         for ((i, uri) in imageUris.withIndex()) {
             val clear = extractor.detectAndExtract(uri).filter { it.confidence >= config.minConfidence }
             val n = i + 1
             when {
-                clear.isEmpty() -> return EnrollmentResult.Rejected("Ảnh $n: không thấy khuôn mặt rõ nét. Hãy chụp lại gần và đủ sáng")
-                clear.size > 1 -> return EnrollmentResult.Rejected("Ảnh $n: có ${clear.size} khuôn mặt. Mỗi ảnh đăng ký chỉ được có một người")
+                clear.isEmpty() -> return EnrollmentResult.Rejected("Ảnh $n: không thấy mặt. Chụp gần và sáng hơn.")
+                clear.size > 1 -> return EnrollmentResult.Rejected("Ảnh $n: có ${clear.size} khuôn mặt. Cần ảnh chụp một người.")
             }
             if (clear.single().blurScore < config.minBlurScore) {
-                return EnrollmentResult.Rejected("Ảnh $n: khuôn mặt bị mờ. Hãy giữ chắc máy và chụp lại")
+                return EnrollmentResult.Rejected("Ảnh $n: khuôn mặt bị mờ. Chụp lại đi.")
             }
             val emb = clear.single().embedding?.takeIf { it.isNotEmpty() }
-                ?: return EnrollmentResult.Rejected("Ảnh $n: không trích xuất được đặc trưng khuôn mặt")
+                ?: return EnrollmentResult.Rejected("Ảnh $n: không đọc được mặt. Thử ảnh khác.")
             embeddings += FaceMath.l2Normalize(emb)
         }
         return EnrollmentResult.Success(embeddings.map { repository.saveFaceTemplate(personId, ModelManifest.SFACE_VERSION, it) })

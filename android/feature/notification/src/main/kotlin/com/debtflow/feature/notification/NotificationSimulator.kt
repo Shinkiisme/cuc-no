@@ -13,7 +13,7 @@ object NotificationSimulator {
         val packageName: String = BankAllowlist.DEMO_BANK_PACKAGE
     )
 
-    private const val TITLE = "DebtFlow Demo Bank"
+    private const val TITLE = "Ngân hàng thử"
 
     private fun credit(amount: String, who: String, note: String, code: String, balance: String = "2.480.000") =
         "Tài khoản ••42 nhận $amount VND\n$who · $note\nSố dư $balance VND · Mã GD $code"

@@ -311,7 +311,7 @@ class LedgerRepositoryTest {
         rejects { repo.deletePerson("P09") }
         val voided = db.ledgerDao().items(item.id).single { it.value.personId == "P09" }.value
         repo.voidObligation(item.id, voided.id, item.revision, "v")
-        assertEquals("Người này còn trong một đợt thu nên chưa xóa được", rejects { repo.deletePerson("P09") })
+        assertEquals("Người này còn trong một đơn, chưa xóa được", rejects { repo.deletePerson("P09") })
         repo.upsertPerson(Person("P10","Bo",createdAtMillis = 0))
         val payment = repo.createManualOrPastedPayment("S1",1000)
         repo.verifyPaymentInScope("S1",payment.id,summary().session.revision,"s",false,"P10")

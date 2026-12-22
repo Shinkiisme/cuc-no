@@ -102,15 +102,10 @@ class ReconciliationEngine {
             partial -> 10
             else -> 0
         }
-        reasons += when {
-            exact -> "Khớp đúng tổng tiền"
-            partial -> "Trả một phần"
-            else -> "Còn dư ${MoneyVnd.formatVnd(left)}"
-        }
         val sender = person.matchesSender(payment.senderName) || payment.assignedPersonId == person.id
         if (sender) {
             score += 80
-            reasons += "Khớp người gửi hoặc tên đã duyệt"
+            reasons += "Đúng tên người gửi"
         }
         val reference = rows.any {
             val id = it.obligation.id
@@ -119,14 +114,13 @@ class ReconciliationEngine {
         }
         if (reference) {
             score += 160
-            reasons += "Khớp mã tham chiếu khoản"
+            reasons += "Đúng mã"
         }
         val matches = rows.filter { words(it.obligation.description).intersect(note).isNotEmpty() }
         if (matches.isNotEmpty()) {
             score += 15 * matches.size
-            reasons += "Khớp nội dung ${matches.joinToString { it.obligation.description }}"
+            reasons += "Có ghi “${matches.joinToString { it.obligation.description }}”"
         }
-        reasons += "Ưu tiên khoản gần đây khi bằng điểm"
         val label = rows.joinToString(" và ") { it.obligation.description.lowercase() }
         val id = payment.id + ":" + assignments.joinToString("+") { it.obligationId }
         return Option(ReconciliationCandidate(id, person.id, person.displayName, assignments,

@@ -134,7 +134,7 @@ fun CreateSessionScreen(vm: DebtFlowViewModel, nav: AppNavigator, onSaved: () ->
     val reading by vm.billReading.collectAsStateWithLifecycle()
     val labels = listOf("Ảnh nhóm", "Hóa đơn", "Tin nhắn", "Chia tiền")
     SheetScreen(header = {
-        TableTitle("Tạo đơn", subtitle = "Ai ăn gì, ai ứng tiền?")
+        TableTitle("Tạo đơn")
         Tabs(labels, tab, Modifier.padding(top = 8.dp), onSelect = vm::setCreateTab)
     }, footer = when {
         tab == DebtFlowViewModel.TAB_SPLIT -> ({ SplitFooter(vm, onSaved) })
@@ -170,9 +170,9 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.Bottom) { Buddy(12, 72.dp); Buddy(9, 104.dp); Buddy(1, 84.dp) }
             Text("Có ảnh cả nhóm?", style = MaterialTheme.typography.titleLarge, color = Ink)
-            Text("App gợi ý ai có mặt để bạn khỏi gõ tên. Nhận diện chạy trên máy, ảnh không được lưu.",
+            Text("App đoán ai có mặt, khỏi gõ tên.\nẢnh không lưu lại.",
                 style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-            MainButton(onClick = choose) { Text("Chọn ảnh nhóm") }
+            MainButton(onClick = choose) { Text("Chọn ảnh") }
         }
     }
     if (photo.loading) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Loading() }
@@ -180,12 +180,12 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
     if (photo.image != null) {
         FaceOverlay(photo, onTap = { editing = it })
         FilledTonalButton(onClick = choose) { Text("Chọn ảnh khác") }
-        MutedText("Khung xanh: đã chọn người. Khung vàng: cần bạn chọn. Chạm vào khung để đổi hoặc xem khoản nợ.", Modifier.padding(horizontal = 4.dp))
+        MutedText("Khung vàng là chưa biết ai. Chạm để chọn.", Modifier.padding(horizontal = 4.dp))
         // The same faces as buttons: small faces are hard to hit, and a screen reader cannot see the boxes.
         Wrap {
             photo.suggestions.forEach { s ->
                 val name = photo.assignments[s.faceIndex]
-                ChoiceChip("Mặt ${s.faceIndex + 1}: ${name ?: "chọn người"}", selected = name != null) { editing = s.faceIndex }
+                ChoiceChip("Mặt ${s.faceIndex + 1}: ${name ?: "ai đây?"}", selected = name != null) { editing = s.faceIndex }
             }
         }
     }
@@ -195,25 +195,24 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Nhớ mặt ${fresh.joinToString(", ")}", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Lần sau app tự gợi ý tên. Hãy hỏi ý kiến họ trước. Chỉ lưu đặc trưng đã mã hóa trên máy, sau khi bạn lưu đơn này.")
+                MutedText("Để lần sau app tự đoán. Hỏi họ trước đã. Chỉ lưu trên máy này.")
             }
             EggSwitch(photo.remember)
         }
     }
-    SectionHeader("Người tham gia")
+    SectionHeader("Ai tham gia")
     Lineup(photo.participants) { addingExtra = true }
-    if (photo.participants.isEmpty()) MutedText("Chưa có ai. Chọn ảnh, hoặc bấm “Thêm” để tự chọn tên.", Modifier.padding(horizontal = 4.dp))
-    else Wrap { photo.participants.forEach { name -> RemovableChip(name) { vm.removeParticipant(name) } } }
+    if (photo.participants.isNotEmpty()) Wrap { photo.participants.forEach { name -> RemovableChip(name) { vm.removeParticipant(name) } } }
     MainButton(onClick = vm::transferPhotoToSplit, enabled = photo.participants.isNotEmpty()) {
         Text("Sang Chia tiền")
     }
-    if (photo.participants.isNotEmpty()) FilledTonalButton(onClick = { vm.setCreateTab(DebtFlowViewModel.TAB_BILL) }, modifier = Modifier.cta()) { Text("Quét hóa đơn cho nhóm này") }
-    if (photo.image != null || photo.participants.isNotEmpty()) TextButton(onClick = vm::clearPhoto, modifier = Modifier.cta()) { Text("Bỏ ảnh và danh sách này") }
+    if (photo.participants.isNotEmpty()) FilledTonalButton(onClick = { vm.setCreateTab(DebtFlowViewModel.TAB_BILL) }, modifier = Modifier.cta()) { Text("Quét hóa đơn") }
+    if (photo.image != null || photo.participants.isNotEmpty()) TextButton(onClick = vm::clearPhoto, modifier = Modifier.cta()) { Text("Bỏ hết") }
 
     editing?.let { index ->
         val suggestion = photo.suggestions.firstOrNull { it.faceIndex == index }
         PersonPickerDialog(
-            title = "Khuôn mặt ${index + 1}",
+            title = "Ai đây?",
             hint = suggestion?.reason,
             people = people,
             current = photo.assignments[index],
@@ -221,7 +220,7 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
                 d.summary.personSummaries.firstOrNull { MainUiFormatting.nameMatches(it.person, photo.assignments[index]) }?.let { ps ->
                     {
                         Callout(MainUiFormatting.personStatus(ps).tone, MainUiFormatting.personStatus(ps).text, body = "Trong “${d.summary.session.title}”") {
-                            FilledTonalButton(onClick = { editing = null; nav.person(d.summary.session.id, ps.person.id) }) { Text("Xem khoản nợ") }
+                            FilledTonalButton(onClick = { editing = null; nav.person(d.summary.session.id, ps.person.id) }) { Text("Xem nợ") }
                         }
                     }
                 }
@@ -264,7 +263,7 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
                     FaceSuggestionStatus.AMBIGUOUS_DUPLICATE_IN_PHOTO -> "Trùng người"
                     FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES -> "Chưa chắc"
                     FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY -> "Ảnh mờ"
-                    else -> "Chọn người"
+                    else -> "Ai đây?"
                 }
                 val text = measurer.measure(label, labelStyle)
                 val top = (r.top - text.size.height - 4.dp.toPx()).coerceAtLeast(0f)
@@ -290,7 +289,7 @@ internal fun PersonPickerDialog(
                 hint?.let { MutedText(it) }
                 debt?.invoke()
                 // Above the saved people, so it is in sight however many there are.
-                Field(newName, { newName = it; choice = null }, "Nhập tên mới", Modifier.fillMaxWidth())
+                Field(newName, { newName = it; choice = null }, "Tên mới", Modifier.fillMaxWidth())
                 people.forEach { p ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(choice == p.displayName, role = Role.RadioButton, onClick = { choice = p.displayName; newName = "" }).padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -324,12 +323,12 @@ private val Presets = listOf(
 )
 
 private fun roleBadge(role: TextLineRole): Pair<String, Tone> = when (role) {
-    TextLineRole.OBLIGATION -> "Khoản nợ" to Tone.Positive
-    TextLineRole.PAYMENT_CLAIM -> "Báo chuyển · chờ kiểm" to Tone.Pending
-    TextLineRole.REMAINING_CHECK -> "Số đối chiếu" to Tone.Neutral
-    TextLineRole.AMBIGUOUS_QUANTITY -> "Chưa rõ số lượng" to Tone.Pending
-    TextLineRole.UNRESOLVED_RELATION -> "Chưa rõ quan hệ" to Tone.Pending
-    TextLineRole.BILL_TOTAL -> "Tổng hóa đơn" to Tone.Neutral
+    TextLineRole.OBLIGATION -> "Nợ" to Tone.Positive
+    TextLineRole.PAYMENT_CLAIM -> "Báo đã trả" to Tone.Pending
+    TextLineRole.REMAINING_CHECK -> "Số còn lại" to Tone.Neutral
+    TextLineRole.AMBIGUOUS_QUANTITY -> "Chưa rõ giá" to Tone.Pending
+    TextLineRole.UNRESOLVED_RELATION -> "Chưa rõ" to Tone.Pending
+    TextLineRole.BILL_TOTAL -> "Tổng" to Tone.Neutral
 }
 
 @Composable
@@ -339,21 +338,20 @@ private fun TextTab(vm: DebtFlowViewModel) {
     val people by vm.people.collectAsStateWithLifecycle()
 
     Speak(vm)
-    Field(text, vm::setPasteText, "Dán tin nhắn chia tiền", Modifier.fillMaxWidth(), singleLine = false, minLines = 4)
+    Field(text, vm::setPasteText, "Dán tin nhắn vào đây", Modifier.fillMaxWidth(), singleLine = false, minLines = 4)
 
     if (text.isBlank()) {
-        MutedText("Chưa có tin nhắn? Thử một ví dụ:", Modifier.padding(horizontal = 4.dp))
+        MutedText("Hoặc thử:", Modifier.padding(horizontal = 4.dp))
         Wrap { Presets.forEach { (label, value) -> ChoiceChip(label, selected = false) { vm.setPasteText(value) } } }
     }
     lines.filter { (it.discrepancyVnd ?: 0L) != 0L }.forEach {
-        Callout(Tone.Danger, "Lệch ${MoneyVnd.formatVnd(it.discrepancyVnd ?: 0L)} so với số còn lại",
-            body = "${it.personName ?: "Dòng"}: “${it.rawClause}”. Kiểm tra lại trước khi lưu.")
+        Callout(Tone.Danger, "Lệch ${MoneyVnd.formatVnd(it.discrepancyVnd ?: 0L)}", body = "“${it.rawClause}”")
     }
     lines.forEach { line -> DraftLineCard(line, people) { edit -> vm.editLine(line.id, edit) } }
     if (lines.isNotEmpty()) {
         val ready = lines.filter(MainUiFormatting::isReady)
-        LabeledAmount("Khoản nợ sẽ chuyển (${ready.size} dòng)", ready.sumOf { it.amountVnd ?: 0L })
-        MainButton(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty()) { Text("Đưa sang Chia tiền") }
+        LabeledAmount("Dùng được ${ready.size} dòng", ready.sumOf { it.amountVnd ?: 0L })
+        MainButton(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty()) { Text("Sang Chia tiền") }
     }
 }
 
@@ -362,7 +360,7 @@ private fun TextTab(vm: DebtFlowViewModel) {
 private fun Speak(vm: DebtFlowViewModel) {
     val heard by vm.heard.collectAsStateWithLifecycle()
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) vm.listen() else vm.notify("Chưa được dùng micro. Có thể bật lại trong Thông tin ứng dụng, mục Quyền.")
+        if (allowed) vm.listen() else vm.notify("Chưa được dùng micro. Bật lại trong phần quyền của app.")
     }
     DisposableEffect(Unit) { onDispose(vm::stopListening) }
     val h = heard
@@ -374,11 +372,11 @@ private fun Speak(vm: DebtFlowViewModel) {
             Listener(h.level)
             Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (h.finishing) "Đang chép lại…" else "Đang nghe", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText(h.text.ifBlank { "Nói tên rồi số tiền, ví dụ: Minh bốn lăm nghìn, Huy năm chục." })
+                MutedText(h.text.ifBlank { "Ví dụ: Minh bốn lăm nghìn, Huy năm chục" })
             }
         }
         MainButton(onClick = vm::stopListening, enabled = !h.finishing) { Text("Nói xong") }
-        MutedText("Nghe và chép ngay trên máy, không lưu tiếng.")
+        MutedText("Nghe xong quên luôn, không lưu tiếng.")
     }
 }
 
@@ -406,7 +404,7 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
         if (line.role == TextLineRole.BILL_TOTAL) LabeledAmount(badge, line.amountVnd ?: 0L, labelColor = Ink)
         else Row(verticalAlignment = Alignment.CenterVertically) {
             PersonBuddy(name, line.matchedPersonId, size = 36.dp)
-            Text(name ?: "Chưa rõ người", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            Text(name ?: "Chưa rõ ai", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
             StatusChip(badge, tone)
         }
         MutedText("“${line.rawClause}” ")
@@ -425,7 +423,7 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
             MoneyField(line.amountVnd?.toString().orEmpty(), line.description) { v ->
                 val amount = MainUiFormatting.parseVndInput(v)
                 onEdit { it.copy(amountVnd = amount, role = TextLineRole.OBLIGATION, needsReview = amount == null,
-                    reviewReason = if (amount == null) "Kiểm tra lại số tiền" else null) }
+                    reviewReason = if (amount == null) "Xem lại số tiền" else null) }
             }
             if (line.ambiguousPersonIds.isNotEmpty()) Wrap {
                 people.filter { it.id in line.ambiguousPersonIds }.forEach { p ->
@@ -435,11 +433,11 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
                     }
                 }
             } else if (line.role == TextLineRole.OBLIGATION && line.needsReview && line.personName != null && line.amountVnd != null) {
-                FilledTonalButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng, dùng dòng này") }
+                FilledTonalButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng rồi") }
             }
         } else if (line.role != TextLineRole.BILL_TOTAL) line.amountVnd?.let { LabeledAmount(line.description, it) }
         TextButton(onClick = { editing = true }, contentPadding = PaddingValues(0.dp)) {
-            Text("Sửa người, loại dòng", style = MaterialTheme.typography.titleSmall)
+            Text("Sửa", style = MaterialTheme.typography.titleSmall)
         }
     }
 }
@@ -458,7 +456,7 @@ private fun LineDialog(line: ParsedDraftLine, people: List<Person>, onDismiss: (
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Người", style = MaterialTheme.typography.titleSmall, color = Ink)
                 PersonPicker(people, person, typed) { p, n -> person = p; typed = n }
-                Text("Loại dòng", style = MaterialTheme.typography.titleSmall, color = Ink)
+                Text("Đây là", style = MaterialTheme.typography.titleSmall, color = Ink)
                 Wrap { roles.forEach { r -> ChoiceChip(roleBadge(r).first, selected = r == role) { role = r } } }
             }
         },
@@ -485,11 +483,11 @@ private fun SplitTab(vm: DebtFlowViewModel) {
     Lineup(names) { adding = true }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field(draft.title, { v -> vm.updateSplit { it.copy(title = v) } }, "Tên đợt thu", Modifier.weight(1.6f))
+        Field(draft.title, { v -> vm.updateSplit { it.copy(title = v) } }, "Tên đơn", Modifier.weight(1.6f))
         Field(draft.payerName, { v -> vm.updateSplit { it.copy(payerName = v) } }, "Người ứng", Modifier.weight(1f))
     }
     val modes = listOf(SplitMode.CUSTOM_ITEMS to "Theo món", SplitMode.EQUAL to "Chia đều")
-    SectionHeader("Khoản cần thu") {
+    SectionHeader("Ai nợ gì") {
         Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == draft.mode }) { i -> vm.updateSplit { it.copy(mode = modes[i].first) } }
     }
     if (items) {
@@ -502,18 +500,17 @@ private fun SplitTab(vm: DebtFlowViewModel) {
             else SplitRowLine(row, onOpen = { open = row.id }, onRemove = { vm.removeRow(row.id) })
         }
         AddButton("Thêm dòng") { SplitRow().let { added -> open = added.id; vm.updateSplit { it.copy(rows = it.rows + added) } } }
-        MoneyField(draft.expectedTotalText, "Tổng cần thu (để đối chiếu)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
+        MoneyField(draft.expectedTotalText, "Tổng cần thu") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
     } else {
         AppCard {
             MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
             Row(Modifier.fillMaxWidth().toggleable(draft.payerIncluded, role = Role.Switch) { v -> vm.updateSplit { it.copy(payerIncluded = v) } }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("Tính cả phần của ${draft.payerName.ifBlank { "người ứng" }}", style = MaterialTheme.typography.bodyMedium,
+                Text("Tính cả ${draft.payerName.ifBlank { "người ứng" }}", style = MaterialTheme.typography.bodyMedium,
                     color = Ink, modifier = Modifier.weight(1f))
                 EggSwitch(draft.payerIncluded)
             }
-            if (draft.equalNames.isEmpty()) MutedText("Bấm “Thêm” ở hàng trên để thêm người cùng chia.")
-            else Wrap { draft.equalNames.forEach { name -> RemovableChip(name) { vm.updateSplit { it.copy(equalNames = it.equalNames - name) } } } }
+            if (draft.equalNames.isNotEmpty()) Wrap { draft.equalNames.forEach { name -> RemovableChip(name) { vm.updateSplit { it.copy(equalNames = it.equalNames - name) } } } }
         }
         val result = remember(draft, people) { computeSplit(draft, people) }
         if (result is SplitComputationResult.Valid) AppCard {
@@ -547,7 +544,7 @@ private fun SplitFooter(vm: DebtFlowViewModel, onSaved: () -> Unit) {
             is SplitComputationResult.Valid -> {
                 SymbolIcon(Symbols.Check, 36.dp)
                 Column(Modifier.weight(1f)) {
-                    Text("Đã khớp tổng", style = MaterialTheme.typography.titleSmall, color = LeafInk)
+                    Text("Khớp rồi", style = MaterialTheme.typography.titleSmall, color = LeafInk)
                     if (result.grandTotalVnd != result.collectibleTotalVnd) MutedText("Hóa đơn ${MoneyVnd.formatVnd(result.grandTotalVnd)}")
                 }
                 BoxWithConstraints(Modifier.weight(1.2f), contentAlignment = Alignment.CenterEnd) { RollingMoney(result.collectibleTotalVnd, MaterialTheme.typography.displaySmall, Ink, maxWidth) }
@@ -555,11 +552,11 @@ private fun SplitFooter(vm: DebtFlowViewModel, onSaved: () -> Unit) {
             is SplitComputationResult.ValidationError -> {
                 // Only a real mismatch is a problem; the rest is simply not filled in yet.
                 val off = result.diffVnd
-                Text(if (off != null) "Lệch ${MoneyVnd.formatVnd(off)}. ${result.reason}" else result.reason, style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = if (off != null) ChiliInk else Muted)
+                Text(if (off != null) "${MainUiFormatting.offBy(off)} so với tổng" else result.reason, style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = if (off != null) ChiliInk else Muted)
             }
         }
     }
-    MainButton(onClick = { vm.saveSplit(onSaved) }, enabled = !busy && ready) { Text("Lưu vào sổ nợ") }
+    MainButton(onClick = { vm.saveSplit(onSaved) }, enabled = !busy && ready) { Text("Lưu đơn") }
 }
 
 @Composable
@@ -581,7 +578,7 @@ private fun SplitRowEditor(row: SplitRow, done: Boolean, onChange: (SplitRow) ->
         }
         MoneyField(row.amountText, "Số tiền") { onChange(row.copy(amountText = it)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onRemove) { Text("Xóa dòng", color = ChiliInk) }
+            TextButton(onClick = onRemove) { Text("Xóa", color = ChiliInk) }
             TextButton(onClick = onDone, enabled = done) { Text("Xong") }
         }
     }

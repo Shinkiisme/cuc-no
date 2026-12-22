@@ -69,8 +69,8 @@ class LedgerCalculator {
                 else -> OWING
             }
             val reason = when (state) {
-                AMBIGUOUS_PENDING -> "Có tiền đã nhận chờ xác nhận người hoặc món, chưa thể nhắc riêng."
-                SETTLED, OVERPAID_SURPLUS -> "Đã trả đủ."
+                AMBIGUOUS_PENDING -> "Có tiền chưa rõ của ai. Xem xong hãy nhắc."
+                SETTLED, OVERPAID_SURPLUS -> "Trả đủ rồi."
                 OWING -> null
             }
             PersonBalanceSummary(person, rows, safeSumVnd(rows.map { it.obligation.amountVnd }),

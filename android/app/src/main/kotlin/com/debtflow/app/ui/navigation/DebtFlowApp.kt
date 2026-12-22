@@ -87,7 +87,7 @@ private const val CreateRoute = "create"
 private class Tab(val route: String, val label: String, val symbol: () -> Symbol)
 
 private val Tabs = listOf(
-    Tab("ledger", "Sổ thu") { Symbols.Ledger },
+    Tab("ledger", "Sổ nợ") { Symbols.Ledger },
     Tab("incoming", "Tiền về") { Symbols.Incoming },
     Tab("settings", "Cài đặt") { Symbols.Settings },
     Tab(CreateRoute, "Tạo đơn") { Symbols.Add }

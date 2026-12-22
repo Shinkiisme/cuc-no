@@ -36,12 +36,12 @@ fun ObligationDialog(
     val amount = MainUiFormatting.parseVndInput(amountText)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Thêm khoản phải thu" else "Sửa khoản") },
+        title = { Text(if (existing == null) "Ai nợ gì?" else "Sửa khoản") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (existing == null) PersonPicker(people, person, name) { p, n -> person = p; name = n }
                 Field(description, { description = it }, "Món", Modifier.fillMaxWidth())
-                MoneyField(amountText, "Số tiền (đ)") { amountText = it }
+                MoneyField(amountText, "Số tiền") { amountText = it }
             }
         },
         confirmButton = {

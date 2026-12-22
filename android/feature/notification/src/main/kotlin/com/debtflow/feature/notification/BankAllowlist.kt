@@ -60,7 +60,7 @@ class BankAllowlist(
         )
 
         /** Posts the simulator's fake notifications; only for debug builds. */
-        val DEMO_BANK = BankAppConfig(DEMO_BANK_PACKAGE, "DebtFlow Demo Bank")
+        val DEMO_BANK = BankAppConfig(DEMO_BANK_PACKAGE, "Ngân hàng thử")
 
         fun fromContext(context: Context, banks: List<BankAppConfig> = DEFAULT_BANKS): BankAllowlist =
             BankAllowlist(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), banks)

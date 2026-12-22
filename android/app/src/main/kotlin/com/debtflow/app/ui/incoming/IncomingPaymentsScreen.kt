@@ -71,7 +71,7 @@ import java.util.Date
 
 fun listenerStatus(snapshot: ListenerHealthSnapshot): Pair<String, Tone> = when (snapshot.state) {
     ListenerConnectionState.CONNECTED -> "Đang nhận" to Tone.Positive
-    ListenerConnectionState.DISCONNECTED -> "Đang gián đoạn" to Tone.Danger
+    ListenerConnectionState.DISCONNECTED -> "Đang mất kết nối" to Tone.Danger
     ListenerConnectionState.CONNECTING -> "Đang kết nối" to Tone.Pending
     ListenerConnectionState.NOT_ENABLED -> "Chưa bật" to Tone.Danger
 }
@@ -89,13 +89,13 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var showSim by remember { mutableStateOf(false) }
     val d = data
 
-    SheetScreen(header = { TableTitle("Tiền về", symbol = Symbols.Incoming, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" } ?: "Chưa có đợt thu để nhận tiền.") }) {
+    SheetScreen(header = { TableTitle("Tiền về", symbol = Symbols.Incoming, subtitle = d?.let { "Vào “${it.summary.session.title}”" } ?: "Chưa có đơn nào.") }) {
         item {
             val (label, tone) = listenerStatus(health)
             // Working is the normal state, so it takes one quiet row; anything else asks for attention.
             if (health.state == ListenerConnectionState.CONNECTED) ListCard(listOf(label)) {
-                ListRow("Thông báo ngân hàng", meta = "${health.enabledPackages.size} ứng dụng đã bật. Chỉ đọc trên máy.", onClick = { nav.tab("settings") }, trailing = { StatusChip(it, tone) })
-            } else Callout(tone, "Thông báo ngân hàng: $label", body = "Bật quyền đọc thông báo và chọn ngân hàng ở Cài đặt.") {
+                ListRow("Thông báo ngân hàng", meta = "${health.enabledPackages.size} app đang bật", onClick = { nav.tab("settings") }, trailing = { StatusChip(it, tone) })
+            } else Callout(tone, "Thông báo ngân hàng: ${label.lowercase()}") {
                 FilledTonalButton(onClick = { nav.tab("settings") }) { Text("Mở Cài đặt") }
             }
         }
@@ -105,8 +105,8 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                 if (BuildConfig.DEBUG) FilledTonalButton(onClick = { showSim = true }) { Text("Mô phỏng thông báo") }
             }
         }
-        item { SectionHeader("Thông báo chờ xử lý") }
-        if (drafts.isEmpty()) item { EmptyState("Không có thông báo mới", "Tiền về từ ngân hàng đã bật sẽ chờ ở đây để bạn xác nhận.") }
+        item { SectionHeader("Chờ bạn xem") }
+        if (drafts.isEmpty()) item { EmptyState("Chưa có tiền mới") }
         items(drafts, key = { it.id }) { draft ->
             DraftCard(draft, canAct = d != null,
                 mergeTarget = d?.let { MainUiFormatting.mergeTarget(draft, it.payments) },
@@ -114,11 +114,10 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                 onMerge = { id -> vm.mergeDraft(draft, id) },
                 onDismiss = { vm.dismissDraft(draft) })
         }
-        if (d != null) {
-            item { SectionHeader("Giao dịch của đợt thu") }
-            if (d.payments.isEmpty()) item { EmptyState("Chưa có giao dịch", "Nhập tay hoặc nhận từ thông báo.") }
+        if (d != null && d.payments.isNotEmpty()) {
+            item { SectionHeader("Trong đơn này") }
             val names = people.associateBy { it.id }
-            if (d.payments.isNotEmpty()) item { ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
+            item { ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
         }
     }
 
@@ -133,7 +132,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Mô phỏng thông báo", style = MaterialTheme.typography.headlineSmall, color = Ink)
-                        MutedText("Dữ liệu giả từ “DebtFlow Demo Bank”. Chạm để bật ngân hàng demo và gửi thử.")
+                        MutedText("Dữ liệu giả từ “Ngân hàng thử”. Chạm để bật ngân hàng demo và gửi thử.")
                         FilledTonalButton(onClick = { vm.simulateAll() }) { Text("Chạy cả 10") }
                     }
                 }
@@ -157,15 +156,15 @@ private fun DraftCard(
     val status = if (draft.dedupStatus == DedupStatus.UNIQUE && mergeTarget != null) DedupStatus.SUSPECT_DUPLICATE else draft.dedupStatus
     val (label, tone) = when (status) {
         DedupStatus.UNIQUE -> "Mới" to Tone.Positive
-        DedupStatus.SUSPECT_DUPLICATE -> "Nghi trùng" to Tone.Pending
-        DedupStatus.CONFLICT -> "Mâu thuẫn mã GD" to Tone.Danger
-        DedupStatus.LINKED_TO_PAYMENT -> "Đã liên kết" to Tone.Neutral
+        DedupStatus.SUSPECT_DUPLICATE -> "Có thể trùng" to Tone.Pending
+        DedupStatus.CONFLICT -> "Cần xem lại" to Tone.Danger
+        DedupStatus.LINKED_TO_PAYMENT -> "Đã ghi" to Tone.Neutral
     }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SenderPicture(draft.senderName)
             Column(Modifier.weight(1f)) {
-                Text(draft.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleSmall, color = Ink)
+                Text(draft.senderName ?: "Chưa rõ ai gửi", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText(listOfNotNull(draft.txnCode?.let { "Mã $it" }, draft.note).joinToString(" · "))
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -174,19 +173,19 @@ private fun DraftCard(
             }
         }
         if (status == DedupStatus.SUSPECT_DUPLICATE) MutedText(
-            if (mergeTarget == null) "Có thể trùng một thông báo khác hoặc giao dịch ở đợt khác. Nếu trùng, chọn Bỏ qua."
-            else "Có thể trùng: " + listOfNotNull(mergeTarget.senderName ?: "Người gửi chưa rõ", MoneyVnd.formatVnd(mergeTarget.amountVnd),
+            if (mergeTarget == null) "Giống một khoản đã có. Trùng thì bỏ qua."
+            else "Giống: " + listOfNotNull(mergeTarget.senderName ?: "Chưa rõ ai gửi", MoneyVnd.formatVnd(mergeTarget.amountVnd),
                 mergeTarget.txnCode?.let { "Mã $it" },
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     .format(Date(mergeTarget.occurredAtMillis ?: mergeTarget.receivedAtMillis))).joinToString(" · "))
         Wrap {
             when (status) {
                 DedupStatus.SUSPECT_DUPLICATE -> {
-                    Button(onClick = { mergeTarget?.let { onMerge(it.id) } }, enabled = canAct && mergeTarget != null) { Text("Gộp giao dịch") }
-                    FilledTonalButton(onClick = onAccept, enabled = canAct) { Text("Tách riêng") }
+                    Button(onClick = { mergeTarget?.let { onMerge(it.id) } }, enabled = canAct && mergeTarget != null) { Text("Gộp lại") }
+                    FilledTonalButton(onClick = onAccept, enabled = canAct) { Text("Không trùng") }
                 }
-                DedupStatus.CONFLICT -> MutedText("Mã giao dịch trùng nhưng nội dung khác. Hãy kiểm tra trong app ngân hàng.")
-                else -> Button(onClick = onAccept, enabled = canAct) { Text("Thuộc đợt thu này") }
+                DedupStatus.CONFLICT -> MutedText("Trùng mã nhưng khác nội dung. Xem lại trong app ngân hàng.")
+                else -> Button(onClick = onAccept, enabled = canAct) { Text("Nhận vào đơn") }
             }
             TextButton(onClick = onDismiss) { Text("Bỏ qua") }
         }
@@ -220,18 +219,18 @@ private fun ManualPaymentDialog(
                         note = it.note.orEmpty()
                         code = it.txnCode.orEmpty()
                     }
-                }, "Dán tin báo có (không bắt buộc)", singleLine = false, maxLines = 3, support = when {
+                }, "Dán tin ngân hàng (nếu có)", singleLine = false, maxLines = 3, support = when {
                     line.isBlank() -> null
-                    pasted != null -> "Đã điền bên dưới, hãy kiểm tra lại."
-                    else -> "Không thấy khoản tiền vào rõ ràng. Hãy nhập tay."
+                    pasted != null -> "Đã điền ở dưới, bạn xem lại."
+                    else -> "Không thấy tiền vào. Bạn nhập tay."
                 })
-                MoneyField(amount, "Số tiền (đ)") { amount = it }
+                MoneyField(amount, "Số tiền") { amount = it }
                 Field(sender, { sender = it }, "Người gửi")
                 Field(note, { note = it }, "Nội dung")
-                Field(code, { code = it }, "Mã GD (không bắt buộc)")
+                Field(code, { code = it }, "Mã giao dịch (nếu có)")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().toggleable(verify, role = Role.Checkbox) { verify = it }) {
                     Tick(verify, Modifier.padding(end = 12.dp, top = 10.dp, bottom = 10.dp))
-                    Text("Thuộc đợt thu này", style = MaterialTheme.typography.bodyMedium)
+                    Text("Tính vào đơn này", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.debtflow.app.R
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.SessionData
@@ -58,7 +60,6 @@ import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.CloseUp
 import com.debtflow.app.ui.components.ConfirmDialog
 import com.debtflow.app.ui.components.Crowd
-import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
@@ -121,10 +122,10 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var deleting by remember { mutableStateOf(false) }
     val current = data
     val session = current?.summary?.session
-    if (renaming && session != null) NameDialog("Đổi tên đợt thu", "Tên đợt thu", session.title, { renaming = false }) { vm.renameSession(session.id, it) }
-    if (deleting && session != null) ConfirmDialog("Xóa đợt thu này?",
-        "“${session.title}” cùng mọi khoản, giao dịch và nhật ký của đợt sẽ mất hẳn. Danh sách người vẫn giữ.",
-        "Xóa đợt thu", { deleting = false }) { vm.deleteSession(session) }
+    if (renaming && session != null) NameDialog("Đổi tên đơn", "Tên đơn", session.title, { renaming = false }) { vm.renameSession(session.id, it) }
+    if (deleting && session != null) ConfirmDialog("Xóa đơn này?",
+        "Nợ và tiền về trong “${session.title}” sẽ mất hẳn.",
+        "Xóa đơn", { deleting = false }) { vm.deleteSession(session) }
     if (adding && current != null) ObligationDialog(null, people, onDismiss = { adding = false }) { person, name, description, amount ->
         adding = false
         vm.addObligation(current, person, name, description, amount)
@@ -136,7 +137,7 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         if (current != null) OrderHeader(current, sessions, crowd, onSelect = vm::selectSession, onRename = { renaming = true }, onDelete = { deleting = true },
             onMoney = { nav.reconcile(it.sessionId, it.id) }) { nav.person(current.summary.session.id, it) }
         else {
-            TableTitle("Sổ thu", subtitle = "Ai còn nợ bao nhiêu, nhìn là biết.")
+            TableTitle(stringResource(R.string.app_name))
             if (loaded && sessions.isEmpty()) Alone()
         }
     }) {
@@ -145,10 +146,10 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             item {
                 if (loaded && sessions.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Chưa ai nợ ai", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
-                    Text("Bạn ứng tiền cho cả nhóm? Chụp hóa đơn, nói hoặc dán tin nhắn là có đơn. Mỗi người sẽ thành một món ăn hoặc một con vật. Ai nợ nhiều thì đứng trước và to hơn. Mọi dữ liệu chỉ nằm trên máy này.",
+                    Text("Ứng tiền cho nhóm thì ghi vào đây.\nAi nợ nhiều thì to.",
                         style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp))
-                    MainButton(onClick = { nav.tab("create") }) { Text("Tạo đơn đầu tiên") }
-                    TextButton(onClick = vm::openExample, modifier = Modifier.cta()) { Text("Xem thử với ví dụ mẫu") }
+                    MainButton(onClick = { nav.tab("create") }) { Text("Tạo đơn") }
+                    TextButton(onClick = vm::openExample, modifier = Modifier.cta()) { Text("Xem thử") }
                 } else Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { Loading() }
             }
             return@SheetScreen
@@ -162,33 +163,30 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             Lead(
                 when {
                     first != null -> "${first.senderName ?: "Ai đó"} gửi ${MoneyVnd.formatVnd(first.amountVnd)}"
-                    most != null -> "${most.person.displayName} còn nhiều nhất, ${MoneyVnd.formatVnd(most.remainingVnd)}"
+                    most != null -> "${most.person.displayName} nợ nhiều nhất"
                     rows.isEmpty() -> "Chưa có khoản nào"
                     else -> "Không ai còn nợ ai"
                 }, crowd,
-                when { first != null -> "Tính cho ai?"; most != null -> "Nhắc ${most.person.displayName}"; else -> null },
+                when { first != null -> "Của ai?"; most != null -> "Nhắc ${most.person.displayName}"; else -> null },
                 onAction = { if (first != null) nav.reconcile(first.sessionId, first.id) else if (most != null) nav.person(d.summary.session.id, most.person.id) },
                 onAdd = { adding = true }
             )
         }
         items(waiting.drop(1), key = { "u-" + it.id }) { p ->
-            WaitingMoney("${p.senderName ?: "Người gửi chưa rõ"} gửi ${MoneyVnd.formatVnd(p.amountVnd)}",
-                if (p.assignedPersonId != null) "Đã chọn ${names[p.assignedPersonId]?.displayName ?: "người"}, chờ chọn khoản" else "Chưa rõ trả hộ ai"
+            WaitingMoney("${p.senderName ?: "Ai đó"} gửi ${MoneyVnd.formatVnd(p.amountVnd)}",
+                if (p.assignedPersonId != null) "Của ${names[p.assignedPersonId]?.displayName ?: "ai đó"}, chưa chọn khoản" else "Chưa rõ của ai"
             ) { nav.reconcile(p.sessionId, p.id) }
         }
         if (d.summary.pendingReviewPayments.isNotEmpty()) item {
-            Callout(Tone.Pending, "${d.summary.pendingReviewPayments.size} giao dịch chờ kiểm tra",
-                body = "Xác nhận thuộc đợt thu này trước khi phân bổ. Xem mục Giao dịch bên dưới.")
+            Callout(Tone.Pending, "${d.summary.pendingReviewPayments.size} khoản tiền chờ bạn xem ở dưới")
         }
-        item { SectionHeader("Từng người") }
-        item {
-            if (rows.isEmpty()) EmptyState("Chưa có khoản nào", "Bấm “Thêm khoản” ở trên để ghi ai nợ gì.")
-            else ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } }
+        if (rows.isNotEmpty()) {
+            item { SectionHeader("Từng người") }
+            item { ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } } }
         }
-        item { SectionHeader("Giao dịch") }
-        item {
-            if (d.payments.isEmpty()) EmptyState("Chưa có tiền về", "Tiền về từ thông báo ngân hàng hoặc nhập tay sẽ hiện ở đây.")
-            else ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } }
+        if (d.payments.isNotEmpty()) {
+            item { SectionHeader("Tiền về") }
+            item { ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
         }
         item { SectionHeader("Nhật ký") }
         item {
@@ -223,10 +221,10 @@ private fun OrderHeader(
         OrderName(s.session, orders, onSelect, Modifier.weight(1f))
         var menu by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { menu = true }) { SymbolIcon(Symbols.More, 40.dp, description = "Tùy chọn đợt thu") }
+            IconButton(onClick = { menu = true }) { SymbolIcon(Symbols.More, 40.dp, description = "Tùy chọn đơn") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Đổi tên đợt thu") }, onClick = { menu = false; onRename() })
-                DropdownMenuItem(text = { Text("Xóa đợt thu", color = ChiliInk) }, onClick = { menu = false; onDelete() })
+                DropdownMenuItem(text = { Text("Đổi tên đơn") }, onClick = { menu = false; onRename() })
+                DropdownMenuItem(text = { Text("Xóa đơn", color = ChiliInk) }, onClick = { menu = false; onDelete() })
             }
         }
     }
@@ -236,11 +234,11 @@ private fun OrderHeader(
             if (s.groupRemainingVnd > 0 || s.totalObligationsVnd == 0L) RollingMoney(s.groupRemainingVnd, MaterialTheme.typography.displayLarge, Ink, maxWidth, prefix = "Còn ") { crowd.say("Con số cũng nằm.") }
             else Text("Đủ rồi", style = MaterialTheme.typography.displayLarge, color = Ink)
         }
-        Text(if (s.groupRemainingVnd > 0 && s.allocatedTotalVnd > 0) "${s.session.payerName} ứng $total, đã phân bổ ${MoneyVnd.formatVnd(s.allocatedTotalVnd)}" else "${s.session.payerName} ứng $total",
+        Text(if (s.groupRemainingVnd > 0 && s.allocatedTotalVnd > 0) "${s.session.payerName} ứng $total, đã thu ${MoneyVnd.formatVnd(s.allocatedTotalVnd)}" else "${s.session.payerName} ứng $total",
             style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers), color = Muted)
         if (extra) Wrap(gap = 18.dp) {
             // What each person owes counts only money already given to somebody, so this is why they can add up to more than the figure above.
-            if (s.pendingScopeUnallocatedVnd > 0) Figure("Chờ gán", s.pendingScopeUnallocatedVnd)
+            if (s.pendingScopeUnallocatedVnd > 0) Figure("Chưa rõ của ai", s.pendingScopeUnallocatedVnd)
             if (s.overpaymentSurplusVnd > 0) Figure("Trả dư", s.overpaymentSurplusVnd)
         }
     }
@@ -284,7 +282,7 @@ private fun OrderName(session: CollectionSession, orders: List<CollectionSession
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
-            Modifier.clip(FieldShape).then(if (orders.size > 1) Modifier.clickable(onClickLabel = "Đổi đợt thu", role = Role.DropdownList) { open = true } else Modifier)
+            Modifier.clip(FieldShape).then(if (orders.size > 1) Modifier.clickable(onClickLabel = "Chọn đơn khác", role = Role.DropdownList) { open = true } else Modifier)
                 .heightIn(min = 48.dp).padding(start = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically
         ) {
             // The arrow is part of the text, so it follows the last word when a long name wraps.
@@ -342,7 +340,7 @@ private fun PersonRow(ps: PersonBalanceSummary, onClick: () -> Unit) {
                 color = if (ps.remainingVnd > 0) ChiliInk else toneColors(status.tone).second, maxLines = 1)
         },
         below = if (!unsure && !partly) null else ({
-            MutedText(if (partly) "Đã ghi nhận ${MoneyVnd.formatVnd(ps.allocatedVnd)}" else items, Modifier.weight(1f))
+            MutedText(if (partly) "Đã trả ${MoneyVnd.formatVnd(ps.allocatedVnd)}" else items, Modifier.weight(1f))
             if (unsure) StatusChip(status.text, status.tone)
         })
     )
@@ -358,7 +356,7 @@ fun PaymentRow(payment: Payment, data: SessionData, people: Map<String, Person>,
     val holder = owners.joinToString(", ").ifEmpty { payment.assignedPersonId?.let { people[it]?.displayName }.orEmpty() }
     val source = listOfNotNull(sourceLabel(payment.source), payment.txnCode?.let { "Mã $it" }, payment.note?.ifBlank { null }).joinToString(" · ")
     ListRow(
-        payment.senderName ?: "Người gửi chưa rõ", onClick = onClick,
+        payment.senderName ?: "Chưa rõ ai gửi", onClick = onClick,
         meta = source.takeIf { holder.isNotEmpty() },
         leading = { SenderPicture(payment.senderName) },
         titleEnd = { VndText(payment.amountVnd, prefix = "+", color = LeafInk) },
@@ -376,19 +374,19 @@ fun sourceLabel(source: PaymentSource) = when (source) {
 }
 
 private fun eventLabel(type: String) = when (type) {
-    "CREATE_SESSION" -> "Tạo đợt thu"
-    "SEED_DEMO" -> "Tạo ví dụ mẫu"
+    "CREATE_SESSION" -> "Tạo đơn"
+    "SEED_DEMO" -> "Tạo đơn mẫu"
     "ADD_ITEMS" -> "Thêm khoản"
-    "RENAME_SESSION" -> "Đổi tên đợt thu"
+    "RENAME_SESSION" -> "Đổi tên đơn"
     "EDIT_ITEM" -> "Sửa khoản"
     "VOID_ITEM" -> "Xóa khoản"
-    "ADD_PAYMENT" -> "Thêm giao dịch"
-    "ADD_NOTIFICATION" -> "Nhận từ thông báo"
-    "VERIFIED_IN_SCOPE" -> "Xác nhận thuộc đợt"
-    "OUT_OF_SCOPE" -> "Đánh dấu ngoài đợt"
-    "CONFIRM" -> "Xác nhận phân bổ"
-    "REASSIGN" -> "Đổi người gán"
-    "UNDO" -> "Hoàn tác phân bổ"
+    "ADD_PAYMENT" -> "Nhập tiền về"
+    "ADD_NOTIFICATION" -> "Tiền về từ thông báo"
+    "VERIFIED_IN_SCOPE" -> "Nhận tiền vào đơn"
+    "OUT_OF_SCOPE" -> "Bỏ tiền khỏi đơn"
+    "CONFIRM" -> "Trừ nợ"
+    "REASSIGN" -> "Chuyển sang người khác"
+    "UNDO" -> "Hoàn tác"
     else -> type
 }
 
