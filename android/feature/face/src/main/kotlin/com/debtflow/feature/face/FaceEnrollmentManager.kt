@@ -25,6 +25,9 @@ class FaceEnrollmentManager(
                 clear.isEmpty() -> return EnrollmentResult.Rejected("Ảnh $n: không thấy khuôn mặt rõ nét. Hãy chụp lại gần và đủ sáng")
                 clear.size > 1 -> return EnrollmentResult.Rejected("Ảnh $n: có ${clear.size} khuôn mặt. Mỗi ảnh đăng ký chỉ được có một người")
             }
+            if (clear.single().blurScore < config.minBlurScore) {
+                return EnrollmentResult.Rejected("Ảnh $n: khuôn mặt bị mờ. Hãy giữ chắc máy và chụp lại")
+            }
             val emb = clear.single().embedding?.takeIf { it.isNotEmpty() }
                 ?: return EnrollmentResult.Rejected("Ảnh $n: không trích xuất được đặc trưng khuôn mặt")
             embeddings += FaceMath.l2Normalize(emb)
