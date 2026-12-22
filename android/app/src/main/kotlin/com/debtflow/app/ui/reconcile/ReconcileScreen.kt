@@ -157,7 +157,7 @@ private fun confirmSection(
     items(result.candidates.take(6), key = { it.id }) { c ->
         CandidateCard(c, d, "Xác nhận phân bổ", busy) {
             // Stay when the sender is still unknown so the screen can offer to remember them.
-            val known = payment.senderName.isNullOrBlank() || vm.people.value.any { MainUiFormatting.nameMatches(it, payment.senderName) }
+            val known = payment.senderName.isNullOrBlank() || MainUiFormatting.senderKnown(vm.people.value, payment.senderName)
             vm.confirmAllocations(d, payment, c.assignments) { if (known) nav.back() }
         }
     }

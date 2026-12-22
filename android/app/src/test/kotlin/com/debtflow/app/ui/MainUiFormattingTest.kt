@@ -143,6 +143,7 @@ class MainUiFormattingTest {
             Payment(id, "S1", 50_000, PaymentSource.MANUAL, txnCode = code, senderName = sender, receivedAtMillis = time,
                 verificationStatus = PaymentVerificationStatus.VERIFIED_IN_SCOPE)
         assertNull(MainUiFormatting.mergeTarget(draft, listOf(manual("old", 0))))
+        assertEquals("folded", MainUiFormatting.mergeTarget(draft.copy(senderName = "LE AN"), listOf(manual("folded", 900_000, "Lê Ân")))?.id)
         assertEquals("near", MainUiFormatting.mergeTarget(draft, listOf(manual("far", 500_000), manual("near", 900_000)))?.id)
         val coded = draft.copy(txnCode = "X1")
         assertEquals("code", MainUiFormatting.mergeTarget(coded, listOf(manual("near", 900_000), manual("code", 0, "Khác", "x1")))?.id)
@@ -175,5 +176,6 @@ class MainUiFormattingTest {
         assertEquals("P02", MainUiFormatting.rememberSenderFor(t3, listOf(people[1]), people)?.id)
         assertNull(MainUiFormatting.rememberSenderFor(t3, people.take(2), people))
         assertNull(MainUiFormatting.rememberSenderFor(payments[0], listOf(people[1]), people))
+        assertNull(MainUiFormatting.rememberSenderFor(t3.copy(senderName = "NGUYEN VAN MINH"), listOf(people[0]), people))
     }
 }

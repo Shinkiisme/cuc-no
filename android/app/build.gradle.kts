@@ -1,9 +1,14 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// The release key lives outside the repo: losing or leaking it means users can no longer update safely.
+val signing = File(System.getProperty("user.home"), ".android/debtflow-release.properties")
+    .takeIf(File::exists)?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
     namespace = "com.debtflow.app"
@@ -14,12 +19,24 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("storePassword")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+            // Real phones only; the emulator's x86 OpenCV libraries double the download.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 

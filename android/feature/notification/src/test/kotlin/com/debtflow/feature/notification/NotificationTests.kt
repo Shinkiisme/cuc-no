@@ -176,6 +176,20 @@ class ParserTest {
         assertEquals(NotificationParseOutcome.IgnoredUnallowedPackage, o)
         assertEquals(NotificationParseOutcome.IgnoredUnallowedPackage, parse("evil.app", "nhận 50.000 VND"))
     }
+
+    /** Typical message shapes, written by hand: not yet compared with real messages from these banks. */
+    @Test fun otherBanksUseTheSharedRules() {
+        for ((bank, text) in listOf(
+            "com.vietinbank.ipay" to "Thời gian: 22/12/2026 10:20\nTài khoản: 108812345678\nGiao dịch: +50,000VND\nSố dư hiện tại: 1,250,000VND\nNội dung: LE VAN THANH chuyen tien",
+            "com.vnpay.Agribank3g" to "Agribank: 10h20 22/12 TK 1234205012345: +50,000VND (LE VAN THANH chuyen tien). SD: 1,250,000VND.",
+            "com.tpb.mb.gprsandroid" to "(TPBank): 22/12/26;10:20\nTK: xxxx1234567\nPS:+50.000VND\nSD KHA DUNG: 1.250.000VND\nND: LE VAN THANH chuyen tien",
+            "com.vib.myvib2" to "TK 012345678 tăng 50,000 VND. Số dư: 1,250,000 VND. ND: tien com",
+            "vn.com.vng.zalopay" to "Bạn đã nhận 50.000đ từ Lê Văn Thanh. Số dư ví: 1.250.000đ"
+        )) {
+            assertEquals(bank, 50_000L, (parse(bank, text) as NotificationParseOutcome.ParsedCredit).credit.amountVnd)
+            assertTrue(bank, parse(bank, text.replace("+", "-").replace("tăng", "trừ").replace("đã nhận", "đã thanh toán")) !is NotificationParseOutcome.ParsedCredit)
+        }
+    }
 }
 
 class BankAllowlistTest {
@@ -225,7 +239,7 @@ class ListenerHealthMonitorTest {
 
 class IngestionBridgeTest {
     private val ledger = FakeLedger()
-    private val allowlist = BankAllowlist(FakePrefs()).also { it.setEnabled("com.debtflow.app", true) }
+    private val allowlist = BankAllowlist(FakePrefs(), listOf(BankAllowlist.DEMO_BANK)).also { it.setEnabled("com.debtflow.app", true) }
     private val bridge = NotificationIngestionBridge(allowlist, ledger, dispatcher = Dispatchers.Unconfined)
 
     @Test fun unallowedPackageNeverReadsExtras() = runTest {

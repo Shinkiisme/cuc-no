@@ -16,6 +16,7 @@ import com.debtflow.core.domain.model.PersonBalanceSummary
 import com.debtflow.core.domain.model.PersonLedgerState
 import com.debtflow.core.domain.model.SessionLedgerSummary
 import com.debtflow.core.domain.model.TextLineRole
+import com.debtflow.core.domain.model.sameName
 import kotlin.math.abs
 
 enum class Tone { Positive, Pending, Danger, Neutral }
@@ -51,8 +52,9 @@ object MainUiFormatting {
                 it.verificationStatus != PaymentVerificationStatus.REVERSED && same(it.bankPackage, draft.bankPackage) &&
                 same(it.accountMask, draft.accountMask) && same(it.txnCode, draft.txnCode)
         }
+        fun sameSender(a: String?, b: String?) = a.isNullOrBlank() || b.isNullOrBlank() || sameName(a, b)
         return possible.firstOrNull { !draft.txnCode.isNullOrBlank() && !it.txnCode.isNullOrBlank() }
-            ?: possible.filter { same(it.senderName, draft.senderName) }
+            ?: possible.filter { sameSender(it.senderName, draft.senderName) }
                 .map { it to abs((it.occurredAtMillis ?: it.receivedAtMillis) - time) }
                 .filter { it.second <= 600_000 }.minByOrNull { it.second }?.first
     }
@@ -64,9 +66,12 @@ object MainUiFormatting {
     fun nameMatches(person: Person, name: String?) =
         !name.isNullOrBlank() && (person.aliases + person.displayName).any { it.trim().equals(name.trim(), true) }
 
+    /** Like the reconciliation engine: banks send names in capitals without accents. */
+    fun senderKnown(people: List<Person>, name: String?) = people.any { p -> (p.aliases + p.displayName).any { sameName(it, name) } }
+
     /** Who a sender name could be remembered for: the only person this payment covers, if nobody owns the name yet. */
     fun rememberSenderFor(payment: Payment, holders: List<Person>, people: List<Person>): Person? =
-        holders.singleOrNull()?.takeIf { !payment.senderName.isNullOrBlank() && people.none { nameMatches(it, payment.senderName) } }
+        holders.singleOrNull()?.takeIf { !payment.senderName.isNullOrBlank() && !senderKnown(people, payment.senderName) }
 
     /** Applies the user's choice of person and role to a parsed line; [person] null means a new, typed name. */
     fun editLine(line: ParsedDraftLine, person: Person?, typedName: String, role: TextLineRole): ParsedDraftLine {
