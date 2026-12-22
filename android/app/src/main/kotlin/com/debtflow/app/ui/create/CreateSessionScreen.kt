@@ -110,6 +110,7 @@ import com.debtflow.app.ui.components.cta
 import com.debtflow.app.ui.components.drawBuddy
 import com.debtflow.app.ui.computeSplit
 import com.debtflow.app.ui.navigation.AppNavigator
+import com.debtflow.app.ui.person.PaidDialog
 import com.debtflow.app.ui.theme.CardShape
 import com.debtflow.app.ui.theme.ChiliInk
 import com.debtflow.app.ui.theme.FaceInk
@@ -337,6 +338,8 @@ private fun TextTab(vm: DebtFlowViewModel) {
     val text by vm.pasteText.collectAsStateWithLifecycle()
     val lines by vm.draftLines.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
+    val current by vm.currentData.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
 
     Speak(vm)
     Field(text, vm::setPasteText, "Dán tin nhắn vào đây", Modifier.fillMaxWidth(), singleLine = false, minLines = 4)
@@ -350,7 +353,16 @@ private fun TextTab(vm: DebtFlowViewModel) {
     }
     val (ready, unsure) = lines.partition(MainUiFormatting::isReady)
     // Lines with a question come first and get a card; the others fold into a list.
-    unsure.forEach { line -> DraftLineCard(line, people) { edit -> vm.editLine(line.id, edit) } }
+    unsure.forEach { line ->
+        // "Vy đã ck 30k": can only be about the open order when the message is not about a new debt of theirs.
+        val owing = current?.summary?.personSummaries?.firstOrNull { it.person.id == line.matchedPersonId && it.remainingVnd > 0 }
+            ?.takeIf { line.role == TextLineRole.PAYMENT_CLAIM && lines.none { l -> l.role == TextLineRole.OBLIGATION && l.matchedPersonId == line.matchedPersonId } }
+        var paying by remember(line.id) { mutableStateOf(false) }
+        if (paying && owing != null) PaidDialog(owing.person.displayName, line.amountVnd ?: owing.remainingVnd, { paying = false }) { amount ->
+            current?.let { vm.markPaid(it, owing, amount) { vm.dropLine(line.id) } }
+        }
+        DraftLineCard(line, people, owing?.let { { FilledTonalButton(onClick = { paying = true }, enabled = !busy) { Text("Trừ vào “${current?.summary?.session?.title}”") } } }) { edit -> vm.editLine(line.id, edit) }
+    }
     var editing by remember { mutableStateOf<ParsedDraftLine?>(null) }
     editing?.let { line -> LineDialog(line, people, onDismiss = { editing = null }) { person, typed, role, amount ->
         editing = null
@@ -404,7 +416,7 @@ private fun Listener(level: Float) {
 }
 
 @Composable
-private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: ((ParsedDraftLine) -> ParsedDraftLine) -> Unit) {
+private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, paid: (@Composable () -> Unit)? = null, onEdit: ((ParsedDraftLine) -> ParsedDraftLine) -> Unit) {
     val (badge, tone) = roleBadge(line.role)
     val name = line.matchedPersonId?.let { id -> people.firstOrNull { it.id == id }?.displayName } ?: line.personName
     var editing by remember(line.id) { mutableStateOf(false) }
@@ -448,6 +460,7 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
                 FilledTonalButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng rồi") }
             }
         } else if (line.role != TextLineRole.BILL_TOTAL) line.amountVnd?.let { LabeledAmount(line.description, it) }
+        paid?.invoke()
         TextButton(onClick = { editing = true }, contentPadding = PaddingValues(0.dp)) {
             Text("Sửa", style = MaterialTheme.typography.titleSmall)
         }

@@ -451,7 +451,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
     }
 
     /** Cash in hand, or money the app never saw: records it and clears the person's debts, oldest first. */
-    fun markPaid(data: SessionData, ps: PersonBalanceSummary, amountVnd: Long) = mutate("Đã trừ nợ ${ps.person.displayName}") { action ->
+    fun markPaid(data: SessionData, ps: PersonBalanceSummary, amountVnd: Long, onPaid: () -> Unit = {}) = mutate("Đã trừ nợ ${ps.person.displayName}", onPaid) { action ->
         val id = data.summary.session.id
         val payment = repository.createManualOrPastedPayment(id, amountVnd, senderName = ps.person.displayName, note = "Trả tận tay", verifyInScopeImmediately = true)
         val before = checkNotNull(repository.observeSessionSummary(id).first())
@@ -575,6 +575,8 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     fun editLine(lineId: String, edit: (ParsedDraftLine) -> ParsedDraftLine) =
         _draftLines.update { lines -> lines.map { if (it.id == lineId) edit(it) else it } }
+
+    fun dropLine(lineId: String) = _draftLines.update { lines -> lines.filter { it.id != lineId } }
 
     fun transferTextToSplit() {
         // Lines of the text before the last key press must not be used.

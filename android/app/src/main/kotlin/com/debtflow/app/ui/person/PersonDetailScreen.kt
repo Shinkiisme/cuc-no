@@ -265,7 +265,7 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
 
 /** Filled in with everything they owe, since that is what most people pay. */
 @Composable
-private fun PaidDialog(name: String, owedVnd: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun PaidDialog(name: String, owedVnd: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf(owedVnd.toString()) }
     val amount = MainUiFormatting.parseVndInput(text)
     AlertDialog(
