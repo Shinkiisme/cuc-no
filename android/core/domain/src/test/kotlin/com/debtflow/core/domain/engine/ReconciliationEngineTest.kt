@@ -101,4 +101,56 @@ class ReconciliationEngineTest {
         assertTrue(alone.isAmbiguous)
         assertNotNull(alone.decisionQuestion)
     }
+
+    @Test fun aCodeInTheNoteDecidesWhoeverSentIt() {
+        val note = "MBVCB.123." + payCode("s", "Lan").lowercase() + " LAN.CT tu 0123"
+        val result = find(payment("Huy", 50000).copy(note = note))
+        assertEquals("Lan", result.candidates.first().personId)
+        assertFalse(result.isAmbiguous)
+        assertNull(result.decisionQuestion)
+        // A code from another order says nothing here.
+        assertEquals("Huy", find(payment("Huy", 50000).copy(note = payCode("other", "Lan"))).candidates.first().personId)
+    }
+
+    @Test fun aBankNameThatEndsLikeASavedNameIsLikelyButAsked() {
+        val result = find(payment("NGUYEN THI LAN", 50000))
+        assertEquals("Lan", result.candidates.first().personId)
+        assertEquals("NGUYEN THI LAN là Lan à?", result.decisionQuestion)
+        // Even when somebody else owes exactly that much.
+        assertEquals("Vy", find(payment("TRAN VY", 50000)).candidates.first().personId)
+        val people = listOf("Anh", "Lan Anh").map { Person(it, it, createdAtMillis = 0) }
+        val rows = listOf(item("a", "Anh", 50000), item("b", "Lan Anh", 50000))
+        assertEquals("Lan Anh", ReconciliationEngine().reconcile(payment("TRAN LAN ANH", 50000), people, rows).candidates.first().personId)
+    }
+
+    @Test fun aNameBeforeAPayingWordInTheNoteCounts() {
+        fun first(note: String) = find(payment("", 50000).copy(senderName = null, note = note))
+        assertEquals("Lan", first("LAN CK TIEN COM").candidates.first().personId)
+        assertFalse(first("LAN CK TIEN COM").isAmbiguous)
+        assertTrue(first("CK CHO LAN").isAmbiguous)
+        // "an tra sua" is eating, not An paying.
+        val people = listOf("An", "Huy").map { Person(it, it, createdAtMillis = 0) }
+        val rows = listOf(item("a", "An", 50000), item("b", "Huy", 50000))
+        assertTrue(ReconciliationEngine().reconcile(payment("", 50000).copy(senderName = null, note = "an tra sua"), people, rows).isAmbiguous)
+    }
+
+    @Test fun onePersonPayingForSeveral() {
+        val both = find(payment("Huy", 100000))
+        assertEquals("Huy và Lan", both.groups.first().personName)
+        assertEquals(100000L, both.groups.first().totalAllocatedVnd)
+        assertTrue(both.groups.all { it.personId == "Huy" })
+        // No need when one person's debt already explains it, or when nothing adds up.
+        assertTrue(find(payment("Huy", 50000)).groups.isEmpty())
+        assertTrue(find(payment("Huy", 99000)).groups.isEmpty())
+        // The note picks between groups that cost the same.
+        val rows = listOf(item("h", "Huy", 50000), item("l", "Lan", 40000), item("v", "Vy", 40000))
+        assertEquals("Huy và Vy", find(payment("Huy", 90000).copy(note = "Huy va Vy"), rows).groups.first().personName)
+    }
+
+    @Test fun allOfSomebodysManyItems() {
+        val rows = (1..5).map { item("o$it", "Huy", 10000L + it, time = it.toLong()) }
+        val top = find(payment("Huy", 50015), rows).candidates.first()
+        assertEquals(5, top.assignments.size)
+        assertTrue(top.isExactMatch)
+    }
 }

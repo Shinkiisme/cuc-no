@@ -25,5 +25,7 @@ data class ReconciliationResult(
     val isAmbiguous: Boolean,
     val decisionQuestion: String? = null,
     val isTruncated: Boolean = false,
-    val truncatedPersonIds: List<String> = emptyList()
+    val truncatedPersonIds: List<String> = emptyList(),
+    /** Several people one transfer may clear together, when no single one explains it. */
+    val groups: List<ReconciliationCandidate> = emptyList()
 )
