@@ -20,13 +20,11 @@ import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfDouble
-import org.opencv.core.Rect
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
 import org.opencv.objdetect.FaceRecognizerSF
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** YuNet detection + SFace embeddings on-device. Photos are decoded in memory only, never persisted. */
 class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
@@ -54,11 +52,10 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
     private fun run(bitmap: Bitmap): List<DetectedFaceBox> {
         val w = bitmap.width
         val h = bitmap.height
-        val rgba = Mat(); val bgr = Mat(); val faces = Mat(); val gray = Mat()
+        val rgba = Mat(); val bgr = Mat(); val faces = Mat()
         try {
             Utils.bitmapToMat(bitmap, rgba)
             Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
-            Imgproc.cvtColor(bgr, gray, Imgproc.COLOR_BGR2GRAY)
             val det = detector!!
             det.setInputSize(Size(w.toDouble(), h.toDouble()))
             det.detect(bgr, faces)
@@ -67,6 +64,7 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
                 val row = FloatArray(15).also { faces.get(i, 0, it) }
                 val x = row[0]; val y = row[1]; val bw = row[2]; val bh = row[3]
                 val landmarks = (0 until 5).map { FaceLandmark(row[4 + it * 2] / w, row[5 + it * 2] / h) }
+                val (embedding, blurScore) = embed(bgr, faces.row(i))
                 out += DetectedFaceBox(
                     index = i,
                     box = NormalizedRect(
@@ -75,43 +73,44 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
                     ),
                     confidence = row[14],
                     landmarks = landmarks,
-                    embedding = embed(bgr, faces.row(i)),
-                    blurScore = blurVariance(gray, x, y, bw, bh, w, h)
+                    embedding = embedding,
+                    blurScore = blurScore
                 )
             }
             return out
         } finally {
-            rgba.release(); bgr.release(); faces.release(); gray.release()
+            rgba.release(); bgr.release(); faces.release()
         }
     }
 
-    private fun embed(bgr: Mat, faceRow: Mat): FloatArray? {
+    /** Embedding and blur score, both from the aligned 112x112 face so the score does not grow as faces shrink. */
+    private fun embed(bgr: Mat, faceRow: Mat): Pair<FloatArray?, Float> {
         val aligned = Mat(); val feature = Mat()
         try {
             recognizer!!.alignCrop(bgr, faceRow, aligned)
+            val blur = blurVariance(aligned)
             recognizer!!.feature(aligned, feature)
             val v = FloatArray(feature.total().toInt() * feature.channels())
-            if (v.isEmpty()) return null
+            if (v.isEmpty()) return null to blur
             feature.get(0, 0, v)
-            return FaceMath.l2Normalize(v)
+            return FaceMath.l2Normalize(v) to blur
         } finally {
             aligned.release(); feature.release(); faceRow.release()
         }
     }
 
-    /** Laplacian variance of the face crop; higher = sharper. */
-    private fun blurVariance(gray: Mat, x: Float, y: Float, bw: Float, bh: Float, w: Int, h: Int): Float {
-        val l = x.roundToInt().coerceIn(0, w - 1); val t = y.roundToInt().coerceIn(0, h - 1)
-        val r = (x + bw).roundToInt().coerceIn(l + 1, w); val b = (y + bh).roundToInt().coerceIn(t + 1, h)
-        val crop = Mat(gray, Rect(l, t, r - l, b - t)); val lap = Mat()
+    /** Laplacian variance; higher = sharper. */
+    private fun blurVariance(face: Mat): Float {
+        val gray = Mat(); val lap = Mat()
         val mean = MatOfDouble(); val std = MatOfDouble()
         try {
-            Imgproc.Laplacian(crop, lap, CvType.CV_64F)
+            Imgproc.cvtColor(face, gray, Imgproc.COLOR_BGR2GRAY)
+            Imgproc.Laplacian(gray, lap, CvType.CV_64F)
             Core.meanStdDev(lap, mean, std)
             val s = std.toArray()[0]
             return (s * s).toFloat()
         } finally {
-            crop.release(); lap.release(); mean.release(); std.release()
+            gray.release(); lap.release(); mean.release(); std.release()
         }
     }
 

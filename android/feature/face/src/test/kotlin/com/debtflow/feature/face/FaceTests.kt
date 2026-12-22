@@ -43,13 +43,18 @@ class FaceMatcherTest {
     }
 
     @Test fun closeScoresAreAmbiguousAndNameBlank() {
-        val r = run(listOf(face(0, probe)), "huy" to 0.74f, "minh" to 0.72f).single()
+        val r = run(listOf(face(0, probe)), "huy" to 0.74f, "minh" to 0.71f).single()
         assertEquals(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, r.status)
         assertNull(r.suggestedPersonId); assertNull(r.suggestedPersonName)
     }
 
     @Test fun belowThreshold() {
-        assertEquals(FaceSuggestionStatus.BELOW_THRESHOLD, run(listOf(face(0, probe)), "huy" to 0.60f, "minh" to 0.20f).single().status)
+        assertEquals(FaceSuggestionStatus.BELOW_THRESHOLD, run(listOf(face(0, probe)), "huy" to 0.38f, "minh" to 0.20f).single().status)
+    }
+
+    @Test fun defaultThresholds() {
+        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.36f).single().status)
+        assertEquals(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.38f).single().status)
     }
 
     @Test fun insufficientProfiles() {
@@ -65,8 +70,9 @@ class FaceMatcherTest {
         val t = arrayOf("huy" to 0.9f, "minh" to 0.1f)
         assertEquals(FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY, run(listOf(face(0, probe, conf = 0.5f)), *t).single().status)
         assertEquals(FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY, run(listOf(face(0, null)), *t).single().status)
-        assertEquals(FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY, run(listOf(face(0, probe, blur = 5f)), *t, config = FaceRecognitionConfig(minBlurScore = 50f)).single().status)
-        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe, blur = 5f)), *t).single().status) // blur check off by default
+        assertEquals(FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY, run(listOf(face(0, probe, blur = 14f)), *t).single().status)
+        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe, blur = 15f)), *t).single().status)
+        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe, blur = 0f)), *t, config = FaceRecognitionConfig(minBlurScore = 0f)).single().status)
     }
 
     @Test fun maxScorePerPersonUsesBestTemplate() {
@@ -130,6 +136,13 @@ class FaceEnrollmentManagerTest {
     @Test fun rejectsTwoFaces() = runTest {
         val r = manager("a" to listOf(face(0, floatArrayOf(1f, 0f)), face(1, floatArrayOf(0f, 1f)))).enroll("p", listOf("a"))
         assertTrue((r as EnrollmentResult.Rejected).message.contains("2 khuôn mặt"))
+        assertTrue(ledger.saved.isEmpty())
+    }
+
+    @Test fun rejectsBlurryPhotoAndSavesNothing() = runTest {
+        val m = manager("ok" to listOf(face(0, floatArrayOf(1f, 0f))), "blurry" to listOf(face(0, floatArrayOf(1f, 0f), blur = 14f)))
+        val r = m.enroll("p", listOf("ok", "blurry"))
+        assertTrue((r as EnrollmentResult.Rejected).message.startsWith("Ảnh 2: khuôn mặt bị mờ"))
         assertTrue(ledger.saved.isEmpty())
     }
 
