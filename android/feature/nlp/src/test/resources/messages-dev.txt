@@ -1,0 +1,252 @@
+# Tin nhắn chia tiền viết như người thật hay nhắn, kèm đáp án. Dùng để phát triển bộ đọc.
+# saved: những tên đã lưu trong app. "> " là tin nhắn (nhiều dòng thì nhiều "> "). "= " là đáp án, các dòng cách nhau bằng " | ":
+#   Tên SỐ        người đó phải trả SỐ đồng
+#   Tên SỐ paid   người đó báo đã gửi SỐ đồng (chờ kiểm)
+#   Tên SỐ left   người gửi tự nêu còn lại SỐ đồng (chỉ để đối chiếu)
+#   total SỐ      tổng hóa đơn được nêu
+#   payer Tên     người đã ứng tiền
+#   ask           ít nhất một dòng phải hỏi lại người dùng
+#   none          không có khoản nào
+
+# saved: Minh, Huy, Lan, Vy
+> Minh 45k, Huy 50k, Lan 50k, Vy 40k
+= Minh 45000 | Huy 50000 | Lan 50000 | Vy 40000
+
+> Minh: 45
+> Huy: 50
+> Lan: 50
+> Vy: 40
+= Minh 45000 | Huy 50000 | Lan 50000 | Vy 40000
+
+> 1. Minh 45k
+> 2. Huy 50k
+> 3. Lan 50k
+> 4. Vy 40k
+= Minh 45000 | Huy 50000 | Lan 50000 | Vy 40000
+
+> - Minh - cơm gà - 45.000đ
+> - Huy - cơm sườn - 50.000đ
+= Minh 45000 | Huy 50000
+
+> • Minh cơm gà 45k
+> • Lan bún bò 55k
+= Minh 45000 | Lan 55000
+
+> Huy và Lan mỗi người 50k
+= Huy 50000 | Lan 50000
+
+> Minh, Huy, Lan mỗi đứa 35k nha
+= Minh 35000 | Huy 35000 | Lan 35000
+
+> mỗi người 60k: Minh, Huy, Vy
+= Minh 60000 | Huy 60000 | Vy 60000
+
+> Minh Huy Lan mỗi ng 40k, Vy 25k
+= Minh 40000 | Huy 40000 | Lan 40000 | Vy 25000
+
+> Tổng 200k chia đều Minh, Huy, Lan, Vy
+= total 200000 | Minh 50000 | Huy 50000 | Lan 50000 | Vy 50000
+
+> lẩu 600k chia đều cho Minh Huy Lan
+= total 600000 | Minh 200000 | Huy 200000 | Lan 200000
+
+> 100k chia 3: Minh, Huy, Lan
+= total 100000 | Minh 33334 | Huy 33333 | Lan 33333
+
+> Chia đều 240k cho Minh, Huy, Vy với mình
+= total 240000 | Minh 60000 | Huy 60000 | Vy 60000
+
+> Minh ăn 45k, trà 30k, đã gửi 20k, còn 55k
+= Minh 45000 | Minh 30000 | Minh 20000 paid | Minh 55000 left
+
+> Minh 45k đã ck, Huy 50k chưa ck
+= Minh 45000 | Minh 45000 paid | Huy 50000
+
+> Minh 45k ✅
+> Huy 50k
+> Lan 50k ✅
+= Minh 45000 | Minh 45000 paid | Huy 50000 | Lan 50000 | Lan 50000 paid
+
+> Lan đã chuyển 50k rồi nha
+= Lan 50000 paid
+
+> Huy ck rồi
+= ask
+
+> Lan 50k, Huy giống Lan
+= Lan 50000 | Huy 50000 | ask
+
+> Lan 50k, Huy y chang Lan
+= Lan 50000 | Huy 50000 | ask
+
+> Lan 50k, Huy cũng vậy
+= Lan 50000 | Huy 50000 | ask
+
+> Huy giống Lan
+= ask
+
+> Minh 2 ly trà sữa 30k
+= ask
+
+> Minh 2 ly trà sữa 30k/ly
+= Minh 60000
+
+> Huy 2 suất cơm x 45k
+= Huy 90000
+
+> Vy 3 cái bánh mì mỗi cái 20k
+= Vy 60000
+
+> Minh 45k + 30k trà sữa
+= Minh 45000 | Minh 30000
+
+> Minh 45+30
+= Minh 45000 | Minh 30000
+
+> Minh 45k+30k=75k
+= Minh 45000 | Minh 30000
+
+> Minh 45k thêm ship 5k
+= Minh 45000 | Minh 5000
+
+> Minh 45k, Huy 50k, ship 20k chia đều
+= Minh 45000 | Huy 50000 | Minh 10000 | Huy 10000
+
+> Minh 45k, Huy 50k, mỗi người cộng thêm 5k ship
+= Minh 45000 | Huy 50000 | Minh 5000 | Huy 5000
+
+> Minh 45k, Huy 50k. Tổng 95k
+= Minh 45000 | Huy 50000 | total 95000
+
+> Minh 45k, Huy 50k. Tổng cộng 100k
+= Minh 45000 | Huy 50000 | total 100000 | ask
+
+> Tổng cộng 200.000đ
+> Minh 60.000đ
+> Huy 60.000đ
+> Lan 40.000đ
+> Vy 40.000đ
+= total 200000 | Minh 60000 | Huy 60000 | Lan 40000 | Vy 40000
+
+> Minh trả 1tr2, Huy 850k
+= ask
+
+> Tiền homestay: Minh 1tr2, Huy 1tr250, Lan 950k
+= Minh 1200000 | Huy 1250000 | Lan 950000
+
+> Minh 1.250.000, Lan 980.000
+= Minh 1250000 | Lan 980000
+
+> Vy 2 triệu rưỡi, Lan trăm rưỡi
+= Vy 2500000 | Lan 150000
+
+> Huy năm chục, Lan bốn lăm nghìn
+= Huy 50000 | Lan 45000
+
+> minh bốn mươi lăm nghìn huy năm mươi nghìn lan sáu mươi lăm nghìn
+= Minh 45000 | Huy 50000 | Lan 65000
+
+> vy một trăm hai mươi nghìn tiền vé
+= Vy 120000
+
+> lan một triệu hai huy tám trăm nghìn
+= Lan 1200000 | Huy 800000
+
+> huy ăn phở sáu mươi nghìn uống trà đá năm nghìn
+= Huy 60000 | Huy 5000
+
+> 45k Minh, 50k Huy
+= Minh 45000 | Huy 50000
+
+> Cơm gà 45k (Minh)
+> Bún bò 55k (Lan)
+= Minh 45000 | Lan 55000
+
+> trà sữa 30k của Vy
+= Vy 30000
+
+> @Minh 45k @Huy 50k @Lan 50k
+= Minh 45000 | Huy 50000 | Lan 50000
+
+> anh Minh 45k, chị Lan 50k, bé Vy 40k
+= Minh 45000 | Lan 50000 | Vy 40000
+
+> Minh ơi 45k nha, Huy ơi 50k nhé
+= Minh 45000 | Huy 50000
+
+> minh 45k huy 50k lan 50k vy 40k
+= Minh 45000 | Huy 50000 | Lan 50000 | Vy 40000
+
+> Hôm nay cơm trưa nha cả nhà. Minh 45k, Huy 50k. Ck vào STK 0123456789 VCB giúp mình
+= Minh 45000 | Huy 50000
+
+> 12h30 mình chốt nha, Lan 50k
+= Lan 50000
+
+> Tối 22/12 ăn lẩu: Minh 150k, Huy 150k
+= Minh 150000 | Huy 150000
+
+> Minh 45k, Vy không ăn
+= Minh 45000
+
+> Hôm nay Huy mời nha mọi người
+= none
+
+> cảm ơn mọi người nhiều
+= none
+
+> Minh 45k, Tùng 50k
+= Minh 45000 | Tùng 50000
+
+> cả nhóm 300k
+= ask
+
+> Minh 45, Huy 50 nghìn, Lan 0.05tr
+= Minh 45000 | Huy 50000 | Lan 50000
+
+# saved: Lâm, Oanh, Phương, Tú
+> Phúc trả 200k tiền ăn, Lâm 60k, Oanh 60k, Phương 40k, Tú 40k
+= payer Phúc | total 200000 | Lâm 60000 | Oanh 60000 | Phương 40000 | Tú 40000
+
+> Phúc trả 200k ăn tối, chia cho Lâm, Oanh, Phương, Tú
+= payer Phúc | total 200000 | Lâm 50000 | Oanh 50000 | Phương 50000 | Tú 50000
+
+> Phúc ứng 160k. Lâm với Tú 40k mỗi người, còn lại Oanh 80k
+= payer Phúc | total 160000 | Lâm 40000 | Tú 40000 | Oanh 80000
+
+> Lâm 60k
+> Oanh 60k
+> Phương 40k
+> Tú 40k
+= Lâm 60000 | Oanh 60000 | Phương 40000 | Tú 40000
+
+> lam 60k, oanh 60k, phuong 40k, tu 40k
+= Lâm 60000 | Oanh 60000 | Phương 40000 | Tú 40000
+
+> Tú trả trước 100k, còn thiếu 50k
+= Tú 100000 paid | Tú 50000 left
+
+> Phương 40k tiền cơm, 15k tiền nước
+= Phương 40000 | Phương 15000
+
+> Oanh nợ 60k tiền ăn hôm qua
+= Oanh 60000
+
+> Lâm thiếu 60k, Tú thiếu 40k
+= Lâm 60000 | Tú 40000
+
+> Phương 40k trừ 10k giảm giá
+= ask
+
+# saved: Minh Anh, Minh Đức, Bảo Châu, Thanh Nga
+> Minh Anh 45k, Minh Đức 50k, Bảo Châu 60k
+= Minh Anh 45000 | Minh Đức 50000 | Bảo Châu 60000
+
+> Minh 45k, Châu 60k
+= ask | Bảo Châu 60000
+
+> minh anh năm chục, thanh nga bảy lăm
+= Minh Anh 50000 | Thanh Nga 75000
+
+> bao chau 60k, thanh nga 75k
+= Bảo Châu 60000 | Thanh Nga 75000

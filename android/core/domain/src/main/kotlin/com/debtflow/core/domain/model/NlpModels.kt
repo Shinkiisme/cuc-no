@@ -7,7 +7,9 @@ enum class TextLineRole {
     PAYMENT_CLAIM,
     REMAINING_CHECK,
     AMBIGUOUS_QUANTITY,
-    UNRESOLVED_RELATION
+    UNRESOLVED_RELATION,
+    /** What the whole bill came to. Never a debt; only checked against the other lines. */
+    BILL_TOTAL
 }
 
 data class QuantityAmbiguity(
@@ -36,5 +38,7 @@ data class TextParseResult(
     val lines: List<ParsedDraftLine>,
     val totalObligationsVnd: Long,
     val totalClaimedPaymentsVnd: Long,
-    val hasUnresolvedLines: Boolean
+    val hasUnresolvedLines: Boolean,
+    /** Who the message says paid the bill ("Phúc trả 200k ăn tối"); null when it does not say. */
+    val payerName: String? = null
 )
