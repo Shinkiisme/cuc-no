@@ -70,9 +70,9 @@ interface LedgerDao {
     @Insert suspend fun insert(event: LedgerEventEntity)
     @Insert suspend fun insert(reminder: ReminderDraftEntity)
 
-    @Query("SELECT * FROM people ORDER BY createdAtMillis, id") fun people(): Flow<List<PersonEntity>>
+    @Query("SELECT * FROM people ORDER BY createdAtMillis, rowid") fun people(): Flow<List<PersonEntity>>
     @Query("SELECT * FROM people WHERE id=:id") suspend fun person(id: String): PersonEntity?
-    @Query("SELECT * FROM people WHERE id IN (SELECT personId FROM obligations WHERE sessionId=:sessionId UNION SELECT assignedPersonId FROM payments WHERE sessionId=:sessionId) ORDER BY createdAtMillis, id")
+    @Query("SELECT * FROM people WHERE id IN (SELECT personId FROM obligations WHERE sessionId=:sessionId UNION SELECT assignedPersonId FROM payments WHERE sessionId=:sessionId) ORDER BY createdAtMillis, rowid")
     suspend fun participants(sessionId: String): List<PersonEntity>
     @Query("SELECT * FROM sessions ORDER BY createdAtMillis DESC") fun sessions(): Flow<List<CollectionSessionEntity>>
     @Query("SELECT * FROM sessions WHERE id=:id") suspend fun session(id: String): CollectionSessionEntity?

@@ -383,4 +383,11 @@ class LedgerRepositoryTest {
         assertEquals("P01", repo.getAllFaceTemplates("m").single().personId)
         assertNull(db.ledgerDao().person("P10"))
     }
+
+    @Test fun peopleKeepTheOrderTheyWereEntered() = runBlocking {
+        val names = listOf("Vy", "An", "Minh", "Bo")
+        val saved = repo.createSessionWithObligations("Mới", "Phúc", names.mapIndexed { i, n -> SplitAllocationLine("${9 - i}", n, false, "Vé", 1000) })
+        assertEquals(names, repo.observeSessionSummary(saved.id).first()!!.personSummaries.map { it.person.displayName })
+        assertEquals(names, repo.observePeople().first().takeLast(4).map { it.displayName })
+    }
 }
