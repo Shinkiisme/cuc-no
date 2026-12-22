@@ -47,7 +47,6 @@ import com.debtflow.feature.face.FaceMatcher
 import com.debtflow.feature.face.ModelManifest
 import com.debtflow.feature.nlp.VietnameseTextParser
 import com.debtflow.feature.notification.BankAllowlist
-import com.debtflow.feature.scan.BillParser
 import com.debtflow.feature.notification.ListenerHealthMonitor
 import com.debtflow.feature.notification.NotificationRuntime
 import com.debtflow.feature.notification.NotificationSimulator
@@ -637,8 +636,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         _billError.value = null
         viewModelScope.launch {
             try {
-                val lines = graph.billReader.read(uri)
-                val draft = withContext(Dispatchers.Default) { BillParser.parse(lines, people.value) }
+                val draft = graph.billReader.readBill(uri, people.value)
                 if (draft.items.isEmpty()) _billError.value = "Không đọc được món nào. Chụp thẳng, đủ sáng, rõ cột giá."
                 else {
                     val payer = _split.value.payerName.trim().ifEmpty { WRITER }

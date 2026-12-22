@@ -44,7 +44,11 @@ class BillPhotoReader(context: Context) {
         val first = BillParser.parse(level(lines), people)
         if (first.addsUp() || lines.isEmpty()) return@withPicture first
         ensureActive()
-        val closer = closer(bitmap, lines)
+        val closer = try {
+            closer(bitmap, lines)
+        } catch (_: OutOfMemoryError) {
+            return@withPicture first
+        }
         try {
             val second = BillParser.parse(level(recognize(recognizer, closer)), people)
             // The first reading wins a tie.
