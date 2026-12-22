@@ -224,7 +224,7 @@
 = Lâm 60000 | Oanh 60000 | Phương 40000 | Tú 40000
 
 > Tú trả trước 100k, còn thiếu 50k
-= Tú 100000 paid | Tú 50000 left
+= Tú 100000 paid | Tú 50000
 
 > Phương 40k tiền cơm, 15k tiền nước
 = Phương 40000 | Phương 15000
@@ -320,7 +320,7 @@
 = Vy 100000 paid
 
 > Minh còn nợ 50k
-= Minh 50000 left
+= Minh 50000
 
 > Số tài khoản 190345678 Vietcombank, sđt 0912 345 678
 = none
@@ -482,7 +482,7 @@
 = Khoa 40000 paid
 
 > Khoa còn thiếu 20k
-= Khoa 20000 left
+= Khoa 20000
 
 > Ngọc như trên
 = ask
@@ -563,7 +563,7 @@
 = Thảo 45000
 
 > Duy còn nợ mình 100k
-= Duy 100000 left
+= Duy 100000
 
 > Thảo cho mình xin 45k tiền bánh
 = Thảo 45000
@@ -904,7 +904,7 @@
 > Lộc 45k (đã chuyển)
 = Lộc 45000 | Lộc 45000 paid
 > Hiền cọc trước 200k, còn nợ 100k
-= Hiền 200000 paid | Hiền 100000 left
+= Hiền 200000 paid | Hiền 100000
 > Trâm nợ 120k tiền vé
 = Trâm 120000
 > Lộc bằng Hiền nha
@@ -1059,7 +1059,7 @@
 = Hà 45000 | Hà 20000
 
 > Nam trả rồi, Hà còn 40k
-= Hà 40000 left | ask
+= Hà 40000 | ask
 
 > Nam 50k (trả rồi)
 = Nam 50000 | Nam 50000 paid
@@ -1161,7 +1161,7 @@
 = Quân 200000
 
 > Thảo còn thiếu 15k hôm trước + 40k hôm nay
-= Thảo 15000 left | Thảo 40000 left
+= Thảo 15000 | Thảo 40000
 
 > Ngọc Anh 2 cốc trà chanh 30k
 = ask
@@ -1263,7 +1263,7 @@
 = Sơn 35000 | Mai 40000 | Phát 45000
 
 > @Linh còn nợ mình 90k đó nha
-= Linh 90000 left
+= Linh 90000
 
 > Gửi vào 0901234567 giúp t: Sơn 65k, Mai 55k
 = Sơn 65000 | Mai 55000
@@ -1447,13 +1447,13 @@
 = total 270000 | ask
 
 > Huy trả trước 200k rồi còn 150k
-= Huy 200000 paid | Huy 150000 left
+= Huy 200000 paid | Huy 150000
 
 > Lan đưa trước 50k còn 30k
-= Lan 50000 paid | Lan 30000 left
+= Lan 50000 paid | Lan 30000
 
 > Vy ứng trước 100k rồi, còn thiếu 20k
-= Vy 100000 paid | Vy 20000 left
+= Vy 100000 paid | Vy 20000
 
 # saved: Khánh, Uyên, Tiến, Nhung
 > tiền net tối qua mỗi thằng 45k nhé: Khánh, Tiến
@@ -1558,10 +1558,10 @@
 = total 2000000 | ask
 
 > Khánh cọc trước 300k còn thiếu 200k
-= Khánh 300000 paid | Khánh 200000 left
+= Khánh 300000 paid | Khánh 200000
 
 > Uyên gửi trước 70k rồi, còn 30k nữa
-= Uyên 70000 paid | Uyên 30000 left
+= Uyên 70000 paid | Uyên 30000
 
 > Tiến ck 500k rồi nha
 = Tiến 500000 paid
@@ -1663,10 +1663,10 @@
 = Tùng 150000
 
 > Quân con thieu 50k
-= Quân 50000 left
+= Quân 50000
 
 > Trang con no 30k
-= Trang 30000 left
+= Trang 30000
 
 # ---- vòng 3: nhiều giọng nhắn khác nhau ----
 # saved: Bách, Diễm, Kha, Nguyên, Thư
@@ -1701,7 +1701,7 @@
 = Diễm 45000 | Bách 50000 | Kha 45000
 
 > Chị Thư ơi, chị còn thiếu em 70k tiền bánh sinh nhật hôm trước ạ
-= Thư 70000 left
+= Thư 70000
 
 > Team mình đặt cà phê hết 215k, mình ứng trước. Bách 45k, Diễm 55k, Thư 60k, còn lại là của mình.
 = total 215000 | Bách 45000 | Diễm 55000 | Thư 60000
@@ -1747,7 +1747,7 @@
 = Nguyên 90000
 
 > thu con no minh 20k
-= Thư 20000 left
+= Thư 20000
 
 > kha da ck 50k
 = Kha 50000 paid
@@ -1777,7 +1777,7 @@
 = total 480000 | Bách 160000 | Diễm 160000 | Thư 160000
 
 > Mọi người ơi, Nguyên bảo là Nguyên chuyển 200k rồi, còn Kha thì chưa thấy gì, Kha còn 150k nhé
-= Nguyên 200000 paid | Kha 150000 left
+= Nguyên 200000 paid | Kha 150000
 
 > Tổng bill 1tr050, Bách gọi nhiều nhất 450k, Diễm 300k, Thư 300k
 = total 1050000 | Bách 450000 | Diễm 300000 | Thư 300000
@@ -1834,7 +1834,7 @@
 = payer Bách | total 600000 | Kha 200000 | Nguyên 200000
 
 > Diễm đưa trước 100k, còn lại 45k
-= Diễm 100000 paid | Diễm 45000 left
+= Diễm 100000 paid | Diễm 45000
 
 > Nguyên 65k ✅ Kha 65k ❌
 = Nguyên 65000 | Nguyên 65000 paid | Kha 65000

@@ -37,18 +37,18 @@ private val notNames = continuation + titles + connectors + words(
     "ghi thảy thiệt hại gửi_xe karaoke buffet pizza grabfood shopee note ps fyi mn ae team lớp công ty " +
     "thuê thue mua đặt gọi đổ hát góp nộp nạp gồm sân xem chơi trừ sửa nhầm à quên đội doi tụi bọn t")
 
-private class Who(val name: String, val ids: List<String>) {
+internal class Who(val name: String, val ids: List<String>) {
     val key = ids.joinToString().ifEmpty { foldName(name) }
 }
 
 private class Mention(val from: Int, val to: Int, val who: Who, val explicit: Boolean)
 
-private class Saved(val name: String, val id: String?) {
+internal class Saved(val name: String, val id: String?) {
     val parts = tokenize(name).filter { it.kind != Kind.NEWLINE }.map { it.w }
     val folded = parts.map(::foldName)
 }
 
-private class NameIndex(people: List<Person>, otherNames: List<String>) {
+internal class NameIndex(people: List<Person>, otherNames: List<String>) {
     private val all = (people.flatMap { p -> (p.aliases + p.displayName).map { Saved(it.trim(), p.id) } } +
         otherNames.map { Saved(it.trim(), null) }).filter { it.parts.isNotEmpty() }
     private val byFirst = all.groupBy { it.folded[0] }
@@ -180,6 +180,9 @@ class VietnameseTextParser {
     }
 
     private fun finish(drafts: List<Draft>, payer: String?): TextParseResult {
+        // "Khoa còn nợ 100k" is the debt itself when the message names no other; otherwise it is only there to compare.
+        val debts = drafts.filter { it.role == OBLIGATION }.mapNotNull { it.who?.key }.toSet()
+        for (d in drafts) if (d.role == REMAINING_CHECK && d.who?.key !in debts) d.role = OBLIGATION
         var owed = 0L
         var claimed = 0L
         val net = HashMap<String?, Long>()
