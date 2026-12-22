@@ -2,23 +2,18 @@ package com.debtflow.app.ui.reconcile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.ui.DebtFlowViewModel
@@ -40,17 +36,21 @@ import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.EmptyState
+import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.LabeledAmount
+import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.PersonDisc
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.components.VndText
+import com.debtflow.app.ui.components.Wrap
+import com.debtflow.app.ui.components.cta
+import com.debtflow.app.ui.components.screenPadding
 import com.debtflow.app.ui.ledger.sourceLabel
 import com.debtflow.app.ui.navigation.AppNavigator
-import com.debtflow.app.ui.theme.Emerald
+import com.debtflow.app.ui.theme.CoralInk
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.TabularNumbers
-import com.debtflow.app.ui.theme.Terracotta
 import com.debtflow.core.domain.engine.ReconciliationEngine
 import com.debtflow.core.domain.model.AllocationAssignment
 import com.debtflow.core.domain.model.MoneyVnd
@@ -66,7 +66,7 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
     val d = data
     val payment = d?.payments?.firstOrNull { it.id == paymentId }
     if (d == null || payment == null) {
-        Column(Modifier.fillMaxSize()) { EmptyState("Đang tải giao dịch", "Nếu giao dịch đã bị gộp hoặc xóa, hãy quay lại.", Modifier.fillMaxWidth()) }
+        Column(Modifier.fillMaxSize().padding(20.dp)) { EmptyState("Đang tải giao dịch", "Nếu giao dịch đã bị gộp hoặc xóa, hãy quay lại.", Modifier.fillMaxWidth()) }
         return
     }
     val own = d.allocationsOf(payment.id)
@@ -74,7 +74,7 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { PaymentHeader(payment, own.isNotEmpty()) }
@@ -82,10 +82,10 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
             PaymentVerificationStatus.PENDING_REVIEW -> item {
                 Callout(Tone.Pending, "Tiền này có thuộc “${d.summary.session.title}” không?",
                     body = "Chưa trừ nợ của ai cho tới khi bạn xác nhận.") {
-                    FlowRow2 {
+                    Wrap {
                         Button(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Thuộc đợt thu này") }
-                        OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
-                        TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = Terracotta) }
+                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
+                        TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = CoralInk) }
                     }
                 }
             }
@@ -93,16 +93,16 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
                 payment.isOverpaymentSurplus -> item {
                     Callout(Tone.Pending, "Đang giữ là tiền trả dư",
                         body = "Khoản này không bù cho nợ của người khác.") {
-                        OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Bỏ đánh dấu trả dư") }
+                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Bỏ đánh dấu trả dư") }
                     }
                 }
                 own.isEmpty() -> confirmSection(this, vm, d, payment, busy, nav)
                 else -> {
+                    item { SectionHeader("Đang phân bổ") }
                     item {
                         AppCard {
-                            SectionHeader("Đang phân bổ")
                             own.forEach { LabeledAmount(obligationName[it.obligationId] ?: "Khoản", it.amountVnd) }
-                            OutlinedButton(onClick = { vm.undo(d, payment) }, enabled = !busy) { Text("Hoàn tác phân bổ") }
+                            FilledTonalButton(onClick = { vm.undo(d, payment) }, enabled = !busy) { Text("Hoàn tác phân bổ") }
                             MutedText("Hoàn tác giữ lại lịch sử, tiền quay về trạng thái chờ gán.")
                         }
                     }
@@ -111,7 +111,7 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
                         item {
                             Callout(Tone.Neutral, "Lần sau gợi ý “${payment.senderName}” cho ${p.displayName}?",
                                 body = "Chỉ nhớ nếu ${p.displayName} thường dùng tài khoản này. Nếu là người trả hộ một lần thì bỏ qua.") {
-                                OutlinedButton(onClick = { vm.addAlias(p, payment.senderName.orEmpty()) }, enabled = !busy) { Text("Nhớ tên này") }
+                                FilledTonalButton(onClick = { vm.addAlias(p, payment.senderName.orEmpty()) }, enabled = !busy) { Text("Nhớ tên này") }
                             }
                         }
                     }
@@ -122,7 +122,7 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
                 Callout(Tone.Neutral, MainUiFormatting.paymentStatus(payment, false).text,
                     body = "Giao dịch này không tính vào đợt thu.") {
                     if (payment.verificationStatus == PaymentVerificationStatus.OUT_OF_SCOPE)
-                        OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Đưa lại vào đợt thu") }
+                        FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Đưa lại vào đợt thu") }
                 }
             }
         }
@@ -132,14 +132,14 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
 @Composable
 private fun PaymentHeader(p: Payment, allocated: Boolean) {
     val status = MainUiFormatting.paymentStatus(p, allocated)
-    AppCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(p.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleMedium, color = Ink, modifier = Modifier.weight(1f))
-            StatusChip(status.text, status.tone)
-        }
-        VndText(p.amountVnd, prefix = "+", style = MaterialTheme.typography.headlineSmall, color = Emerald)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PersonDisc(p.senderName, size = 56.dp)
+        Text(p.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleLarge, color = Ink, textAlign = TextAlign.Center)
+        MoneyFigure(p.amountVnd, prefix = "+", style = MaterialTheme.typography.displayMedium)
+        StatusChip(status.text, status.tone)
         MutedText(listOfNotNull(sourceLabel(p.source), p.txnCode?.let { "Mã GD $it" }, p.accountMask?.let { "TK $it" }).joinToString(" · "))
-        if (!p.note.isNullOrBlank()) Text("Nội dung: ${p.note}", style = MaterialTheme.typography.bodyMedium, color = Ink)
+        if (!p.note.isNullOrBlank()) Text("Nội dung: ${p.note}", style = MaterialTheme.typography.bodyMedium, color = Ink, textAlign = TextAlign.Center)
     }
 }
 
@@ -161,11 +161,12 @@ private fun confirmSection(
             vm.confirmAllocations(d, payment, c.assignments) { if (known) nav.back() }
         }
     }
+    item { SectionHeader("Chọn tay") }
     item { ManualPicker(vm, d, payment, busy, nav) }
     item {
-        FlowRow2 {
-            OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
-            TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = Terracotta) }
+        Wrap {
+            FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
+            TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = CoralInk) }
         }
     }
 }
@@ -179,19 +180,19 @@ private fun reassignSection(
     val holderIds = holders.map { it.person.id }.toSet()
     val targets = ReconcileInputs.openForReassign(d.summary, own).filter { it.obligation.personId !in holderIds }
         .groupBy { it.obligation.personId }
+    item { SectionHeader("Đổi người gán") }
     item {
         AppCard {
-            SectionHeader("Đổi người gán")
             MutedText("Khoản này đang giữ ${MoneyVnd.formatVnd(own.sumOf { it.amountVnd })} cho ${holders.joinToString { it.person.displayName }}. " +
                 "Chọn người khác để chuyển trong một bước; phân bổ cũ được đảo ngược cùng lúc.")
             if (targets.isEmpty()) MutedText("Không còn người nào có khoản mở.")
             var pending by remember { mutableStateOf<Pair<String, List<AllocationAssignment>>?>(null) }
-            FlowRow2 {
+            Wrap {
                 targets.forEach { (personId, rows) ->
                     val name = d.summary.personSummaries.first { it.person.id == personId }.person.displayName
                     val assignments = ReconcileInputs.fillAssignments(rows.sortedBy { it.obligation.createdAtMillis }, payment.amountVnd)
-                    Button(onClick = { pending = name to assignments }, enabled = !busy && assignments.isNotEmpty()) {
-                        Text("Chuyển sang $name · ${MoneyVnd.formatVnd(assignments.sumOf { it.amountVnd })}", style = TabularNumbers)
+                    FilledTonalButton(onClick = { pending = name to assignments }, enabled = !busy && assignments.isNotEmpty()) {
+                        Text("Chuyển sang $name · ${MoneyVnd.formatVnd(assignments.sumOf { it.amountVnd })}", style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
@@ -227,18 +228,23 @@ private fun CandidateCard(c: ReconciliationCandidate, d: SessionData, actionLabe
     val desc = d.summary.personSummaries.flatMap { it.obligations }.associate { it.obligation.id to it.obligation.description }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.personName, style = MaterialTheme.typography.titleMedium, color = Ink, modifier = Modifier.weight(1f))
-            VndText(c.totalAllocatedVnd)
+            PersonDisc(c.personName, c.personId)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(c.personName, style = MaterialTheme.typography.titleMedium, color = Ink)
+                c.assignments.singleOrNull()?.let { MutedText(desc[it.obligationId] ?: "Khoản") }
+            }
+            VndText(c.totalAllocatedVnd, style = MaterialTheme.typography.titleLarge)
         }
-        FlowRow2 {
+        Wrap {
             if (c.isExactMatch) StatusChip("Khớp đủ", Tone.Positive)
             if (c.isPartial) StatusChip("Một phần", Tone.Pending)
             if (c.isCombined) StatusChip("Gộp ${c.assignments.size} khoản", Tone.Neutral)
             if (c.unallocatedRemainderVnd > 0) StatusChip("Dư ${MoneyVnd.formatVnd(c.unallocatedRemainderVnd)}", Tone.Pending)
         }
-        c.assignments.forEach { LabeledAmount(desc[it.obligationId] ?: "Khoản", it.amountVnd) }
-        c.evidenceReasons.forEach { MutedText("• $it") }
-        Button(onClick = onConfirm, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(actionLabel) }
+        if (c.assignments.size > 1) c.assignments.forEach { LabeledAmount(desc[it.obligationId] ?: "Khoản", it.amountVnd) }
+        if (c.evidenceReasons.isNotEmpty()) MutedText(c.evidenceReasons.joinToString("\n") { "• $it" })
+        if (c.isExactMatch) Button(onClick = onConfirm, enabled = !busy, modifier = Modifier.cta()) { Text(actionLabel) }
+        else FilledTonalButton(onClick = onConfirm, enabled = !busy, modifier = Modifier.cta()) { Text(actionLabel) }
     }
 }
 
@@ -255,7 +261,6 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
     val invalid = chosen.isEmpty() || chosen.any { a -> a.amountVnd <= 0 || a.amountVnd > open.first { it.obligation.id == a.obligationId }.remainingVnd } ||
         total > payment.amountVnd
     AppCard {
-        SectionHeader("Chọn tay")
         if (open.isEmpty()) MutedText("Không còn khoản mở trong đợt thu.")
         open.forEach { ob ->
             val id = ob.obligation.id
@@ -265,31 +270,17 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
                     if (it && amounts[id].isNullOrEmpty()) amounts[id] = minOf(ob.remainingVnd, payment.amountVnd).toString()
                 })
                 Column(Modifier.weight(1f)) {
-                    Text("${names[ob.obligation.personId] ?: "?"} · ${ob.obligation.description}", style = MaterialTheme.typography.bodyMedium, color = Ink)
+                    Text("${names[ob.obligation.personId] ?: "?"} · ${ob.obligation.description}", style = MaterialTheme.typography.titleSmall, color = Ink)
                     MutedText("Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}")
                 }
-                OutlinedTextField(
-                    value = amounts[id].orEmpty(),
-                    onValueChange = { v -> amounts[id] = v.filter(Char::isDigit) },
-                    enabled = checked[id] == true,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(120.dp)
-                )
+                if (checked[id] == true) Field(amounts[id].orEmpty(), { v -> amounts[id] = v.filter(Char::isDigit) }, "Số tiền",
+                    Modifier.width(132.dp), keyboard = KeyboardType.Number)
             }
         }
-        LabeledAmount("Đã chọn / tiền về", total, color = if (total > payment.amountVnd) Terracotta else Ink)
+        LabeledAmount("Đã chọn / tiền về", total, color = if (total > payment.amountVnd) CoralInk else Ink)
         MutedText("Tiền về: ${MoneyVnd.formatVnd(payment.amountVnd)}")
         Button(onClick = { vm.confirmAllocations(d, payment, chosen) { nav.back() } }, enabled = !busy && !invalid,
-            modifier = Modifier.fillMaxWidth()) { Text("Xác nhận phân bổ") }
-        OutlinedButton(onClick = { vm.notify("Đã để chờ gán, chưa trừ nợ của ai"); nav.back() },
-            modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Ink)) { Text("Để chờ gán") }
+            modifier = Modifier.cta()) { Text("Xác nhận phân bổ") }
+        TextButton(onClick = { vm.notify("Đã để chờ gán, chưa trừ nợ của ai"); nav.back() }, modifier = Modifier.cta()) { Text("Để chờ gán") }
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FlowRow2(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }

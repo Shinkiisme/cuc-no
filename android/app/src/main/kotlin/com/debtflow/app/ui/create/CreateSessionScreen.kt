@@ -10,38 +10,31 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,14 +52,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.ImageGeometry
@@ -76,19 +66,31 @@ import com.debtflow.app.ui.SplitRow
 import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
+import com.debtflow.app.ui.components.ChoiceChip
+import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.LabeledAmount
+import com.debtflow.app.ui.components.ListCard
+import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.PersonDisc
 import com.debtflow.app.ui.components.PersonPicker
+import com.debtflow.app.ui.components.RemovableChip
+import com.debtflow.app.ui.components.ScreenTitle
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.Segmented
+import com.debtflow.app.ui.components.ShareBar
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.Wrap
+import com.debtflow.app.ui.components.cta
+import com.debtflow.app.ui.components.memberHue
+import com.debtflow.app.ui.components.screenPadding
 import com.debtflow.app.ui.computeSplit
-import com.debtflow.app.ui.reconcile.FlowRow2
-import com.debtflow.app.ui.theme.Amber
-import com.debtflow.app.ui.theme.Emerald
-import com.debtflow.app.ui.theme.HeroText
+import com.debtflow.app.ui.theme.CardShape
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.Mint
-import com.debtflow.app.ui.theme.Outline
+import com.debtflow.app.ui.theme.MintGlow
+import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.Sun
+import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.TabularNumbers
 import com.debtflow.core.domain.model.FaceSuggestionStatus
 import com.debtflow.core.domain.model.MoneyVnd
@@ -103,24 +105,14 @@ import com.debtflow.core.domain.model.TextLineRole
 fun CreateSessionScreen(vm: DebtFlowViewModel, onSaved: () -> Unit) {
     val tab by vm.createTab.collectAsStateWithLifecycle()
     val labels = listOf("Chọn ảnh", "Dán chữ", "Chia tiền")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Tạo đơn", style = MaterialTheme.typography.headlineSmall, color = Ink)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            labels.forEachIndexed { i, label ->
-                SegmentedButton(
-                    selected = tab == i, onClick = { vm.setCreateTab(i) },
-                    shape = SegmentedButtonDefaults.itemShape(i, labels.size),
-                    colors = SegmentedButtonDefaults.colors(activeContainerColor = Mint, activeContentColor = Emerald),
-                    label = { Text(label, maxLines = 1) }
-                )
-            }
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ScreenTitle("Tạo đơn")
+        Segmented(labels, tab, vm::setCreateTab)
         when (tab) {
             0 -> PhotoTab(vm)
             1 -> TextTab(vm)
             else -> SplitTab(vm, onSaved)
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -134,28 +126,27 @@ private fun PhotoTab(vm: DebtFlowViewModel) {
     var editing by remember { mutableStateOf<Int?>(null) }
     var addingExtra by remember { mutableStateOf(false) }
 
-    MutedText("Chọn ảnh nhóm để gợi ý ai có mặt. Nhận diện chạy hoàn toàn trên máy, ảnh không được lưu.")
+    MutedText("Chọn ảnh nhóm để gợi ý ai có mặt. Nhận diện chạy hoàn toàn trên máy, ảnh không được lưu.", Modifier.padding(horizontal = 4.dp))
     Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        modifier = Modifier.fillMaxWidth()) { Text(if (photo.image == null) "Chọn ảnh nhóm" else "Chọn ảnh khác") }
+        modifier = Modifier.cta()) { Text(if (photo.image == null) "Chọn ảnh nhóm" else "Chọn ảnh khác") }
     if (photo.loading) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
     photo.error?.let { Callout(Tone.Pending, it, icon = Icons.Outlined.WarningAmber) }
     if (photo.image != null) {
         FaceOverlay(photo, onTap = { editing = it })
-        MutedText("Khung xanh: đã chọn người. Khung vàng: cần bạn chọn. Chạm vào khung để đổi.")
+        MutedText("Khung xanh: đã chọn người. Khung vàng: cần bạn chọn. Chạm vào khung để đổi.", Modifier.padding(horizontal = 4.dp))
     }
     SectionHeader("Người tham gia")
-    if (photo.participants.isEmpty()) MutedText("Chưa có ai. Chạm vào khuôn mặt hoặc thêm người ngoài ảnh.")
-    FlowRow2 {
+    if (photo.participants.isEmpty()) MutedText("Chưa có ai. Chạm vào khuôn mặt hoặc thêm người ngoài ảnh.", Modifier.padding(horizontal = 4.dp))
+    Wrap {
         photo.participants.forEach { name ->
-            InputChip(selected = true, onClick = { vm.removeParticipant(name) }, label = { Text(name) },
-                trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Bỏ $name", Modifier.size(16.dp)) })
+            RemovableChip(name) { vm.removeParticipant(name) }
         }
     }
-    FlowRow2 {
-        OutlinedButton(onClick = { addingExtra = true }) { Text("+ Thêm người ngoài ảnh") }
+    Wrap {
+        FilledTonalButton(onClick = { addingExtra = true }) { Text("+ Thêm người ngoài ảnh") }
         TextButton(onClick = vm::clearPhoto) { Text("Bỏ qua ảnh") }
     }
-    Button(onClick = vm::transferPhotoToSplit, enabled = photo.participants.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+    Button(onClick = vm::transferPhotoToSplit, enabled = photo.participants.isNotEmpty(), modifier = Modifier.cta()) {
         Text("Sang Chia tiền")
     }
 
@@ -179,9 +170,10 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
     val image = photo.image ?: return
     var size by remember { mutableStateOf(IntSize.Zero) }
     val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = Ink)
     val frame = ImageGeometry.fit(size.width.toFloat(), size.height.toFloat(), image.width.toFloat(), image.height.toFloat())
     Box(
-        Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(16.dp)).background(Ink)
+        Modifier.fillMaxWidth().height(340.dp).clip(CardShape).background(Ink)
             .onSizeChanged { size = it }
             .pointerInput(photo.suggestions, frame) {
                 detectTapGestures { tap ->
@@ -197,7 +189,7 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
             photo.suggestions.forEach { s ->
                 val r = ImageGeometry.map(s.box, frame)
                 val name = photo.assignments[s.faceIndex]
-                val color = if (name != null) Emerald else Amber
+                val color = if (name != null) MintGlow else Sun
                 drawRect(color, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(width = 3.dp.toPx()))
                 val label = name ?: when (s.status) {
                     FaceSuggestionStatus.AMBIGUOUS_DUPLICATE_IN_PHOTO -> "Trùng người"
@@ -205,7 +197,7 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
                     FaceSuggestionStatus.LOW_QUALITY_OR_BLURRY -> "Ảnh mờ"
                     else -> "Chọn người"
                 }
-                val text = measurer.measure(label, TextStyle(color = HeroText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+                val text = measurer.measure(label, labelStyle)
                 val top = (r.top - text.size.height - 4.dp.toPx()).coerceAtLeast(0f)
                 drawRect(color, Offset(r.left, top), Size(text.size.width + 8.dp.toPx(), text.size.height.toFloat()))
                 drawText(text, topLeft = Offset(r.left + 4.dp.toPx(), top))
@@ -228,14 +220,14 @@ private fun PersonPickerDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 hint?.let { MutedText(it) }
                 people.forEach { p ->
-                    Row(Modifier.fillMaxWidth().selectable(choice == p.displayName, onClick = { choice = p.displayName; newName = "" }),
-                        verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(choice == p.displayName, role = Role.RadioButton, onClick = { choice = p.displayName; newName = "" }),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PersonDisc(p.displayName, p.id, size = 36.dp)
+                        Text(p.displayName, style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
                         RadioButton(selected = choice == p.displayName, onClick = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(p.displayName)
                     }
                 }
-                OutlinedTextField(newName, { newName = it; choice = null }, label = { Text("Hoặc nhập tên mới") }, singleLine = true)
+                Field(newName, { newName = it; choice = null }, "Hoặc nhập tên mới", Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -277,9 +269,8 @@ private fun TextTab(vm: DebtFlowViewModel) {
     val llmUrl by vm.llmUrl.collectAsStateWithLifecycle()
     val redacted = remember(text, people) { if (text.isBlank()) null else vm.redactedPreview(text) }
 
-    FlowRow2 { Presets.forEach { (label, value) -> AssistChip(onClick = { vm.setPasteText(value) }, label = { Text(label) }) } }
-    OutlinedTextField(text, vm::setPasteText, label = { Text("Dán tin nhắn chia tiền") }, minLines = 4,
-        modifier = Modifier.fillMaxWidth())
+    Wrap { Presets.forEach { (label, value) -> ChoiceChip(label, selected = text == value) { vm.setPasteText(value) } } }
+    AppCard { Field(text, vm::setPasteText, "Dán tin nhắn chia tiền", Modifier.fillMaxWidth(), singleLine = false, minLines = 4) }
 
     if (text.isNotBlank()) {
         AppCard {
@@ -287,8 +278,8 @@ private fun TextTab(vm: DebtFlowViewModel) {
             Text(redacted?.sanitizedText ?: "Không ẩn danh an toàn được (có số điện thoại, OTP, số dư hoặc tên lạ). Chỉ xử lý trên máy.",
                 style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers), color = Ink)
             if (lines.any { it.role == TextLineRole.UNRESOLVED_RELATION }) {
-                OutlinedButton(onClick = vm::requestAiRelation, enabled = llmEnabled && llmUrl.isNotBlank() && redacted != null && !aiBusy,
-                    modifier = Modifier.fillMaxWidth()) { Text(if (aiBusy) "Đang hỏi AI…" else "Nhờ AI gợi ý quan hệ") }
+                FilledTonalButton(onClick = vm::requestAiRelation, enabled = llmEnabled && llmUrl.isNotBlank() && redacted != null && !aiBusy,
+                    modifier = Modifier.cta()) { Text(if (aiBusy) "Đang hỏi AI…" else "Nhờ AI gợi ý quan hệ") }
                 if (!llmEnabled || llmUrl.isBlank()) MutedText("Bật trợ lý AI trong Cài đặt để dùng nút này.")
             }
         }
@@ -301,7 +292,7 @@ private fun TextTab(vm: DebtFlowViewModel) {
     if (lines.isNotEmpty()) {
         val ready = lines.filter(MainUiFormatting::isReady)
         LabeledAmount("Khoản nợ sẽ chuyển (${ready.size} dòng)", ready.sumOf { it.amountVnd ?: 0L })
-        Button(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Đưa sang Chia tiền") }
+        Button(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty(), modifier = Modifier.cta()) { Text("Đưa sang Chia tiền") }
     }
 }
 
@@ -316,48 +307,42 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
     }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(name ?: "Chưa rõ người", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
+            PersonDisc(name, line.matchedPersonId, size = 36.dp)
+            Text(name ?: "Chưa rõ người", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
             StatusChip(badge, tone)
         }
         MutedText("“${line.rawClause}” · v${line.rowVersion}")
-        line.reviewReason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Amber) }
+        line.reviewReason?.let { MutedText(it, color = SunInk) }
         val q = line.quantityAmbiguity
         if (line.role == TextLineRole.AMBIGUOUS_QUANTITY && q != null) {
-            FlowRow2 {
-                OutlinedButton(onClick = { onEdit { it.resolveQuantity(q.flatTotalVnd) } }) {
+            Wrap {
+                FilledTonalButton(onClick = { onEdit { it.resolveQuantity(q.flatTotalVnd) } }) {
                     Text("${MoneyVnd.formatVnd(q.flatTotalVnd)} tổng", style = TabularNumbers)
                 }
-                OutlinedButton(onClick = { onEdit { it.resolveQuantity(q.unitTotalVnd) } }) {
+                FilledTonalButton(onClick = { onEdit { it.resolveQuantity(q.unitTotalVnd) } }) {
                     Text("${MoneyVnd.formatVnd(q.unitTotalVnd)} (×${q.quantity})", style = TabularNumbers)
                 }
             }
         } else if (line.role == TextLineRole.OBLIGATION || line.role == TextLineRole.UNRESOLVED_RELATION) {
-            OutlinedTextField(
-                value = line.amountVnd?.toString().orEmpty(),
-                onValueChange = { v ->
-                    val amount = MainUiFormatting.parseVndInput(v)
-                    onEdit { it.copy(amountVnd = amount, role = TextLineRole.OBLIGATION, needsReview = amount == null,
-                        reviewReason = if (amount == null) "Kiểm tra lại số tiền" else null) }
-                },
-                label = { Text(line.description) },
-                singleLine = true,
-                textStyle = TabularNumbers,
-                supportingText = { line.amountVnd?.let { Text(MoneyVnd.formatVnd(it), style = TabularNumbers) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (line.ambiguousPersonIds.isNotEmpty()) FlowRow2 {
+            MoneyField(line.amountVnd?.toString().orEmpty(), line.description) { v ->
+                val amount = MainUiFormatting.parseVndInput(v)
+                onEdit { it.copy(amountVnd = amount, role = TextLineRole.OBLIGATION, needsReview = amount == null,
+                    reviewReason = if (amount == null) "Kiểm tra lại số tiền" else null) }
+            }
+            if (line.ambiguousPersonIds.isNotEmpty()) Wrap {
                 people.filter { it.id in line.ambiguousPersonIds }.forEach { p ->
-                    OutlinedButton(onClick = { onEdit { it.copy(matchedPersonId = p.id, ambiguousPersonIds = emptyList(),
+                    FilledTonalButton(onClick = { onEdit { it.copy(matchedPersonId = p.id, ambiguousPersonIds = emptyList(),
                         needsReview = it.amountVnd == null, reviewReason = null) } }) {
                         Text((listOf(p.displayName) + p.aliases).joinToString(" · "))
                     }
                 }
             } else if (line.role == TextLineRole.OBLIGATION && line.needsReview && line.personName != null && line.amountVnd != null) {
-                OutlinedButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng, dùng dòng này") }
+                FilledTonalButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng, dùng dòng này") }
             }
         } else line.amountVnd?.let { LabeledAmount(line.description, it) }
-        TextButton(onClick = { editing = true }) { Text("Sửa người, loại dòng") }
+        TextButton(onClick = { editing = true }, contentPadding = PaddingValues(0.dp)) {
+            Text("Sửa người, loại dòng", style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 
@@ -376,7 +361,7 @@ private fun LineDialog(line: ParsedDraftLine, people: List<Person>, onDismiss: (
                 Text("Người", style = MaterialTheme.typography.titleSmall, color = Ink)
                 PersonPicker(people, person, typed) { p, n -> person = p; typed = n }
                 Text("Loại dòng", style = MaterialTheme.typography.titleSmall, color = Ink)
-                FlowRow2 { roles.forEach { r -> FilterChip(selected = r == role, onClick = { role = r }, label = { Text(roleBadge(r).first) }) } }
+                Wrap { roles.forEach { r -> ChoiceChip(roleBadge(r).first, selected = r == role) { role = r } } }
             }
         },
         confirmButton = { Button(onClick = { onSave(person, typed, role) }, enabled = person != null || typed.isNotBlank()) { Text("Lưu") } },
@@ -398,52 +383,49 @@ private fun SplitTab(vm: DebtFlowViewModel, onSaved: () -> Unit) {
     val result = remember(draft, people) { computeSplit(draft, people) }
     var newName by remember { mutableStateOf("") }
 
-    OutlinedTextField(draft.title, { v -> vm.updateSplit { it.copy(title = v) } }, label = { Text("Tên đợt thu") }, singleLine = true,
-        modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(draft.payerName, { v -> vm.updateSplit { it.copy(payerName = v) } }, label = { Text("Người ứng tiền") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    val modes = listOf(SplitMode.CUSTOM_ITEMS to "Theo món", SplitMode.EQUAL to "Chia đều")
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { i, (mode, label) ->
-            SegmentedButton(selected = draft.mode == mode, onClick = { vm.updateSplit { it.copy(mode = mode) } },
-                shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                colors = SegmentedButtonDefaults.colors(activeContainerColor = Mint, activeContentColor = Emerald),
-                label = { Text(label) })
-        }
+    AppCard {
+        Field(draft.title, { v -> vm.updateSplit { it.copy(title = v) } }, "Tên đợt thu", Modifier.fillMaxWidth())
+        Field(draft.payerName, { v -> vm.updateSplit { it.copy(payerName = v) } }, "Người ứng tiền", Modifier.fillMaxWidth())
     }
+    val modes = listOf(SplitMode.CUSTOM_ITEMS to "Theo món", SplitMode.EQUAL to "Chia đều")
+    Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == draft.mode }) { i -> vm.updateSplit { it.copy(mode = modes[i].first) } }
     if (draft.mode == SplitMode.CUSTOM_ITEMS) {
-        draft.rows.forEach { row -> SplitRowEditor(row, onChange = { updated ->
-            vm.updateSplit { d -> d.copy(rows = d.rows.map { if (it.id == row.id) updated else it }) }
-        }, onRemove = { vm.updateSplit { d -> d.copy(rows = d.rows.filterNot { it.id == row.id }) } }) }
-        TextButton(onClick = { vm.updateSplit { it.copy(rows = it.rows + SplitRow()) } }) { Text("+ Thêm dòng") }
-        MoneyField(draft.expectedTotalText, "Tổng cần thu (để đối chiếu)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
+        if (draft.rows.isNotEmpty()) ListCard(draft.rows, dividerInset = 18.dp) { row ->
+            SplitRowEditor(row, onChange = { updated ->
+                vm.updateSplit { d -> d.copy(rows = d.rows.map { if (it.id == row.id) updated else it }) }
+            }, onRemove = { vm.updateSplit { d -> d.copy(rows = d.rows.filterNot { it.id == row.id }) } })
+        }
+        FilledTonalButton(onClick = { vm.updateSplit { it.copy(rows = it.rows + SplitRow()) } }) { Text("+ Thêm dòng") }
+        AppCard { MoneyField(draft.expectedTotalText, "Tổng cần thu (để đối chiếu)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } } }
     } else {
-        MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tính cả phần của ${draft.payerName.ifBlank { "người ứng" }}", style = MaterialTheme.typography.bodyMedium,
-                color = Ink, modifier = Modifier.weight(1f))
-            Switch(checked = draft.payerIncluded, onCheckedChange = { v -> vm.updateSplit { it.copy(payerIncluded = v) } })
-        }
-        FlowRow2 {
-            draft.equalNames.forEach { name ->
-                InputChip(selected = true, onClick = { vm.updateSplit { it.copy(equalNames = it.equalNames - name) } }, label = { Text(name) },
-                    trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Bỏ $name", Modifier.size(16.dp)) })
+        AppCard {
+            MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tính cả phần của ${draft.payerName.ifBlank { "người ứng" }}", style = MaterialTheme.typography.bodyMedium,
+                    color = Ink, modifier = Modifier.weight(1f))
+                Switch(checked = draft.payerIncluded, onCheckedChange = { v -> vm.updateSplit { it.copy(payerIncluded = v) } })
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(newName, { newName = it }, label = { Text("Thêm người") }, singleLine = true, modifier = Modifier.weight(1f))
-            TextButton(onClick = {
-                if (newName.isNotBlank()) vm.updateSplit { it.copy(equalNames = it.equalNames + newName.trim()) }
-                newName = ""
-            }) { Text("Thêm") }
+            Wrap {
+                draft.equalNames.forEach { name ->
+                    RemovableChip(name) { vm.updateSplit { it.copy(equalNames = it.equalNames - name) } }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Field(newName, { newName = it }, "Thêm người", Modifier.weight(1f))
+                TextButton(onClick = {
+                    if (newName.isNotBlank()) vm.updateSplit { it.copy(equalNames = it.equalNames + newName.trim()) }
+                    newName = ""
+                }) { Text("Thêm") }
+            }
         }
     }
 
     when (result) {
         is SplitComputationResult.Valid -> {
-            Callout(Tone.Positive, "Đã khớp tổng", body = "Cần thu ${MoneyVnd.formatVnd(result.collectibleTotalVnd)} " +
+            Callout(Tone.Positive, "Đã khớp tổng", icon = Icons.Outlined.CheckCircle, body = "Cần thu ${MoneyVnd.formatVnd(result.collectibleTotalVnd)} " +
                 "trên tổng ${MoneyVnd.formatVnd(result.grandTotalVnd)}")
             AppCard {
+                ShareBar(result.lines.map { (memberHue(null, it.displayName) ?: Muted) to it.amountVnd })
                 result.lines.forEach { l ->
                     LabeledAmount(l.displayName + if (l.isPayer) " (người ứng)" else " · ${l.description}", l.amountVnd)
                 }
@@ -455,31 +437,19 @@ private fun SplitTab(vm: DebtFlowViewModel, onSaved: () -> Unit) {
     }
     Button(onClick = { vm.saveSplit(onSaved) },
         enabled = !busy && result is SplitComputationResult.Valid && result.collectibleLines.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth()) { Text("Lưu vào sổ nợ") }
+        modifier = Modifier.cta()) { Text("Lưu vào sổ nợ") }
 }
 
 @Composable
 private fun SplitRowEditor(row: SplitRow, onChange: (SplitRow) -> Unit, onRemove: () -> Unit) {
-    AppCard {
+    Column(Modifier.padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(row.personName, { onChange(row.copy(personName = it, personId = null)) }, label = { Text("Người") }, singleLine = true,
-                modifier = Modifier.weight(1f))
-            IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Xóa dòng", tint = Outline) }
+            Field(row.personName, { onChange(row.copy(personName = it, personId = null)) }, "Người", Modifier.weight(1f))
+            IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Xóa dòng", tint = Muted) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(row.description, { onChange(row.copy(description = it)) }, label = { Text("Món") }, singleLine = true,
-                modifier = Modifier.weight(1f))
-            OutlinedTextField(row.amountText, { onChange(row.copy(amountText = it.filter(Char::isDigit))) }, label = { Text("Số tiền") },
-                singleLine = true, textStyle = TabularNumbers, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f))
+        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(row.description, { onChange(row.copy(description = it)) }, "Món", Modifier.weight(1f))
+            MoneyField(row.amountText, "Số tiền", Modifier.weight(1f)) { onChange(row.copy(amountText = it)) }
         }
     }
-}
-
-@Composable
-private fun MoneyField(value: String, label: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, { onChange(it.filter(Char::isDigit)) }, label = { Text(label) }, singleLine = true, textStyle = TabularNumbers,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        supportingText = { MainUiFormatting.parseVndInput(value)?.let { Text(MoneyVnd.formatVnd(it), style = TabularNumbers) } },
-        modifier = Modifier.fillMaxWidth())
 }

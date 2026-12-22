@@ -2,27 +2,19 @@ package com.debtflow.app.ui.ledger
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,27 +30,38 @@ import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.SessionData
 import com.debtflow.app.ui.Tone
-import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
+import com.debtflow.app.ui.components.ChoiceChip
 import com.debtflow.app.ui.components.EmptyState
+import com.debtflow.app.ui.components.LabeledAmount
+import com.debtflow.app.ui.components.ListCard
+import com.debtflow.app.ui.components.ListRow
+import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.PersonDisc
+import com.debtflow.app.ui.components.ScreenTitle
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.ShareBar
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.TiltBeam
 import com.debtflow.app.ui.components.VndText
+import com.debtflow.app.ui.components.memberHue
+import com.debtflow.app.ui.components.screenPadding
+import com.debtflow.app.ui.components.softShadow
 import com.debtflow.app.ui.navigation.AppNavigator
-import com.debtflow.app.ui.theme.Amber
-import com.debtflow.app.ui.theme.DeepTeal
-import com.debtflow.app.ui.theme.Emerald
+import com.debtflow.app.ui.theme.CoralGlow
 import com.debtflow.app.ui.theme.HeroSecondary
+import com.debtflow.app.ui.theme.HeroShape
 import com.debtflow.app.ui.theme.HeroText
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.Mint
-import com.debtflow.app.ui.theme.MoneyLarge
-import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.MintGlow
+import com.debtflow.app.ui.theme.MintInk
+import com.debtflow.app.ui.theme.Well
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentSource
 import com.debtflow.core.domain.model.Person
+import com.debtflow.core.domain.model.PersonBalanceSummary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -77,25 +80,11 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         vm.addObligation(current, person, name, description, amount)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Text("Sổ thu", style = MaterialTheme.typography.headlineSmall, color = Ink)
-            MutedText("Tiền chỉ được trừ khi bạn xác nhận.")
-        }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ScreenTitle("Sổ thu", "Tiền chỉ được trừ khi bạn xác nhận.") }
         if (sessions.size > 1) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(sessions, key = { it.id }) { s ->
-                    FilterChip(
-                        selected = s.id == currentId,
-                        onClick = { vm.selectSession(s.id) },
-                        label = { Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Mint, selectedLabelColor = Emerald)
-                    )
-                }
+                items(sessions, key = { it.id }) { s -> ChoiceChip(s.title, s.id == currentId) { vm.selectSession(s.id) } }
             }
         }
         val d = data
@@ -115,12 +104,7 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                 title = "${p.senderName ?: "Người gửi chưa rõ"} · +${MoneyVnd.formatVnd(p.amountVnd)}",
                 body = if (p.assignedPersonId != null) "Đã chọn ${names[p.assignedPersonId]?.displayName ?: "người"}, chờ chọn khoản"
                 else "Chưa rõ trả hộ ai",
-                actions = {
-                    Button(
-                        onClick = { nav.reconcile(p.sessionId, p.id) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Amber)
-                    ) { Text("Đối soát ngay") }
-                }
+                actions = { Button(onClick = { nav.reconcile(p.sessionId, p.id) }) { Text("Đối soát ngay") } }
             )
         }
         if (d.summary.pendingReviewPayments.isNotEmpty()) item {
@@ -128,83 +112,87 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                 body = "Xác nhận thuộc đợt thu này trước khi phân bổ. Xem mục Giao dịch bên dưới.")
         }
         item {
-            SectionHeader("Từng người")
-            OutlinedButton(onClick = { adding = true }) { Text("+ Thêm khoản") }
-        }
-        if (d.summary.personSummaries.isEmpty()) item { EmptyState("Chưa có khoản nào", "Tạo đơn ở tab Tạo đơn.") }
-        items(d.summary.personSummaries, key = { "p-" + it.person.id }) { ps ->
-            val status = MainUiFormatting.personStatus(ps)
-            AppCard(onClick = { nav.person(d.summary.session.id, ps.person.id) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(ps.person.displayName, style = MaterialTheme.typography.titleMedium, color = Ink, modifier = Modifier.weight(1f))
-                    StatusChip(status.text, status.tone)
-                }
-                MutedText(ps.obligations.joinToString(" · ") { "${it.obligation.description} ${MoneyVnd.formatVnd(it.obligation.amountVnd)}" })
-                Row {
-                    Column(Modifier.weight(1f)) {
-                        MutedText("Đã ghi nhận")
-                        VndText(ps.allocatedVnd, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        MutedText("Còn lại")
-                        VndText(ps.remainingVnd, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        MutedText("Phải trả")
-                        VndText(ps.totalOwedVnd, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+            SectionHeader("Từng người") {
+                FilledTonalButton(onClick = { adding = true }) { Text("+ Thêm khoản", style = MaterialTheme.typography.titleSmall) }
             }
+        }
+        val rows = d.summary.personSummaries
+        item {
+            if (rows.isEmpty()) EmptyState("Chưa có khoản nào", "Tạo đơn ở tab Tạo đơn.")
+            else ListCard(rows, header = {
+                ShareBar(rows.map { (memberHue(it.person.id, null) ?: Well) to it.totalOwedVnd },
+                    Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp))
+            }) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } }
         }
         item { SectionHeader("Giao dịch") }
-        if (d.payments.isEmpty()) item { EmptyState("Chưa có tiền về", "Tiền về từ thông báo ngân hàng hoặc nhập tay sẽ hiện ở đây.") }
-        items(d.payments, key = { "pay-" + it.id }) { p ->
-            PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) }
+        item {
+            if (d.payments.isEmpty()) EmptyState("Chưa có tiền về", "Tiền về từ thông báo ngân hàng hoặc nhập tay sẽ hiện ở đây.")
+            else ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } }
         }
         item { SectionHeader("Nhật ký") }
-        items(d.events.take(10), key = { "e-" + it.id }) { e ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(eventLabel(e.eventType), style = MaterialTheme.typography.bodyMedium, color = Ink, modifier = Modifier.weight(1f))
-                MutedText(time(e.createdAtMillis))
+        item {
+            Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                d.events.take(10).forEach { e ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(eventLabel(e.eventType), style = MaterialTheme.typography.bodyMedium, color = Ink, modifier = Modifier.weight(1f))
+                        MutedText(time(e.createdAtMillis))
+                    }
+                }
             }
-            HorizontalDivider(Modifier.padding(top = 8.dp))
         }
-        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 
 @Composable
 private fun HeroCard(d: SessionData) {
     val s = d.summary
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = DeepTeal),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Surface(Modifier.fillMaxWidth().softShadow(HeroShape), shape = HeroShape, color = Ink) {
+        Column(Modifier.padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.session.title, color = HeroText, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Bản ${s.session.revision}", color = HeroSecondary, style = MaterialTheme.typography.labelMedium)
+                MutedText("Bản ${s.session.revision}", color = HeroSecondary)
             }
-            Text("Cả nhóm còn phải thu", color = HeroSecondary, style = MaterialTheme.typography.bodyMedium)
-            VndText(s.groupRemainingVnd, style = MoneyLarge, color = HeroText, fontWeight = null)
-            HorizontalDivider(color = HeroSecondary.copy(alpha = 0.25f))
-            HeroLine("Tổng phải thu", s.totalObligationsVnd)
-            HeroLine("Đã phân bổ", s.allocatedTotalVnd)
-            HeroLine("Đã nhận, chờ gán", s.pendingScopeUnallocatedVnd)
-            if (s.overpaymentSurplusVnd > 0) HeroLine("Trả dư", s.overpaymentSurplusVnd)
-            Text("Người ứng: ${s.session.payerName}", color = HeroSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Cả nhóm còn phải thu", color = HeroSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 14.dp))
+            MoneyFigure(s.groupRemainingVnd, style = MaterialTheme.typography.displayMedium, color = HeroText)
+            TiltBeam(s.allocatedTotalVnd, s.totalObligationsVnd, Modifier.padding(top = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    MutedText("Đã phân bổ", color = HeroSecondary)
+                    VndText(s.allocatedTotalVnd, color = MintGlow, style = MaterialTheme.typography.titleMedium)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    MutedText("Tổng phải thu", color = HeroSecondary)
+                    VndText(s.totalObligationsVnd, color = CoralGlow, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 14.dp), color = HeroSecondary.copy(alpha = 0.25f))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LabeledAmount("Đã nhận, chờ gán", s.pendingScopeUnallocatedVnd, color = HeroText, labelColor = HeroSecondary)
+                if (s.overpaymentSurplusVnd > 0) LabeledAmount("Trả dư", s.overpaymentSurplusVnd, color = HeroText, labelColor = HeroSecondary)
+                Row {
+                    Text("Người ứng", color = HeroSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(s.session.payerName, color = HeroText, style = MaterialTheme.typography.titleSmall)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun HeroLine(label: String, amount: Long) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = HeroSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        VndText(amount, color = HeroText, style = MaterialTheme.typography.bodyLarge)
-    }
+private fun PersonRow(ps: PersonBalanceSummary, onClick: () -> Unit) {
+    val status = MainUiFormatting.personStatus(ps)
+    ListRow(
+        ps.person.displayName, onClick = onClick,
+        meta = ps.obligations.joinToString(" · ") { "${it.obligation.description} ${MoneyVnd.formatVnd(it.obligation.amountVnd)}" },
+        leading = { PersonDisc(ps.person.displayName, ps.person.id) },
+        titleEnd = { StatusChip(status.text, status.tone) },
+        below = {
+            MutedText("Đã ghi nhận ${MoneyVnd.formatVnd(ps.allocatedVnd)} / ${MoneyVnd.formatVnd(ps.totalOwedVnd)}", Modifier.weight(1f))
+            // "Còn …" is already the chip for people who simply owe; other open balances are spelled out here.
+            if (status.tone == Tone.Pending && ps.remainingVnd > 0) MutedText("Còn ${MoneyVnd.formatVnd(ps.remainingVnd)}")
+        }
+    )
 }
 
 @Composable
@@ -214,22 +202,17 @@ fun PaymentRow(payment: Payment, data: SessionData, people: Map<String, Person>,
     val owners = own.mapNotNull { a ->
         data.summary.personSummaries.firstOrNull { ps -> ps.obligations.any { it.obligation.id == a.obligationId } }?.person?.displayName
     }.distinct()
-    AppCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(payment.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleSmall, color = Ink,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                MutedText(listOfNotNull(sourceLabel(payment.source), payment.txnCode?.let { "Mã $it" }, payment.note).joinToString(" · "))
-            }
-            VndText(payment.amountVnd, prefix = "+", color = Emerald)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val holder = owners.joinToString(", ").ifEmpty { payment.assignedPersonId?.let { people[it]?.displayName }.orEmpty() }
+    ListRow(
+        payment.senderName ?: "Người gửi chưa rõ", onClick = onClick,
+        meta = listOfNotNull(sourceLabel(payment.source), payment.txnCode?.let { "Mã $it" }, payment.note?.ifBlank { null }).joinToString(" · "),
+        leading = { PersonDisc(payment.senderName) },
+        titleEnd = { VndText(payment.amountVnd, prefix = "+", color = MintInk) },
+        below = {
+            MutedText(if (holder.isNotEmpty()) "Cho $holder" else "", Modifier.weight(1f))
             StatusChip(status.text, status.tone)
-            Spacer(Modifier.weight(1f))
-            val holder = owners.joinToString(", ").ifEmpty { payment.assignedPersonId?.let { people[it]?.displayName }.orEmpty() }
-            if (holder.isNotEmpty()) Text("Cho $holder", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
-    }
+    )
 }
 
 fun sourceLabel(source: PaymentSource) = when (source) {

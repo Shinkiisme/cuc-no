@@ -10,16 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -40,16 +39,22 @@ import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.EmptyState
+import com.debtflow.app.ui.components.Field
+import com.debtflow.app.ui.components.ListCard
+import com.debtflow.app.ui.components.ListRow
+import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.PersonDisc
+import com.debtflow.app.ui.components.ScreenTitle
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.components.VndText
+import com.debtflow.app.ui.components.Wrap
+import com.debtflow.app.ui.components.screenPadding
 import com.debtflow.app.ui.ledger.PaymentRow
 import com.debtflow.app.ui.navigation.AppNavigator
-import com.debtflow.app.ui.reconcile.FlowRow2
-import com.debtflow.app.ui.theme.Emerald
 import com.debtflow.app.ui.theme.Ink
-import com.debtflow.app.ui.theme.TabularNumbers
+import com.debtflow.app.ui.theme.MintInk
 import com.debtflow.core.domain.model.DedupStatus
 import com.debtflow.core.domain.model.ListenerConnectionState
 import com.debtflow.core.domain.model.ListenerHealthSnapshot
@@ -81,23 +86,22 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var showSim by remember { mutableStateOf(false) }
     val d = data
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Tiền về", style = MaterialTheme.typography.headlineSmall, color = Ink)
-            d?.let { MutedText("Đưa vào: ${it.summary.session.title}") }
+            ScreenTitle("Tiền về", d?.let { "Đưa vào: ${it.summary.session.title}" })
         }
         item {
             val (label, tone) = listenerStatus(health)
             Callout(tone, "Thông báo ngân hàng: $label",
                 body = if (health.state == ListenerConnectionState.CONNECTED) "${health.enabledPackages.size} ứng dụng đã bật. Chỉ đọc trên máy."
                 else "Bật quyền đọc thông báo và chọn ngân hàng ở Cài đặt.") {
-                TextButton(onClick = { nav.tab("settings") }) { Text("Mở Cài đặt") }
+                FilledTonalButton(onClick = { nav.tab("settings") }) { Text("Mở Cài đặt") }
             }
         }
         item {
-            FlowRow2 {
+            Wrap {
                 Button(onClick = { showManual = true }, enabled = d != null) { Text("+ Nhập tay") }
-                OutlinedButton(onClick = { showSim = true }) { Text("Mô phỏng thông báo") }
+                FilledTonalButton(onClick = { showSim = true }) { Text("Mô phỏng thông báo") }
             }
         }
         item { SectionHeader("Thông báo chờ xử lý") }
@@ -113,7 +117,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             item { SectionHeader("Giao dịch của đợt thu") }
             if (d.payments.isEmpty()) item { EmptyState("Chưa có giao dịch", "Nhập tay hoặc nhận từ thông báo.") }
             val names = people.associateBy { it.id }
-            items(d.payments, key = { "p-" + it.id }) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } }
+            if (d.payments.isNotEmpty()) item { ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
         }
     }
 
@@ -124,19 +128,18 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
 
     if (showSim) {
         ModalBottomSheet(onDismissRequest = { showSim = false }) {
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item {
-                    Text("Mô phỏng thông báo", style = MaterialTheme.typography.titleLarge, color = Ink)
-                    MutedText("Dữ liệu giả từ “DebtFlow Demo Bank”. Chạm để bật ngân hàng demo và gửi thử.")
-                    OutlinedButton(onClick = { vm.simulateAll() }, modifier = Modifier.padding(top = 8.dp)) { Text("Chạy cả 10") }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Mô phỏng thông báo", style = MaterialTheme.typography.headlineSmall, color = Ink)
+                        MutedText("Dữ liệu giả từ “DebtFlow Demo Bank”. Chạm để bật ngân hàng demo và gửi thử.")
+                        FilledTonalButton(onClick = { vm.simulateAll() }) { Text("Chạy cả 10") }
+                    }
                 }
-                items(NotificationSimulator.scenario(), key = { it.key }) { n ->
-                    AppCard(onClick = { vm.simulate(n) }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(n.label, style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
-                            simResults[n.key]?.let { StatusChip(it, if (it.startsWith("Đã bỏ qua")) Tone.Neutral else Tone.Positive) }
-                        }
-                        MutedText(n.bigText.replace('\n', ' '))
+                item {
+                    ListCard(NotificationSimulator.scenario(), dividerInset = 18.dp) { n ->
+                        ListRow(n.label, meta = n.bigText.replace('\n', ' '), onClick = { vm.simulate(n) },
+                            below = simResults[n.key]?.let { r -> { StatusChip(r, if (r.startsWith("Đã bỏ qua")) Tone.Neutral else Tone.Positive) } })
                     }
                 }
             }
@@ -158,25 +161,28 @@ private fun DraftCard(
         DedupStatus.LINKED_TO_PAYMENT -> "Đã liên kết" to Tone.Neutral
     }
     AppCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PersonDisc(draft.senderName)
             Column(Modifier.weight(1f)) {
                 Text(draft.senderName ?: "Người gửi chưa rõ", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText(listOfNotNull(draft.txnCode?.let { "Mã $it" }, draft.note).joinToString(" · "))
             }
-            VndText(draft.amountVnd, prefix = "+", color = Emerald)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                VndText(draft.amountVnd, prefix = "+", color = MintInk)
+                StatusChip(label, tone)
+            }
         }
-        StatusChip(label, tone)
         if (status == DedupStatus.SUSPECT_DUPLICATE) MutedText(
             if (mergeTarget == null) "Có thể trùng một thông báo khác hoặc giao dịch ở đợt khác. Nếu trùng, chọn Bỏ qua."
             else "Có thể trùng: " + listOfNotNull(mergeTarget.senderName ?: "Người gửi chưa rõ", MoneyVnd.formatVnd(mergeTarget.amountVnd),
                 mergeTarget.txnCode?.let { "Mã $it" },
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     .format(Date(mergeTarget.occurredAtMillis ?: mergeTarget.receivedAtMillis))).joinToString(" · "))
-        FlowRow2 {
+        Wrap {
             when (status) {
                 DedupStatus.SUSPECT_DUPLICATE -> {
                     Button(onClick = { mergeTarget?.let { onMerge(it.id) } }, enabled = canAct && mergeTarget != null) { Text("Gộp giao dịch") }
-                    OutlinedButton(onClick = onAccept, enabled = canAct) { Text("Tách riêng") }
+                    FilledTonalButton(onClick = onAccept, enabled = canAct) { Text("Tách riêng") }
                 }
                 DedupStatus.CONFLICT -> MutedText("Mã giao dịch trùng nhưng nội dung khác. Hãy kiểm tra trong app ngân hàng.")
                 else -> Button(onClick = onAccept, enabled = canAct) { Text("Thuộc đợt thu này") }
@@ -203,8 +209,8 @@ private fun ManualPaymentDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nhập tiền về") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(line, { text ->
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Field(line, { text ->
                     line = text
                     pasted = parse(text)
                     pasted?.let {
@@ -213,17 +219,17 @@ private fun ManualPaymentDialog(
                         note = it.note.orEmpty()
                         code = it.txnCode.orEmpty()
                     }
-                }, label = { Text("Dán tin báo có (không bắt buộc)") }, maxLines = 3,
-                    supportingText = { if (line.isNotBlank()) Text(if (pasted != null) "Đã điền bên dưới, hãy kiểm tra lại."
-                        else "Không thấy khoản tiền vào rõ ràng. Hãy nhập tay.") })
-                OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("Số tiền (đ)") }, singleLine = true,
-                    textStyle = TabularNumbers, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { value?.let { Text(com.debtflow.core.domain.model.MoneyVnd.formatVnd(it), style = TabularNumbers) } })
-                OutlinedTextField(sender, { sender = it }, label = { Text("Người gửi") }, singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text("Nội dung") }, singleLine = true)
-                OutlinedTextField(code, { code = it }, label = { Text("Mã GD (không bắt buộc)") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Checkbox(verify, { verify = it })
+                }, "Dán tin báo có (không bắt buộc)", singleLine = false, maxLines = 3, support = when {
+                    line.isBlank() -> null
+                    pasted != null -> "Đã điền bên dưới, hãy kiểm tra lại."
+                    else -> "Không thấy khoản tiền vào rõ ràng. Hãy nhập tay."
+                })
+                MoneyField(amount, "Số tiền (đ)") { amount = it }
+                Field(sender, { sender = it }, "Người gửi")
+                Field(note, { note = it }, "Nội dung")
+                Field(code, { code = it }, "Mã GD (không bắt buộc)")
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().toggleable(verify, role = Role.Checkbox) { verify = it }) {
+                    Checkbox(verify, null, Modifier.padding(end = 12.dp, top = 12.dp, bottom = 12.dp))
                     Text("Thuộc đợt thu này", style = MaterialTheme.typography.bodyMedium)
                 }
             }
