@@ -36,5 +36,6 @@ include(
     ":feature:nlp",
     ":feature:notification",
     ":feature:face",
-    ":feature:voice"
+    ":feature:voice",
+    ":feature:scan"
 )
