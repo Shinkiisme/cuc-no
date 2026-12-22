@@ -8,7 +8,7 @@ private fun words(text: String) = text.split(' ').toHashSet()
 
 private val titles = words("anh chị em bé cô chú bạn a c e chi ban")
 private val connectors = words("và với va voi & + , cùng")
-private val fillers = words("ơi oi nha nhé nhe nè ạ à luôn @ : - – • * ( ) [ ] . \"")
+private val fillers = words("thôi thoi ơi oi nha nhé nhe nè ạ à luôn @ : - – • * ( ) [ ] . \"")
 private val foods = words("trà cơm cà cafe bánh phở bún mì lẩu nước bia chè xôi gà bò sinh sữa kem vé ship " +
     "nướng tra com ca cf banh pho bun mi lau nuoc che xoi ve canh rau đậu trứng thịt cá tôm mực chả giò khoai ngô đá rượu")
 // Lowercase first words that continue the previous person's line; any other may be an unsaved name.

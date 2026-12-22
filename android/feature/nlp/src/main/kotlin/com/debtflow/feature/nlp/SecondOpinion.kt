@@ -208,7 +208,12 @@ internal fun settle(rules: List<Draft>, opinion: Opinion, text: String): List<Dr
     }
 
     val groups = opinion.lines.groupBy { it.at }
-    val (certain, shaky) = groups.values.partition { lines -> lines.all { it.sure >= SURE } }
+    // "Vy đã ck 30k, còn Huy 55k": who says they have paid is spelled out, so the rules decide between several.
+    val claimed = groups.values.map { lines ->
+        val said = rules.filter { it.role == PAYMENT_CLAIM && it.who != null && it.value == lines[0].value && lines[0].at.from in it.place }.map { it.who!!.key }
+        if (said.isEmpty()) lines else lines.filter { it.role != PAYMENT_CLAIM || it.who?.key in said }.ifEmpty { lines }
+    }
+    val (certain, shaky) = claimed.partition { lines -> lines.all { it.sure >= SURE } }
     certain.flatten().forEach(::take)
     for (lines in shaky) {
         val at = lines[0].at

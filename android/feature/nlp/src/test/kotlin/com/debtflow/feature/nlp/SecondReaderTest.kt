@@ -27,6 +27,11 @@ class SecondReaderTest {
         assertEquals(listOf(45_000L, 50_000L, 10_000L, 10_000L), lines("Khoa 45k, Linh 50k, ship 20k chia đều").map { it.second })
     }
 
+    @Test fun onlyWhoSaysSoHasPaid() {
+        assertEquals(listOf(Triple("Phong", 30_000L, PAYMENT_CLAIM), Triple("Khoa", 55_000L, OBLIGATION), Triple("Linh", 55_000L, OBLIGATION)),
+            lines("Phong đã ck 30k rồi nha, còn Khoa 55k với Linh 55k chưa trả"))
+    }
+
     /** The first message somebody pastes, before anybody is saved. */
     @Test fun commonNamesAreReadBeforeAnybodyIsSaved() {
         val read = VietnameseTextParser().parse("Yến trả rồi nhé, còn Ngân Hà 55k với Khoa 55k chưa trả").lines
