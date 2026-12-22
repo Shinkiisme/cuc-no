@@ -74,4 +74,31 @@ class ReconciliationEngineTest {
         assertTrue(best.isCombined)
         assertEquals(5000L,best.unallocatedRemainderVnd)
     }
+
+    @Test fun namesAreFolded() {
+        assertEquals("le van thanh", foldName("  Lê \u00a0 VĂN\tThanh "))
+        assertEquals("do duc", foldName("Đỗ Đức"))
+        assertTrue(sameName("LE VAN THANH", "Lê Văn Thanh"))
+        assertFalse(sameName(" ", " "))
+        assertFalse(sameName(null, null))
+        val people = friends.map { if (it.id == "Huy") it.copy(aliases = listOf("Lê Văn Thanh")) else it }
+        val top = ReconciliationEngine().reconcile(payment("LE VAN THANH", 50000), people, food)
+        assertEquals("Huy", top.candidates.first().personId)
+        assertFalse(top.isAmbiguous)
+    }
+
+    @Test fun accentNamesakesAreAsked() {
+        val people = listOf("Lan", "Lân").map { Person(it, it, createdAtMillis = 0) }
+        fun find(second: Long) = ReconciliationEngine().reconcile(payment("LAN", 50000), people,
+            listOf(item("4", "Lan", 50000), item("6", "Lân", second)))
+        for (amount in listOf(50000L, 80000L)) {
+            val result = find(amount)
+            assertTrue(result.isAmbiguous)
+            assertTrue(result.decisionQuestion!!.contains("Lan hay Lân"))
+        }
+        // Still asked when the namesake owes nothing right now.
+        val alone = ReconciliationEngine().reconcile(payment("LAN", 50000), people, listOf(item("4", "Lan", 50000)))
+        assertTrue(alone.isAmbiguous)
+        assertNotNull(alone.decisionQuestion)
+    }
 }

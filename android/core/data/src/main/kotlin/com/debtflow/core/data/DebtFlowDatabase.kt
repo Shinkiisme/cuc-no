@@ -92,6 +92,29 @@ interface LedgerDao {
     fun reminders(sessionId: String): Flow<List<ReminderDraftEntity>>
     @Query("UPDATE reminder_drafts SET isInvalidated=1 WHERE sessionId=:sessionId")
     suspend fun invalidate(sessionId: String)
+
+    @Query("UPDATE sessions SET title=:title WHERE id=:id") suspend fun rename(id: String, title: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM obligations WHERE personId=:id UNION ALL SELECT 1 FROM payments WHERE assignedPersonId=:id)")
+    suspend fun referenced(id: String): Boolean
+    @Query("DELETE FROM people WHERE id=:id") suspend fun deletePerson(id: String)
+
+    // A session's rows, deleted in this order to satisfy the foreign keys.
+    @Query("DELETE FROM reminder_drafts WHERE sessionId=:id") suspend fun deleteReminders(id: String)
+    @Query("DELETE FROM ledger_events WHERE sessionId=:id") suspend fun deleteEvents(id: String)
+    @Query("DELETE FROM allocations WHERE paymentId IN (SELECT id FROM payments WHERE sessionId=:id)")
+    suspend fun deleteAllocations(id: String)
+    @Query("DELETE FROM payments WHERE sessionId=:id") suspend fun deletePayments(id: String)
+    @Query("DELETE FROM obligations WHERE sessionId=:id") suspend fun deleteItems(id: String)
+    @Query("DELETE FROM sessions WHERE id=:id") suspend fun deleteSession(id: String)
+
+    // Backup: insertion order (rowid) is kept because some screens sort by it.
+    @Query("SELECT * FROM people ORDER BY rowid") suspend fun allPeople(): List<PersonEntity>
+    @Query("SELECT * FROM sessions ORDER BY rowid") suspend fun allSessions(): List<CollectionSessionEntity>
+    @Query("SELECT * FROM obligations ORDER BY rowid") suspend fun allItems(): List<ObligationEntity>
+    @Query("SELECT * FROM payments ORDER BY rowid") suspend fun allPayments(): List<PaymentEntity>
+    @Query("SELECT * FROM allocations ORDER BY rowid") suspend fun allAllocations(): List<AllocationEntity>
+    @Query("SELECT * FROM ledger_events ORDER BY rowid") suspend fun allEvents(): List<LedgerEventEntity>
+    @Query("DELETE FROM processed_actions") suspend fun clearProcessed()
 }
 
 @Dao
@@ -112,15 +135,17 @@ interface NotificationDao {
     suspend fun payment(bank: String?, mask: String?, code: String): PaymentEntity?
     @Query("SELECT * FROM notification_drafts WHERE bankPackage=:bank AND accountMask IS :mask AND txnCode=:code AND dedupStatus!='CONFLICT' ORDER BY rowid LIMIT 1")
     suspend fun matching(bank: String, mask: String?, code: String): NotificationDraftEntity?
-    /** With a [code], only rows lacking one can be the same transfer; coded rows are compared by code. */
-    @Query("""SELECT EXISTS(
-        SELECT 1 FROM payments WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
-          AND (senderName IS NULL OR :sender IS NULL OR senderName=:sender COLLATE NOCASE)
+    @Query("SELECT * FROM notification_drafts ORDER BY rowid") suspend fun all(): List<NotificationDraftEntity>
+    @Query("DELETE FROM notification_drafts") suspend fun clear()
+    @Query("UPDATE notification_drafts SET linkedPaymentId=NULL WHERE linkedPaymentId IN (SELECT id FROM payments WHERE sessionId=:sessionId)")
+    suspend fun unlink(sessionId: String)
+    /** Senders of near-identical transfers, compared in Kotlin since SQLite cannot fold accents.
+     *  With a [code], only rows lacking one can be the same transfer; coded rows are compared by code. */
+    @Query("""SELECT COALESCE(senderName,'') FROM payments WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
           AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000
-        UNION ALL SELECT 1 FROM notification_drafts WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
-          AND (senderName IS NULL OR :sender IS NULL OR senderName=:sender COLLATE NOCASE)
-          AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000)""")
-    suspend fun near(amount: Long, sender: String?, time: Long, code: String?): Boolean
+        UNION ALL SELECT COALESCE(senderName,'') FROM notification_drafts WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
+          AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000""")
+    suspend fun nearSenders(amount: Long, time: Long, code: String?): List<String>
 }
 
 data class TemplateCount(val personId: String, val count: Int)
@@ -136,7 +161,7 @@ interface TemplateDao {
 @Database(entities = [PersonEntity::class, CollectionSessionEntity::class, ObligationEntity::class,
     PaymentEntity::class, AllocationEntity::class, ProcessedActionEntity::class, LedgerEventEntity::class,
     ReminderDraftEntity::class, FaceTemplateEntity::class, NotificationDraftEntity::class],
-    version = 1, exportSchema = false)
+    version = 1, exportSchema = true)
 @TypeConverters(AliasConverter::class)
 abstract class DebtFlowDatabase : RoomDatabase() {
     abstract fun ledgerDao(): LedgerDao

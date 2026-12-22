@@ -77,6 +77,75 @@ class LedgerRepositoryImpl(
         return person
     }
 
+    override suspend fun renameSession(sessionId: String, title: String) = database.withTransaction {
+        val name = title.trim()
+        require(name.isNotEmpty()) { "Tên đợt thu không được để trống" }
+        val before = session(sessionId)
+        ledger.rename(sessionId, name)
+        record(before, id(), "RENAME_SESSION", name) // Also invalidates reminders quoting the old title.
+        Unit
+    }
+
+    override suspend fun deleteSession(sessionId: String) = database.withTransaction {
+        drafts.unlink(sessionId)
+        ledger.deleteReminders(sessionId)
+        ledger.deleteEvents(sessionId)
+        ledger.deleteAllocations(sessionId)
+        ledger.deletePayments(sessionId)
+        ledger.deleteItems(sessionId)
+        ledger.deleteSession(sessionId)
+    }
+
+    override suspend fun renamePerson(personId: String, name: String) = database.withTransaction {
+        val newName = name.trim()
+        require(newName.isNotEmpty()) { "Tên không được để trống" }
+        val person = requireNotNull(ledger.person(personId)?.value) { "Không tìm thấy người" }
+        require(ledger.allPeople().map { it.value }.filter { it.id != personId }
+            .none { other -> (other.aliases + other.displayName).any { it.trim().equals(newName, true) } }) {
+            "Tên này đã dùng cho người khác"
+        }
+        ledger.save(PersonEntity(person.copy(displayName = newName)))
+    }
+
+    override suspend fun deletePerson(personId: String) = database.withTransaction {
+        require(!ledger.referenced(personId)) { "Người này còn trong một đợt thu nên chưa xóa được" }
+        removePerson(personId)
+    }
+
+    private suspend fun removePerson(personId: String) {
+        templates.delete(personId)
+        ledger.deletePerson(personId)
+    }
+
+    override suspend fun exportBackup() = withContext(Dispatchers.Default) {
+        database.withTransaction {
+            Backup(BACKUP_FORMAT, BACKUP_VERSION, System.currentTimeMillis(),
+                ledger.allPeople().map { it.value }, ledger.allSessions().map { it.value },
+                ledger.allItems().map { it.value }, ledger.allPayments().map { it.value },
+                ledger.allAllocations().map { it.value }, ledger.allEvents().map { it.value },
+                drafts.all().map { it.value })
+        }.encode()
+    }
+
+    override suspend fun restoreBackup(json: String) = withContext(Dispatchers.Default) {
+        val backup = decodeBackup(json)
+        database.withTransaction {
+            ledger.allSessions().forEach { deleteSession(it.value.id) }
+            drafts.clear()
+            // A restored pending draft may have been confirmed since the export; its action id must be free again.
+            ledger.clearProcessed()
+            val kept = backup.people.map { it.id }.toSet()
+            ledger.allPeople().filter { it.value.id !in kept }.forEach { removePerson(it.value.id) }
+            backup.people.forEach { ledger.save(PersonEntity(it)) }
+            backup.sessions.forEach { ledger.insert(CollectionSessionEntity(it)) }
+            ledger.insertItems(backup.obligations.map(::ObligationEntity))
+            backup.payments.forEach { ledger.insert(PaymentEntity(it)) }
+            ledger.insertAllocations(backup.allocations.map(::AllocationEntity))
+            backup.ledgerEvents.forEach { ledger.insert(LedgerEventEntity(it)) }
+            backup.notificationDrafts.forEach { drafts.insert(NotificationDraftEntity(it)) }
+        }
+    }
+
     private suspend fun addItems(sessionId: String, lines: List<SplitAllocationLine>, time: Long): List<Obligation> {
         require(lines.isNotEmpty() && lines.all { !it.isPayer && it.amountVnd > 0 }) { "Kiểm tra phần cần thu" }
         MoneyVnd.safeSumVnd(lines.map { it.amountVnd })
@@ -148,7 +217,7 @@ class LedgerRepositoryImpl(
         val existing = code?.let { drafts.payment(bankPackage, accountMask, it)?.value }
         if (existing != null) {
             require(existing.sessionId == sessionId && existing.amountVnd == amountVnd &&
-                compatible(existing.senderName, senderName)) { "Mã giao dịch đã có thông tin khác" }
+                compatibleSender(existing.senderName, senderName)) { "Mã giao dịch đã có thông tin khác" }
             return@withTransaction existing
         }
         val payment = Payment(id(), sessionId, amountVnd, source, bankPackage, accountMask, code,
@@ -255,6 +324,8 @@ class LedgerRepositoryImpl(
     private fun compatible(a: String?, b: String?) =
         a.isNullOrBlank() || b.isNullOrBlank() || a.trim().equals(b.trim(), true)
 
+    private fun compatibleSender(a: String?, b: String?) = a.isNullOrBlank() || b.isNullOrBlank() || sameName(a, b)
+
     override suspend fun ingestNotificationCredit(credit: ParsedBankCredit) = database.withTransaction {
         require(credit.amountVnd > 0)
         val code = credit.txnCode?.takeIf { it.isNotBlank() }
@@ -268,7 +339,7 @@ class LedgerRepositoryImpl(
         val payment = code?.let { drafts.payment(credit.bankPackage, credit.accountMask, it)?.value }
         val prior = code?.let { drafts.matching(credit.bankPackage, credit.accountMask, it)?.value }
         fun matches(amount: Long, sender: String?, note: String?, time: Long?) =
-            amount == credit.amountVnd && compatible(sender, credit.senderName) && compatible(note, credit.note) &&
+            amount == credit.amountVnd && compatibleSender(sender, credit.senderName) && compatible(note, credit.note) &&
                 (time == null || credit.occurredAtMillis == null || time == credit.occurredAtMillis)
         val status = when {
             payment != null -> if (matches(payment.amountVnd, payment.senderName, payment.note, payment.occurredAtMillis))
@@ -281,7 +352,8 @@ class LedgerRepositoryImpl(
                     return@withTransaction prior
                 DedupStatus.CONFLICT
             }
-            drafts.near(credit.amountVnd, credit.senderName, credit.occurredAtMillis ?: credit.receivedAtMillis, code) ->
+            drafts.nearSenders(credit.amountVnd, credit.occurredAtMillis ?: credit.receivedAtMillis, code)
+                .any { compatibleSender(it, credit.senderName) } ->
                 DedupStatus.SUSPECT_DUPLICATE
             else -> DedupStatus.UNIQUE
         }

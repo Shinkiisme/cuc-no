@@ -33,6 +33,22 @@ interface LedgerRepository {
 
     suspend fun upsertPerson(person: Person): Person
 
+    /** Throws IllegalArgumentException with a user-facing message, as do the other functions below. */
+    suspend fun renameSession(sessionId: String, title: String)
+
+    /** Removes the session and its ledger; people and face templates stay. */
+    suspend fun deleteSession(sessionId: String)
+
+    suspend fun renamePerson(personId: String, name: String)
+
+    /** Rejected while any item or payment still references the person. */
+    suspend fun deletePerson(personId: String)
+
+    suspend fun exportBackup(): String
+
+    /** Replaces all ledger data, or nothing when the file is rejected. */
+    suspend fun restoreBackup(json: String)
+
     suspend fun createSessionWithObligations(
         title: String,
         payerName: String,
