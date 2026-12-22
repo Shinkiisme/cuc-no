@@ -33,7 +33,7 @@ private val backupJson = Json {
     encodeDefaults = true
 }
 
-private const val UNREADABLE = "Tệp sao lưu bị hỏng hoặc không đúng định dạng"
+private const val UNREADABLE = "File sao lưu bị hỏng hoặc không đúng định dạng"
 
 /** Parses and fully checks a file, so nothing is deleted for a file that cannot be restored. */
 internal fun decodeBackup(json: String): Backup {
@@ -43,21 +43,21 @@ internal fun decodeBackup(json: String): Backup {
         throw IllegalArgumentException(UNREADABLE, e)
     }
     val root = read { backupJson.parseToJsonElement(json).jsonObject }
-    require(read { root["format"]?.jsonPrimitive?.content } == BACKUP_FORMAT) { "Đây không phải tệp sao lưu DebtFlow" }
+    require(read { root["format"]?.jsonPrimitive?.content } == BACKUP_FORMAT) { "Đây không phải file sao lưu DebtFlow" }
     val version = read { requireNotNull(root["version"]).jsonPrimitive.int }
-    require(version <= BACKUP_VERSION) { "Tệp sao lưu từ phiên bản mới hơn. Hãy cập nhật ứng dụng." }
+    require(version <= BACKUP_VERSION) { "File sao lưu từ phiên bản mới hơn. Hãy cập nhật ứng dụng." }
     require(version == BACKUP_VERSION) { UNREADABLE }
     val backup = read { backupJson.decodeFromJsonElement<Backup>(root) }
     try {
         backup.check()
     } catch (e: ArithmeticException) {
-        throw IllegalArgumentException("Tổng tiền trong tệp sao lưu vượt giới hạn", e)
+        throw IllegalArgumentException("Tổng tiền trong file sao lưu vượt giới hạn", e)
     }
     return backup
 }
 
 private fun Backup.check() {
-    fun rule(ok: Boolean) = require(ok) { "Tệp sao lưu có dữ liệu sổ nợ không hợp lệ" }
+    fun rule(ok: Boolean) = require(ok) { "File sao lưu có dữ liệu sổ nợ không hợp lệ" }
     fun <T> unique(rows: List<T>, key: (T) -> Any) = rule(rows.map(key).toSet().size == rows.size)
     unique(people) { it.id }
     unique(sessions) { it.id }

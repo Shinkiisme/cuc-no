@@ -1,16 +1,16 @@
 # Hiệu chỉnh ngưỡng nhận diện khuôn mặt
 
-Giá trị trong `FaceRecognitionConfig`: `minScore` **0.40**, `minMargin` **0.05**, `minConfidence` **0.70** (giữ nguyên), `minBlurScore` **15** (trước đây tắt).
+Giá trị trong `FaceRecognitionConfig`: `minScore` **0.40**, `minMargin` **0.10** (giữ nguyên), `minConfidence` **0.70** (giữ nguyên), `minBlurScore` **15** (trước đây tắt).
 
 ## Dữ liệu và cách đo
 - LFW bản gốc, không căn chỉnh (`lfw.tgz`, https://ndownloader.figshare.com/files/5976018). Tối đa 6 ảnh mỗi người: 9674 ảnh, 5749 người.
 - Python, `opencv-python-headless` 4.12.0, đúng hai file ONNX trong `assets/models`, làm theo `OpenCvFaceEngine` và `FaceMatcher` (ảnh tối đa 1280, ngưỡng detector 0.6, `alignCrop`, chuẩn hoá L2, lấy điểm cao nhất mỗi người, hai mặt cùng một người thì bỏ cả hai). Mỗi ảnh LFW lấy khuôn mặt gần tâm nhất.
 - Chia **người** làm hai nửa ngẫu nhiên (seed 1): nửa phát triển để chọn ngưỡng, nửa đánh giá để báo cáo.
 - Mỗi "ảnh nhóm" giả lập: 4–10 người đã đăng ký (1–3 ảnh mỗi người, ảnh cỡ đầy đủ) và 1–4 người lạ; 4000 ảnh nhóm mỗi cỡ mặt. Mặt dò được giữ nguyên cỡ (`full`) hoặc thu nhỏ ảnh để mặt rộng 60/50/40/30 px.
-- Chọn ngưỡng: tìm lưới `minScore` 0.30–0.70 và `minMargin` 0–0.16 với gợi ý sai ≤ 0,5%. Trên nửa phát triển, sai cao nhất chỉ 0,06%, đúng nhiều nhất ở 0.35 (97,9%). Chọn 0.40 (đúng 97,3%, sai 0,02%) để chừa khoảng an toàn cho dữ liệu thật. `minMargin` gần như không ảnh hưởng trên LFW. `minConfidence` 0.8 cho kết quả như 0.7; 0.9 mất khoảng 1,4 điểm đúng.
+- Chọn ngưỡng: tìm lưới `minScore` 0.30–0.70 và `minMargin` 0–0.16 với gợi ý sai ≤ 0,5%. Trên nửa phát triển, sai cao nhất chỉ 0,06%, đúng nhiều nhất ở 0.35 (97,9%). Chọn 0.40 (đúng 97,3%, sai 0,02%) để chừa khoảng an toàn cho dữ liệu thật. `minMargin` gần như không ảnh hưởng trên nhóm ngẫu nhiên nên giữ 0.10 cho an toàn (xem "Nhóm người giống nhau"). `minConfidence` 0.8 cho kết quả như 0.7; 0.9 mất khoảng 1,4 điểm đúng.
 
 ## Kết quả trên nửa đánh giá
-"Sai" là gợi ý sai tên; "chọn tay" là tỉ lệ người đã đăng ký không được gợi ý (người lạ không được gợi ý là đúng).
+Bảng này đo với `minMargin` 0.05; mức 0.10 đang dùng thấp hơn khoảng 0,1 điểm đúng ở nhóm ngẫu nhiên. "Sai" là gợi ý sai tên; "chọn tay" là tỉ lệ người đã đăng ký không được gợi ý (người lạ không được gợi ý là đúng).
 
 | Cỡ mặt | Sai (đã đăng ký) | Sai (người lạ) | Đúng | Chọn tay | Cũ (0.65/0.10, không lọc mờ): đúng |
 |---|---|---|---|---|---|
@@ -21,6 +21,16 @@ Giá trị trong `FaceRecognitionConfig`: `minScore` **0.40**, `minMargin` **0.0
 | 30 px (mẫu nhỏ hơn, ~1/5) | 0,02% | 0,09% | 95,1% | 4,9% | 40,1% |
 
 Với ngưỡng cũ, sai là 0,00% ở mọi cỡ.
+
+## Nhóm người giống nhau
+Bạn bè thường cùng độ tuổi, cùng vùng nên giống nhau hơn nhóm ngẫu nhiên. Thử trường hợp khó nhất có thể dựng từ LFW: mỗi nhóm gồm một người và những người có mặt gần nhất với họ, người lạ cũng lấy từ nhóm gần đó (2500 ảnh nhóm, nửa đánh giá, `minScore` 0.40).
+
+| Cỡ mặt | `minMargin` | Sai (đã đăng ký) | Sai (người lạ) | Đúng |
+|---|---|---|---|---|
+| đầy đủ | 0.05 | 0,06% | 0,00% | 97,5% |
+| đầy đủ | **0.10** | 0,06% | 0,00% | 96,6% |
+| 40 px | 0.05 | 0,03% | 0,03% | 96,5% |
+| 40 px | **0.10** | 0,06% | 0,02% | 95,7% |
 
 ## Độ mờ
 Điểm mờ là phương sai Laplacian của mặt **đã căn chỉnh 112×112**. Cách cũ (cắt thô từ ảnh) bị sai: mặt càng nhỏ điểm càng cao (trung vị 168 ở ảnh đầy đủ, 2643 ở mặt 20 px).

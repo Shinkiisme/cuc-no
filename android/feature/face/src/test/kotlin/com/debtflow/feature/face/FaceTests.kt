@@ -53,8 +53,8 @@ class FaceMatcherTest {
     }
 
     @Test fun defaultThresholds() {
-        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.36f).single().status)
-        assertEquals(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.38f).single().status)
+        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.31f).single().status)
+        assertEquals(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.33f).single().status)
     }
 
     @Test fun insufficientProfiles() {

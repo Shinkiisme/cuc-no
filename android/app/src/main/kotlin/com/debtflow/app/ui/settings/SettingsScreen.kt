@@ -48,7 +48,6 @@ import com.debtflow.app.ui.components.PersonDisc
 import com.debtflow.app.ui.components.ScreenTitle
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.StatusChip
-import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
 import com.debtflow.app.ui.components.screenPadding
 import com.debtflow.app.ui.incoming.listenerStatus
@@ -127,10 +126,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             AppCard {
                 Text("DebtFlow ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText("Miễn phí, chạy hoàn toàn trên máy. App không xin quyền truy cập mạng nên không thể tự gửi dữ liệu của bạn đi đâu.")
-                Wrap {
-                    FilledTonalButton(onClick = { vm.openExample(); nav.tab("ledger") }) { Text("Mở ví dụ mẫu") }
-                    TextButton(onClick = { showLicenses = true }) { Text("Giấy phép nguồn mở") }
-                }
+                TextButton(onClick = { showLicenses = true }) { Text("Giấy phép nguồn mở") }
             }
         }
     }

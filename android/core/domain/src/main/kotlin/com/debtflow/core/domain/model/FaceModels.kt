@@ -71,7 +71,7 @@ data class FaceSuggestion(
 /** Measured values; see android/feature/face/CALIBRATION.md before changing. */
 data class FaceRecognitionConfig(
     val minScore: Float = 0.40f,
-    val minMargin: Float = 0.05f,
+    val minMargin: Float = 0.10f,
     val minEnrolledPeople: Int = 2,
     val minConfidence: Float = 0.70f,
     val minBlurScore: Float = 15f
