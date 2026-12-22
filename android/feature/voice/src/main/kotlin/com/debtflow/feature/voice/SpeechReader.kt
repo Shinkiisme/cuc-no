@@ -9,24 +9,47 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.sqrt
 
 /** Turns spoken Vietnamese into text on the phone. Sound is only held in memory while listening, never written anywhere. */
 class SpeechReader(private val context: Context) {
+    // Held while listening and while freeing, so the model is never freed under a decode, or twice.
+    private val lock = Mutex()
+    private var kept: OfflineRecognizer? = null
+    private var idle: Job? = null
+
     /**
      * Listens until [stopped] turns true or [MaxSeconds] pass, then returns the text.
      * [onHeard] gets the text so far, [onLevel] the loudness from 0 to 1. Needs the microphone permission.
      */
-    suspend fun listen(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): String = coroutineScope {
-        // Recording starts at once; the model loads meanwhile and catches up.
-        val loading = async(Dispatchers.Default) { recognizer() }
+    suspend fun listen(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): String = lock.withLock {
+        idle?.cancel()
+        try {
+            record(names, stopped, onLevel, onHeard)
+        } finally {
+            // shortcut: freed by a timer only; also free on onTrimMemory if small phones kill the app for memory.
+            idle = CoroutineScope(Dispatchers.Default).launch {
+                delay(KeepMillis)
+                lock.withLock { kept?.release(); kept = null }
+            }
+        }
+    }
+
+    private suspend fun record(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): String = coroutineScope {
+        // Recording starts at once; the model loads meanwhile and catches up. It is stored as soon as it exists, even if we are cancelled.
+        val loading = async(Dispatchers.Default) { kept ?: recognizer().also { kept = it } }
         val sound = FloatArray(SampleRate * MaxSeconds)
         var filled = 0
         var partial = launch { }
@@ -55,11 +78,8 @@ class SpeechReader(private val context: Context) {
             partial.join()
             withContext(Dispatchers.Default) { read(loading.await(), sound.copyOf(filled), names) }
         } finally {
-            // Native memory is not garbage collected, and must outlive the last decode.
-            withContext(kotlinx.coroutines.NonCancellable) {
-                partial.join()
-                runCatching { loading.await() }.getOrNull()?.release()
-            }
+            // The model must outlive the last decode.
+            withContext(kotlinx.coroutines.NonCancellable) { partial.join() }
         }
     }
 
@@ -68,16 +88,16 @@ class SpeechReader(private val context: Context) {
             transducer = OfflineTransducerModelConfig("speech/encoder.int8.onnx", "speech/decoder.onnx", "speech/joiner.int8.onnx"),
             tokens = "speech/tokens.txt", modelingUnit = "bpe", bpeVocab = "speech/bpe.vocab", modelType = "transducer", numThreads = 4),
         // Beam search is what lets the saved names be listened for.
-        decodingMethod = "modified_beam_search", hotwordsScore = 3f))
+        decodingMethod = "modified_beam_search", maxActivePaths = 8, hotwordsScore = 4f))
 
     internal fun read(recognizer: OfflineRecognizer, sound: FloatArray, names: List<String>): String {
         if (loudest(sound) < Silence) return ""
         val words = names.map { it.uppercase().trim() }.filter { n -> n.isNotEmpty() && n.all { it.isLetter() || it == ' ' } }.distinct()
-        val stream = if (words.isEmpty()) recognizer.createStream() else recognizer.createStream(words.joinToString("/"))
+        val stream = recognizer.createStream((words + OrderWords).joinToString("/"))
         try {
             // Without some silence first, the opening word (usually a name) is often lost.
-            val pause = FloatArray(SampleRate * 2 / 5)
-            stream.acceptWaveform(pause + sound + pause, SampleRate)
+            val pause = FloatArray(SampleRate / 10)
+            stream.acceptWaveform(pause + tidy(sound) + pause, SampleRate)
             recognizer.decode(stream)
             return putNamesBack(recognizer.getResult(stream).text, names)
         } finally {
@@ -104,5 +124,12 @@ class SpeechReader(private val context: Context) {
         const val SampleRate = 16_000
         const val MaxSeconds = 60
         private const val Silence = 0.004f
+        private const val KeepMillis = 30_000L
+
+        // Money and dish words, listened for more weakly than the names.
+        private val OrderWords = (
+            "lăm,nhăm,chục,trăm,nghìn,ngàn,triệu,rưỡi,củ,mươi,mỗi người,chia đều,đã gửi,đã chuyển,tổng,cơm gà,cơm tấm," +
+            "cơm sườn,phở,bún bò,bún chả,bún đậu,trà sữa,cà phê,bánh mì,lẩu,hủ tiếu,bạc xỉu,sinh tố,nước mía,trà đá,xôi,chè," +
+            "ship,tiền vé").split(",").map { "${it.uppercase()} :1.5" }
     }
 }

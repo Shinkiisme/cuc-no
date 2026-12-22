@@ -68,7 +68,10 @@ data class FaceSuggestion(
     val reason: String
 )
 
-/** Measured values; see android/feature/face/CALIBRATION.md before changing. */
+/**
+ * Measured on LFW (not yet on Vietnamese faces), groups of 4-10 with 1/2/3 photos each: right 98/99/99 %,
+ * look-alike groups 97/98/98 %, wrong name on at most 0.01 % of faces. See android/feature/face/CALIBRATION.md before changing.
+ */
 data class FaceRecognitionConfig(
     val minScore: Float = 0.40f,
     val minMargin: Float = 0.10f,

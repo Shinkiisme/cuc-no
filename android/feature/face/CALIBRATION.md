@@ -55,3 +55,34 @@ Bạn bè thường cùng độ tuổi, cùng vùng nên giống nhau hơn nhóm
 
 ## Cách lặp lại
 Script không nằm trong repo. Ngoài repo: `uv venv`, cài `opencv-python-headless==4.12.*` và `numpy`, tải và giải nén LFW. Với mỗi ảnh và mỗi biến thể (`full`, thu nhỏ, làm mờ), lưu embedding, độ tin cậy và điểm mờ vào `.npz`; biến thể mờ và 30/20 px chỉ chạy trên ảnh có `crc32(tên file) % 5 == 0`. Sau đó giả lập và dò lưới như mục "Dữ liệu và cách đo".
+
+## Đo thêm: cách tính điểm, lưới ngưỡng, ảnh cận và ảnh nhóm lớn
+Cùng LFW và hai model, máy tính để bàn. Người chia hai nửa; số dưới là nửa 0 (nửa 1 lệch không quá 0,6 điểm), 3000 ảnh nhóm mỗi ô, `minScore` 0.40, `minMargin` 0.10.
+
+| Nhóm | Ảnh mỗi người | Đúng (mặt đầy đủ / 40 px) | Sai, trên mọi mặt | Đúng nếu lấy trung bình mẫu |
+|---|---|---|---|---|
+| ngẫu nhiên | 1 | 97,8 / 97,0% | 0,00% | như trên |
+| ngẫu nhiên | 2 | 99,1 / 98,5% | 0,00% | 99,2 / 98,7% |
+| ngẫu nhiên | 3 | 99,1 / 98,7% | 0,00% | 99,2 / 98,8% |
+| giống nhau | 1 | 97,2 / 96,3% | ≤ 0,01% | như trên |
+| giống nhau | 2 | 98,3 / 97,9% | ≤ 0,01% | 98,6 / 98,2% |
+| giống nhau | 3 | 98,3 / 98,0% | 0,00% | 98,6 / 98,3% |
+
+- Lưới `minScore` 0.30–0.55 × `minMargin` 0–0.15: không ô nào sai quá 0,05%; 0.40/0.10 cách ô tốt nhất dưới 1,5 điểm. Giữ nguyên.
+- Trung bình mẫu chỉ hơn lấy điểm cao nhất 0,1–0,6 điểm. Giữ lấy điểm cao nhất.
+
+### Ảnh cận (một mặt lấp ảnh dọc 960×1280, 206 ảnh)
+| Bề rộng mặt / ảnh | 0,45 | 0,55 | 0,65 | 0,75 | 0,85 | 1,00 |
+|---|---|---|---|---|---|---|
+| Dùng được, một lượt 1280 | 99,5% | 89,3% | 55,3% | 19,9% | 5,8% | 0,5% |
+| Thêm lượt nửa cỡ khi không thấy mặt rõ | 100% | 98,1% | 94,7% | 94,2% | 89,3% | 91,3% |
+
+"Dùng được": tìm thấy, không mờ, giống ảnh gốc ≥ 0.6.
+
+### Ảnh nhóm lớn (ảnh ghép 4000×3000): cạnh dài 1280 so với 1920
+| Mặt trong ảnh gốc | 60 px | 90 px | 120 px | ≥ 180 px |
+|---|---|---|---|---|
+| Tìm thấy, 1280 / 1920 | 99,7 / 100% | 100 / 100% | 100 / 100% | 100 / 100% |
+| Cùng người ≥ 0.40, 1280 / 1920 | 75,1 / 94,7% | 94,4 / 97,3% | 97,7 / 98,0% | ~97 / ~97% |
+
+Giữ 1280: không mất mặt; 1920 chỉ giúp nhận ra mặt rất nhỏ, mà tốn khoảng 2,4 lần thời gian dò (77 so với 32 ms trên máy tính) và bỏ sót mặt cận nhiều hơn.

@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.debtflow.core.domain.model.DetectedFaceBox
 import com.debtflow.core.domain.model.FaceLandmark
+import com.debtflow.core.domain.model.FaceRecognitionConfig
 import com.debtflow.core.domain.model.NormalizedRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +21,7 @@ import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfDouble
+import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
@@ -56,9 +58,7 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
         try {
             Utils.bitmapToMat(bitmap, rgba)
             Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
-            val det = detector!!
-            det.setInputSize(Size(w.toDouble(), h.toDouble()))
-            det.detect(bgr, faces)
+            detect(bgr, faces)
             val out = ArrayList<DetectedFaceBox>()
             for (i in 0 until faces.rows()) {
                 val row = FloatArray(15).also { faces.get(i, 0, it) }
@@ -83,6 +83,30 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
             rgba.release(); bgr.release(); faces.release()
         }
     }
+
+    /** The detector misses a face that fills the photo, as in a close-up selfie: without a clear face, look again at half size. */
+    // shortcut: a huge face next to small clear ones stays missed; merge both passes if group selfies lose the front person.
+    private fun detect(bgr: Mat, faces: Mat) {
+        val det = detector!!
+        det.setInputSize(bgr.size())
+        det.detect(bgr, faces)
+        if (hasClear(faces)) return
+        val small = Mat(); val again = Mat(); var place: Mat? = null
+        try {
+            Imgproc.resize(bgr, small, Size(bgr.cols() / 2.0, bgr.rows() / 2.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            det.setInputSize(small.size())
+            det.detect(small, again)
+            if (!hasClear(again)) return
+            // Everything but the last column (the certainty) is a position in the small copy.
+            place = again.colRange(0, 14)
+            Core.multiply(place, Scalar(2.0), place)
+            again.copyTo(faces)
+        } finally {
+            place?.release(); small.release(); again.release()
+        }
+    }
+
+    private fun hasClear(faces: Mat) = (0 until faces.rows()).any { faces.get(it, 14)[0] >= FaceRecognitionConfig().minConfidence }
 
     /** Embedding and blur score, both from the aligned 112x112 face so the score does not grow as faces shrink. */
     private fun embed(bgr: Mat, faceRow: Mat): Pair<FloatArray?, Float> {
