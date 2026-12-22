@@ -135,6 +135,23 @@ class ParserTest {
         ).forEach { assertTrue(it, parse("com.VCB", it) is NotificationParseOutcome.IgnoredMaskedOrUnknown) }
     }
 
+    @Test fun pastedCredit() {
+        val c = credit(parser.parsePasted("TK ••42 +50,000 VND từ Le Van Thanh. ND: Tien com. Mã GD: A81", 2000L))
+        assertEquals(50_000L, c.amountVnd)
+        assertEquals("Le Van Thanh", c.senderName)
+        assertEquals("Tien com", c.note)
+        assertEquals("A81", c.txnCode)
+        assertEquals("", c.bankPackage)
+        assertEquals("", c.notificationKey)
+        assertEquals(2000L, c.receivedAtMillis)
+    }
+
+    @Test fun pastedDebitAndBalance() {
+        assertTrue(parser.parsePasted("TK ••42 -120.000 VND", 1L) is NotificationParseOutcome.IgnoredDebit)
+        assertEquals(50_000L, credit(parser.parsePasted("Nhận 50.000 VND. Số dư 1.250.000 VND", 1L)).amountVnd)
+        assertTrue(parser.parsePasted("Số dư 1.250.000 VND", 1L) is NotificationParseOutcome.IgnoredMaskedOrUnknown)
+    }
+
     @Test fun rejectsOtpAndPromo() {
         listOf("Mã OTP xác thực giao dịch là 123456", "Mã xác thực 50.000 VND", "Your verification code 482913", "Mã bảo mật của bạn",
             "Ưu đãi hoàn tiền lên đến 50.000 VND", "Voucher giảm giá 50.000 VND", "Thông báo tổng hợp: nhận 50.000 VND", "Khuyến mãi nhận 50.000 VND")
