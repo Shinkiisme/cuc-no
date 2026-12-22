@@ -287,7 +287,9 @@ private class Reader(private val text: String, private val t: List<Token>, priva
     private fun clause(from: Int, to: Int, newLine: Boolean, moneyAt: Map<Int, Amount>, segments: MutableList<Segment>) {
         val mentions = mentions(from, to, moneyAt)
         val money = (from until to).mapNotNull(moneyAt::get)
-        val amountFirst = money.isNotEmpty() && mentions.isNotEmpty() && money[0].from < mentions[0].from
+        // "45k Minh 50k Huy" ends on a name. "… 45k Huy 50k Lan 65k" does not, so there the first name went missing
+        // (misheard, or not known as a name) and must not push every amount on to the next person.
+        val amountFirst = money.isNotEmpty() && mentions.isNotEmpty() && money[0].from < mentions[0].from && money.last().from < mentions.last().from
         val cuts = mutableListOf(from)
         var hasAmount = false
         var hasName = false
@@ -298,8 +300,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             val mention = byStart[i]
             when {
                 mention != null -> {
-                    if (!amountFirst && hasAmount && !hasName) hasName = true
-                    else if (!amountFirst && hasAmount && !refersBack(i) && !mention.explicit) { cuts += i; hasAmount = false }
+                    if (!amountFirst && hasAmount && !refersBack(i) && !mention.explicit) { cuts += i; hasAmount = false }
                     hasName = true
                     i = mention.to
                 }
@@ -352,7 +353,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             val titled = w(i - 1) in titles && w(i - 2) != "mỗi"
             val candidate = x.w !in titles && x.w != "mình" && (x.w !in notNames || x.w !in connectors && (marked && x.w !in groups || x.text[0].isUpperCase() &&
                     // "c Mai 20k", "Mai 20k": a name that is also an everyday word.
-                    (titled || x.w == "mai" && moneyAt[i + 1] != null))) &&
+                    (titled || x.w in listOf("mai", "ngân") && moneyAt[i + 1] != null))) &&
                 (x.text[0].isUpperCase() || marked || titled && w(i + 1).let { it != "" && it !in countedNouns })
             if (!candidate) { i++; continue }
             var end = i + 1
@@ -512,6 +513,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                 val target = open
                 if (target != null && s.pure) {
                     target.people.addAll(s.people)
+                    target.to = s.to
                     target.withMe = target.withMe || s.withMe
                 }
                 else if (s.pure) pending += s
@@ -559,7 +561,8 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                     val total = out.lastOrNull { it.role == BILL_TOTAL || it.pays }
                     if (total?.value != null) {
                         total.billContext = true
-                        divide(s, people, total.value!!, total) { who, v, reason -> line(who, OBLIGATION, v, reason) }
+                        // "chia đều Minh, Huy" says nothing about what was eaten; the bill before it does.
+                        divide(s, people, total.value!!, total) { who, v, reason -> line(who, OBLIGATION, v, reason).also { if (description == SPLIT && total.description != DEFAULT) it.description = total.description } }
                     } else people.forEach { line(it, OBLIGATION, null, "Chưa rõ số tiền") }
                 }
                 s.paidAt >= 0 -> {
@@ -728,14 +731,16 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             val end = name?.first ?: if (s.people.any { it.ids.isEmpty() && it.name.startsWith(t[i].text) }) i + 1 else i
             if (end > i && i !in skip) { for (k in i until end) skip += k; i = end } else i++
         }
-        val kept = (s.from until s.to).filter { it !in skip && w(it) !in fillers && w(it) !in titles }
-        return clean(kept.joinToString(" ") { t[it].text }).ifBlank { DEFAULT }
+        if (s.paysAt >= 0) skip += s.paysAt
+        val kept = (s.from until s.to).filter { it !in skip && w(it) !in fillers && w(it) !in titles && !(s.split && w(it) in listOf("chia", "đều", "cho", "ra")) }
+        return clean(kept.joinToString(" ") { t[it].text }).ifBlank { if (s.split) SPLIT else DEFAULT }
     }
 
     private fun clean(part: String) = part.trim { !it.isLetterOrDigit() }.removePrefix("thêm ").trim()
 
     private companion object {
         const val DEFAULT = "Khoản phải thu"
+        const val SPLIT = "Chia đều"
         const val NO_SAME = "Chưa rõ bằng khoản nào, hãy nhập số tiền"
         const val MAX_LINES = 2000
     }

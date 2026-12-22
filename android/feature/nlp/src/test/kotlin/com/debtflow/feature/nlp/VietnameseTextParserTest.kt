@@ -16,6 +16,22 @@ class VietnameseTextParserTest {
         assertEquals("trà sữa", result.lines.last().description)
     }
 
+    @Test fun sharedBillKeepsWhatWasEaten() {
+        val result = parser.parse("Phúc trả 240k tiền lẩu, chia đều Minh, Huy, Lan")
+        assertEquals("Phúc", result.payerName)
+        assertEquals(List(4) { "tiền lẩu" }, result.lines.map { it.description })
+        assertEquals("chia đều Minh, Huy, Lan", result.lines.last().rawClause)
+        assertEquals("Chia đều", parser.parse("240k chia đều Minh, Huy").lines.last().description)
+    }
+
+    @Test fun aNameThatWentMissingDoesNotShiftTheAmounts() {
+        val people = listOf("Huy", "Lan").map { Person(it, it, createdAtMillis = 0) }
+        val lines = parser.parse("mi bốn mươi lăm nghìn Huy năm mươi nghìn Lan sáu mươi lăm nghìn", people).lines
+        assertEquals(listOf(null to 45000L, "Huy" to 50000L, "Lan" to 65000L), lines.map { it.personName to it.amountVnd })
+        assertTrue(lines.first().needsReview && lines.drop(1).none { it.needsReview })
+        assertEquals(listOf("Huy" to 50000L, "Lan" to 65000L), parser.parse("50k Huy 65k Lan", people).lines.map { it.personName to it.amountVnd })
+    }
+
     @Test fun moneyFormats() {
         val result = parser.parse("Minh 45k; Vy 45K\nLan 45.000đ, Minh 45,000 VND. Huy 45000; Anh 1.5tr, Hà 1,5 triệu")
         assertEquals(List(5) { 45000L } + listOf(1500000L,1500000L),result.lines.map { it.amountVnd })

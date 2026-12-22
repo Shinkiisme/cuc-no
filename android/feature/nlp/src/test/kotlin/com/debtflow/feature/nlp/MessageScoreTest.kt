@@ -16,4 +16,12 @@ class MessageScoreTest {
         println(report)
         if (other == null) assertTrue(report, marked.none { it.outcome == SILENTLY_WRONG } && marked.count { it.outcome == RIGHT } >= rightNeeded)
     }
+
+    /** Written by somebody who had not seen the parser, and only marked after each round of work on it: 62 of the first 70 and 38 of the last 48 were right the first time. */
+    @Test fun readsMessagesItWasNotBuiltOn() {
+        val marked = MessageScore.run(MessageScore.resource("messages-unseen.txt"))
+        val report = MessageScore.report(marked)
+        println(report)
+        assertTrue(report, marked.count { it.outcome == SILENTLY_WRONG } <= 1 && marked.count { it.outcome == RIGHT } >= 116)
+    }
 }

@@ -1,0 +1,377 @@
+# Bộ chấm giữ kín: viết trước khi sửa bộ đọc, không dùng để phát triển. Cùng định dạng với messages-dev.txt.
+
+# saved: Nam, Trang, Hùng, Mai
+> Nam 35k, Trang 42k, Hùng 55k, Mai 38k
+= Nam 35000 | Trang 42000 | Hùng 55000 | Mai 38000
+
+> Nam 35
+> Trang 42
+> Hùng 55
+= Nam 35000 | Trang 42000 | Hùng 55000
+
+> 1) Nam: 35k
+> 2) Trang: 42k
+> 3) Mai: 38k
+= Nam 35000 | Trang 42000 | Mai 38000
+
+> * Nam bún chả 45.000
+> * Mai phở cuốn 60.000
+= Nam 45000 | Mai 60000
+
+> Nam - 35k - cơm rang
+> Hùng - 55k - mì xào
+= Nam 35000 | Hùng 55000
+
+> Trang với Mai mỗi bạn 42k
+= Trang 42000 | Mai 42000
+
+> Nam, Hùng mỗi ng 70k, Trang 50k
+= Nam 70000 | Hùng 70000 | Trang 50000
+
+> mỗi đứa 80k nhé: Nam, Trang, Hùng, Mai
+= Nam 80000 | Trang 80000 | Hùng 80000 | Mai 80000
+
+> Nam Trang Mai 65k/người
+= Nam 65000 | Trang 65000 | Mai 65000
+
+> Bill 480k chia đều Nam, Trang, Hùng, Mai
+= total 480000 | Nam 120000 | Trang 120000 | Hùng 120000 | Mai 120000
+
+> nướng 750k, chia đều cho Nam Hùng Mai
+= total 750000 | Nam 250000 | Hùng 250000 | Mai 250000
+
+> Tổng 200k chia 3 Nam Trang Mai
+= total 200000 | Nam 66667 | Trang 66667 | Mai 66666
+
+> 300k chia đều 4 đứa: Nam, Trang, Hùng và mình
+= total 300000 | Nam 75000 | Trang 75000 | Hùng 75000
+
+> Mai ăn 60k, nước 15k, đã trả 50k, còn 25k
+= Mai 60000 | Mai 15000 | Mai 50000 paid | Mai 25000 left
+
+> Nam 35k ck rồi, Trang 42k chưa
+= Nam 35000 | Nam 35000 paid | Trang 42000
+
+> Nam 35k ✔
+> Trang 42k
+> Mai 38k (đã ck)
+= Nam 35000 | Nam 35000 paid | Trang 42000 | Mai 38000 | Mai 38000 paid
+
+> Trang vừa gửi 42k nhé
+= Trang 42000 paid
+
+> Mai trả rồi nha
+= ask
+
+> Trang 42k, Mai như Trang
+= Trang 42000 | Mai 42000 | ask
+
+> Hùng 55k, Nam cũng thế
+= Hùng 55000 | Nam 55000 | ask
+
+> Nam bằng Hùng
+= ask
+
+> Trang 3 ly cà phê 90k
+= ask
+
+> Trang 3 ly cà phê 25k/ly
+= Trang 75000
+
+> Nam 2 phần cơm x 40k
+= Nam 80000
+
+> Mai 2 vé xem phim, mỗi vé 95k
+= Mai 190000
+
+> Hùng 55k + 20k bia
+= Hùng 55000 | Hùng 20000
+
+> Nam 35+12
+= Nam 35000 | Nam 12000
+
+> Trang 42k+18k=60k
+= Trang 42000 | Trang 18000
+
+> Hùng 55k cộng thêm gửi xe 5k
+= Hùng 55000 | Hùng 5000
+
+> Nam 35k, Trang 42k, Mai 38k, phí ship 15k chia đều
+= Nam 35000 | Trang 42000 | Mai 38000 | Nam 5000 | Trang 5000 | Mai 5000
+
+> Nam 35k, Trang 42k, ship mỗi người 7k
+= Nam 35000 | Trang 42000 | Nam 7000 | Trang 7000
+
+> Nam 35k, Trang 42k, tổng là 77k
+= Nam 35000 | Trang 42000 | total 77000
+
+> Nam 35k, Trang 42k, tổng 90k
+= Nam 35000 | Trang 42000 | total 90000 | ask
+
+> Hóa đơn: 175.000đ
+> Nam 80.000đ
+> Hùng 95.000đ
+= total 175000 | Nam 80000 | Hùng 95000
+
+> Vé máy bay: Nam 2tr350, Trang 1tr9, Hùng 2.1tr
+= Nam 2350000 | Trang 1900000 | Hùng 2100000
+
+> Nam 1.500.000đ, Mai 750.000đ
+= Nam 1500000 | Mai 750000
+
+> Hùng một triệu rưỡi, Nam hai trăm rưỡi
+= Hùng 1500000 | Nam 250000
+
+> Trang sáu chục, Mai ba lăm
+= Trang 60000 | Mai 35000
+
+> nam ba mươi lăm nghìn trang bốn mươi hai nghìn mai ba mươi tám nghìn
+= Nam 35000 | Trang 42000 | Mai 38000
+
+> hùng hai trăm năm mươi nghìn tiền khách sạn
+= Hùng 250000
+
+> trang một triệu ba nam chín trăm nghìn
+= Trang 1300000 | Nam 900000
+
+> mai ăn bún đậu năm lăm nghìn uống nước mía mười nghìn
+= Mai 55000 | Mai 10000
+
+> 35k Nam, 42k Trang, 38k Mai
+= Nam 35000 | Trang 42000 | Mai 38000
+
+> Mì xào 55k (Hùng), phở cuốn 60k (Mai)
+= Hùng 55000 | Mai 60000
+
+> ly cà phê 25k của Nam
+= Nam 25000
+
+> @Nam 35k @Trang 42k
+= Nam 35000 | Trang 42000
+
+> em Mai 38k, cô Trang 42k, chú Hùng 55k
+= Mai 38000 | Trang 42000 | Hùng 55000
+
+> Trang ơi gửi mình 42k nha
+= Trang 42000
+
+> nam 35k trang 42k hùng 55k mai 38k
+= Nam 35000 | Trang 42000 | Hùng 55000 | Mai 38000
+
+> Mọi người ơi tiền trà sữa hôm qua: Nam 35k, Mai 38k. STK 19036688 Techcombank nhé
+= Nam 35000 | Mai 38000
+
+> 7h tối nay ck giúp mình nha: Hùng 55k, Trang 42k
+= Hùng 55000 | Trang 42000
+
+> Ngày 20/12 đi Đà Lạt, Nam 900k, Mai 900k
+= Nam 900000 | Mai 900000
+
+> Nam 35k, Hùng hôm nay nghỉ
+= Nam 35000
+
+> bữa này mình bao nha
+= none
+
+> ok để tối mình gửi
+= none
+
+> Nam 35k, Quỳnh 48k
+= Nam 35000 | Quỳnh 48000
+
+> cả hội 500k
+= ask
+
+# saved: Tuấn, Ngọc, Dũng, Yến
+> Sơn trả 320k tiền lẩu, Tuấn 100k, Ngọc 120k, Yến 100k
+= payer Sơn | total 320000 | Tuấn 100000 | Ngọc 120000 | Yến 100000
+
+> Sơn ứng 280k, chia đều Tuấn Ngọc Dũng Yến
+= payer Sơn | total 280000 | Tuấn 70000 | Ngọc 70000 | Dũng 70000 | Yến 70000
+
+> mình trả 150k rồi, Tuấn 75k, Yến 75k
+= total 150000 | Tuấn 75000 | Yến 75000
+
+> tuan 100k, ngoc 120k, dung 90k, yen 100k
+= Tuấn 100000 | Ngọc 120000 | Dũng 90000 | Yến 100000
+
+> Dũng cọc trước 50k, còn nợ 40k
+= Dũng 50000 paid | Dũng 40000 left
+
+> Yến 100k tiền ăn, 20k tiền xe
+= Yến 100000 | Yến 20000
+
+> Tuấn nợ mình 100k
+= Tuấn 100000
+
+> Ngọc còn thiếu 120k
+= Ngọc 120000 left
+
+> Dũng 90k bớt 5k
+= ask
+
+# saved: Thu Hà, Thu Trang, Quốc Bảo, Hoàng Long
+> Thu Hà 45k, Thu Trang 50k, Quốc Bảo 60k
+= Thu Hà 45000 | Thu Trang 50000 | Quốc Bảo 60000
+
+> Thu 45k, Bảo 60k
+= ask | Quốc Bảo 60000
+
+> thu hà bốn chục, hoàng long tám lăm
+= Thu Hà 40000 | Hoàng Long 85000
+
+> quoc bao 60k, hoang long 85k
+= Quốc Bảo 60000 | Hoàng Long 85000
+
+# Bộ chấm giữ kín thứ hai: viết sau lần chấm đầu, trước khi bộ đọc được sửa tiếp.
+
+# saved: Khoa, Linh, Phong, Thảo
+> Khoa 48k, Linh 52k, Phong 65k, Thảo 30k
+= Khoa 48000 | Linh 52000 | Phong 65000 | Thảo 30000
+
+> Khoa: 48
+> Linh: 52
+= Khoa 48000 | Linh 52000
+
+> + Khoa mì cay 48k
+> + Thảo trà đào 30k
+= Khoa 48000 | Thảo 30000
+
+> Linh & Phong mỗi người 65k
+= Linh 65000 | Phong 65000
+
+> Khoa, Linh, Thảo: mỗi đứa 55k
+= Khoa 55000 | Linh 55000 | Thảo 55000
+
+> Pizza 420k, chia đều cho Khoa, Linh, Phong
+= total 420000 | Khoa 140000 | Linh 140000 | Phong 140000
+
+> karaoke 1tr2 chia 4: Khoa Linh Phong Thảo
+= total 1200000 | Khoa 300000 | Linh 300000 | Phong 300000 | Thảo 300000
+
+> Hết 360k, chia đều Khoa Linh và mình
+= total 360000 | Khoa 120000 | Linh 120000
+
+> Bill 210k: Khoa 90k, Linh 120k
+= total 210000 | Khoa 90000 | Linh 120000
+
+> Khoa 48k, Linh 52k, tổng 110k
+= Khoa 48000 | Linh 52000 | total 110000 | ask
+
+> Phong 3 lon bia, 20k một lon
+= Phong 60000
+
+> Thảo 2 chén chè, mỗi chén 25k
+= Thảo 50000
+
+> Phong 4 chai nước 60k
+= ask
+
+> Linh 52k, gửi xe 10k
+= Linh 52000 | Linh 10000
+
+> Linh ơi ck cho mình 52k với
+= Linh 52000
+
+> Phong mới ck 65k xong
+= Phong 65000 paid
+
+> Thảo 30k (đã trả)
+> Khoa 48k
+= Thảo 30000 | Thảo 30000 paid | Khoa 48000
+
+> Khoa 48k đã gửi, Linh 52k chưa gửi
+= Khoa 48000 | Khoa 48000 paid | Linh 52000
+
+> Linh 52k, Thảo y như Linh
+= Linh 52000 | Thảo 52000 | ask
+
+> Chiều nay 5h ck giúp nha mọi người: Khoa 48k, Phong 65k
+= Khoa 48000 | Phong 65000
+
+> Tiền bánh sinh nhật nè: Linh 70k, Thảo 70k
+= Linh 70000 | Thảo 70000
+
+> mình trả hết 180k, Khoa 90k, Thảo 90k
+= total 180000 | Khoa 90000 | Thảo 90000
+
+> khoa bốn tám linh năm hai
+= Khoa 48000 | Linh 52000
+
+> thảo ba mươi nghìn tiền trà đào phong sáu lăm nghìn tiền bún
+= Thảo 30000 | Phong 65000
+
+> linh hai trăm hai mươi nghìn khoa một trăm tám
+= Linh 220000 | Khoa 180000
+
+> Khoa 1tr5 tiền phòng, Linh 750k
+= Khoa 1500000 | Linh 750000
+
+> Phong trăm hai, Thảo chín chục
+= Phong 120000 | Thảo 90000
+
+> 48k Khoa
+> 52k Linh
+= Khoa 48000 | Linh 52000
+
+> bún mắm 65k - Phong
+> gỏi cuốn 30k - Thảo
+= Phong 65000 | Thảo 30000
+
+> Khoa 48k + trà 15k
+= Khoa 48000 | Khoa 15000
+
+> Khoa 48k, Linh 52k, phí giao hàng 20k chia đều
+= Khoa 48000 | Linh 52000 | Khoa 10000 | Linh 10000
+
+> Khoa 48k, Thảo bận không đi
+= Khoa 48000
+
+> số tk 1023456789 mb bank nha, Linh 52k
+= Linh 52000
+
+> đi ăn không mọi người
+= none
+
+> hôm nay Phong đãi
+= none
+
+> Khoa 48k, Ngân 60k
+= Khoa 48000 | Ngân 60000
+
+> khoa 48k linh 52k phong 65k
+= Khoa 48000 | Linh 52000 | Phong 65000
+
+> Linh nợ 52k hôm bữa
+= Linh 52000
+
+> Phong gửi trước 40k, còn 25k
+= Phong 40000 paid | Phong 25000 left
+
+> Thảo 30k giảm 5k
+= ask
+
+> anh Khoa 48k, chị Linh 52k
+= Khoa 48000 | Linh 52000
+
+> @Khoa 48k nhé @Thảo 30k nhé
+= Khoa 48000 | Thảo 30000
+
+# saved: Hải Yến, Hải Đăng, Mỹ Linh
+> Hải Yến 45k, Mỹ Linh 60k
+= Hải Yến 45000 | Mỹ Linh 60000
+
+> Đăng 80k, Linh 60k
+= Hải Đăng 80000 | Mỹ Linh 60000
+
+> Hải 50k
+= ask
+
+> hai yen 45k, hai dang 80k
+= Hải Yến 45000 | Hải Đăng 80000
+
+> Tâm ứng 210k. Hải Yến 45k, Hải Đăng 80k, Mỹ Linh 85k
+= payer Tâm | total 210000 | Hải Yến 45000 | Hải Đăng 80000 | Mỹ Linh 85000
+
+> Tâm trả 240k tiền ăn tối, chia đều Hải Yến, Hải Đăng, Mỹ Linh
+= payer Tâm | total 240000 | Hải Yến 80000 | Hải Đăng 80000 | Mỹ Linh 80000
