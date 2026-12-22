@@ -21,6 +21,7 @@ import com.debtflow.core.domain.model.LedgerEvent
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.NotificationDraft
 import com.debtflow.core.domain.model.NotificationParseOutcome
+import com.debtflow.core.domain.model.ParsedBankCredit
 import com.debtflow.core.domain.model.ParsedDraftLine
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentSource
@@ -47,6 +48,7 @@ import com.debtflow.feature.notification.ListenerHealthMonitor
 import com.debtflow.feature.notification.NotificationRuntime
 import com.debtflow.feature.notification.NotificationSimulator
 import com.debtflow.feature.notification.RawNotificationFields
+import com.debtflow.feature.notification.VietnameseBankNotificationParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -326,13 +328,20 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val bankParser = VietnameseBankNotificationParser()
+
+    /** One transaction line pasted by the user; null when it is not clearly money coming in. */
+    fun parsePasted(text: String): ParsedBankCredit? =
+        (bankParser.parsePasted(text, System.currentTimeMillis()) as? NotificationParseOutcome.ParsedCredit)?.credit
+
     fun createManualPayment(
         sessionId: String, amountVnd: Long, sender: String, note: String, txnCode: String,
-        verifyNow: Boolean, onCreated: (Payment) -> Unit
+        verifyNow: Boolean, pasted: ParsedBankCredit?, onCreated: (Payment) -> Unit
     ) = launchSafely {
         val before = graph.ledgerDao.payments(sessionId).map { it.value.id }.toSet()
         val payment = repository.createManualOrPastedPayment(
-            sessionId, amountVnd, PaymentSource.MANUAL, txnCode = txnCode.ifBlank { null },
+            sessionId, amountVnd, if (pasted == null) PaymentSource.MANUAL else PaymentSource.PASTE,
+            accountMask = pasted?.accountMask, occurredAtMillis = pasted?.occurredAtMillis, txnCode = txnCode.ifBlank { null },
             senderName = sender.ifBlank { null }, note = note.ifBlank { null }, verifyInScopeImmediately = verifyNow
         )
         notify(if (payment.id in before) "Mã giao dịch này đã có trong sổ, không thêm lần nữa"

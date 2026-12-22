@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -53,6 +55,7 @@ import com.debtflow.core.domain.model.ListenerConnectionState
 import com.debtflow.core.domain.model.ListenerHealthSnapshot
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.NotificationDraft
+import com.debtflow.core.domain.model.ParsedBankCredit
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.feature.notification.NotificationSimulator
 import java.text.DateFormat
@@ -114,9 +117,9 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         }
     }
 
-    if (showManual && d != null) ManualPaymentDialog(onDismiss = { showManual = false }) { amount, sender, note, code, verify ->
+    if (showManual && d != null) ManualPaymentDialog(vm::parsePasted, onDismiss = { showManual = false }) { amount, sender, note, code, verify, pasted ->
         showManual = false
-        vm.createManualPayment(d.summary.session.id, amount, sender, note, code, verify) { p -> nav.reconcile(p.sessionId, p.id) }
+        vm.createManualPayment(d.summary.session.id, amount, sender, note, code, verify, pasted) { p -> nav.reconcile(p.sessionId, p.id) }
     }
 
     if (showSim) {
@@ -184,7 +187,12 @@ private fun DraftCard(
 }
 
 @Composable
-private fun ManualPaymentDialog(onDismiss: () -> Unit, onSave: (Long, String, String, String, Boolean) -> Unit) {
+private fun ManualPaymentDialog(
+    parse: (String) -> ParsedBankCredit?, onDismiss: () -> Unit,
+    onSave: (Long, String, String, String, Boolean, ParsedBankCredit?) -> Unit
+) {
+    var line by remember { mutableStateOf("") }
+    var pasted by remember { mutableStateOf<ParsedBankCredit?>(null) }
     var amount by remember { mutableStateOf("") }
     var sender by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
@@ -195,7 +203,19 @@ private fun ManualPaymentDialog(onDismiss: () -> Unit, onSave: (Long, String, St
         onDismissRequest = onDismiss,
         title = { Text("Nhập tiền về") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(line, { text ->
+                    line = text
+                    pasted = parse(text)
+                    pasted?.let {
+                        amount = it.amountVnd.toString()
+                        sender = it.senderName.orEmpty()
+                        note = it.note.orEmpty()
+                        code = it.txnCode.orEmpty()
+                    }
+                }, label = { Text("Dán tin báo có (không bắt buộc)") }, maxLines = 3,
+                    supportingText = { if (line.isNotBlank()) Text(if (pasted != null) "Đã điền bên dưới, hãy kiểm tra lại."
+                        else "Không thấy khoản tiền vào rõ ràng. Hãy nhập tay.") })
                 OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("Số tiền (đ)") }, singleLine = true,
                     textStyle = TabularNumbers, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     supportingText = { value?.let { Text(com.debtflow.core.domain.model.MoneyVnd.formatVnd(it), style = TabularNumbers) } })
@@ -208,7 +228,7 @@ private fun ManualPaymentDialog(onDismiss: () -> Unit, onSave: (Long, String, St
                 }
             }
         },
-        confirmButton = { Button(onClick = { value?.let { onSave(it, sender, note, code, verify) } }, enabled = value != null) { Text("Lưu") } },
+        confirmButton = { Button(onClick = { value?.let { onSave(it, sender, note, code, verify, pasted) } }, enabled = value != null) { Text("Lưu") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
     )
 }

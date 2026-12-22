@@ -59,6 +59,13 @@ class ParserTest {
 
     private fun credit(o: NotificationParseOutcome) = (o as NotificationParseOutcome.ParsedCredit).credit
 
+    @Test fun unaccentedCodeIsNotPartOfTheNote() {
+        val r = VietnameseBankNotificationParser().parsePasted("TK 0123456742 +70,000 VND from LE VAN A. ND: com. Ma GD Z70", 0)
+        val credit = (r as NotificationParseOutcome.ParsedCredit).credit
+        assertEquals("com", credit.note)
+        assertEquals("Z70", credit.txnCode)
+    }
+
     @Test fun balanceTrapFromSpec() {
         val c = credit(parse("com.debtflow.app", "x", big = "Tài khoản ••42 nhận 50.000 VND\nLê Văn Thanh · Tiền cơm\nSố dư 1.250.000 VND · Mã GD A81"))
         assertEquals(50_000L, c.amountVnd)

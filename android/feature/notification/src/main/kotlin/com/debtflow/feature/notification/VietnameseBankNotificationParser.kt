@@ -140,7 +140,7 @@ class VietnameseBankNotificationParser {
         val ACCOUNT = Regex("$F(?:${WB_L}tk$WB_R|tài khoản|tai khoan|a/c|${WB_L}acc$WB_R)\\s*(?:số|so)?\\s*:?\\s*([•*xX\\d]{2,}\\d)")
         val TXN = Regex("$F(?:mã\\s*gd|ma\\s*gd|mã giao dịch|ma giao dich|mã tham chiếu|${WB_L}ref$WB_R)\\s*[:.]?\\s*([A-Za-z0-9]{2,24})")
         val SENDER = Regex("$F$WB_L(?:từ|from|người gửi)\\s+([\\p{L}][\\p{L} ]{1,40}?)(?=\\s*(?:[,.;·|\\n]|${WB_L}nd$WB_R|nội dung|lúc|vào|mã$WB_R|$))")
-        val NOTE = Regex("$F$WB_L(?:nd|nội dung|noi dung|ghi chú|lời nhắn)\\s*:\\s*([^\\n·|]+?)(?=\\s*(?:[·|\\n]|mã\\s*gd|$))")
+        val NOTE = Regex("$F$WB_L(?:nd|nội dung|noi dung|ghi chú|lời nhắn)\\s*:\\s*([^\\n·|]+?)(?=\\s*(?:[·|\\n]|m[ãa]\\s*gd|$))")
 
         // Per-bank extra credit wording (all share the generic fallback above).
         val BANK_CREDIT_MARKERS: Map<String, Regex> = mapOf(
