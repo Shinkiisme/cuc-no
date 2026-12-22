@@ -177,6 +177,8 @@ class MainUiFormattingTest {
         val draft = SplitDraft(payerName = "Phúc", rows = listOf(SplitRow(personName = "Minh", amountText = "45000", personId = "P09")), expectedTotalText = "45000")
         val r = computeSplit(draft, people) as SplitComputationResult.Valid
         assertEquals("P09", r.collectibleLines.single().personId)
+        assertTrue(computeSplit(draft.copy(expectedTotalText = ""), people) is SplitComputationResult.Valid)
+        assertTrue(computeSplit(draft.copy(expectedTotalText = "0"), people) is SplitComputationResult.ValidationError)
     }
 
     @Test fun editedLineTakesChosenPersonAndRole() {

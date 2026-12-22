@@ -191,7 +191,10 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
                 SplitItemInput(it.id, it.personId ?: resolver.id(it.personName), it.personName.trim(),
                     it.description.trim().ifEmpty { "Khoản nợ" }, MainUiFormatting.parseVndInput(it.amountText) ?: 0L)
             }
-            splitter.splitCustom(items, MainUiFormatting.parseVndInput(draft.expectedTotalText), resolver.id(payer))
+            // A total is only worth typing when there is a bill to compare with.
+            val expected = MainUiFormatting.parseVndInput(draft.expectedTotalText)
+            if (expected == null && draft.expectedTotalText.isNotBlank()) return SplitComputationResult.ValidationError("Tổng chưa đúng")
+            splitter.splitCustom(items, expected, resolver.id(payer))
         }
     }
 }
@@ -572,7 +575,6 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         val payer = saved.get<String>("draftPayer")
         _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, payerName = payer ?: it.payerName,
             expectedTotalText = if (checked) rows.sumOf { r -> r.amountText.toLong() }.toString() else "") }
-        if (!checked) notify("Nhập thêm tổng cần thu để so")
         _createTab.value = TAB_SPLIT
     }
 

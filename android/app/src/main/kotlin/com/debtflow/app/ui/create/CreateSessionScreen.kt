@@ -514,7 +514,7 @@ private fun SplitTab(vm: DebtFlowViewModel) {
             else SplitRowLine(row, onOpen = { open = row.id }, onRemove = { vm.removeRow(row.id) })
         }
         AddButton("Thêm dòng") { SplitRow().let { added -> open = added.id; vm.updateSplit { it.copy(rows = it.rows + added) } } }
-        MoneyField(draft.expectedTotalText, "Tổng cần thu") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
+        MoneyField(draft.expectedTotalText, "Tổng cần thu (nếu có)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
     } else {
         AppCard {
             MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
@@ -556,9 +556,11 @@ private fun SplitFooter(vm: DebtFlowViewModel, onSaved: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 38.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when (result) {
             is SplitComputationResult.Valid -> {
-                SymbolIcon(Symbols.Check, 36.dp)
+                // Nothing was compared when no total was given.
+                val compared = draft.mode != SplitMode.CUSTOM_ITEMS || draft.expectedTotalText.isNotBlank()
+                if (compared) SymbolIcon(Symbols.Check, 36.dp)
                 Column(Modifier.weight(1f)) {
-                    Text("Khớp rồi", style = MaterialTheme.typography.titleSmall, color = LeafInk)
+                    Text(if (compared) "Khớp rồi" else "Cộng lại", style = MaterialTheme.typography.titleSmall, color = if (compared) LeafInk else Ink)
                     if (result.grandTotalVnd != result.collectibleTotalVnd) MutedText("Hóa đơn ${MoneyVnd.formatVnd(result.grandTotalVnd)}")
                 }
                 BoxWithConstraints(Modifier.weight(1.2f), contentAlignment = Alignment.CenterEnd) { RollingMoney(result.collectibleTotalVnd, MaterialTheme.typography.displaySmall, Ink, maxWidth) }

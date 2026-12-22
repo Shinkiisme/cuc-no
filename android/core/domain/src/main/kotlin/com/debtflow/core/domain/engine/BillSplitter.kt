@@ -25,8 +25,6 @@ class BillSplitter {
         expectedGrandTotalVnd: Long? = null
     ): SplitComputationResult {
         if (items.isEmpty() || items.any { it.amountVnd <= 0 }) return ValidationError("Có món chưa có giá")
-        if (expectedCollectibleTotalVnd == null && expectedGrandTotalVnd == null)
-            return ValidationError("Nhập tổng cần thu")
         return totals(items.map {
             SplitAllocationLine(it.personId, it.personName, it.personId == payerPersonId, it.description, it.amountVnd)
         }, expectedGrandTotalVnd, expectedCollectibleTotalVnd)

@@ -33,6 +33,11 @@ class BillSplitterTest {
         assertEquals(friends.collectibleLines, all.collectibleLines)
     }
 
+    @Test fun aTotalIsOnlyComparedWhenGiven() {
+        assertEquals(215000L, (splitter.splitCustom(items, payerPersonId = "p") as Valid).collectibleTotalVnd)
+        assertTrue(splitter.splitCustom(items + items.first().copy(amountVnd = Long.MAX_VALUE)) is ValidationError)
+    }
+
     @Test fun missingTea() {
         assertEquals(-30000L, (splitter.splitCustom(items.filter { it.id != "2" }, 215000) as ValidationError).diffVnd)
     }
