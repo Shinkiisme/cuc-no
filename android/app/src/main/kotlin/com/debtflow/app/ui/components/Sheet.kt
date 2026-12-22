@@ -20,11 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,17 +107,20 @@ fun Modifier.toEdges() = layout { it, constraints ->
 
 /** A screen's name, with somebody standing next to it on the edge of the sheet. */
 @Composable
-fun TableTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null, look: Int? = null) {
+fun TableTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null, symbol: Symbol? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink, modifier = Modifier.semantics { heading() })
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted)
         }
-        if (look != null) Buddy(look, 92.dp, Modifier.offset(y = 3.dp))
+        if (symbol != null) SymbolIcon(symbol, 104.dp, Modifier.offset(y = 9.dp))
     }
 }
 
 @Composable
 fun BackButton(onBack: () -> Unit) {
-    IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Quay lại", tint = Ink) }
+    TextButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp), contentPadding = PaddingValues(start = 6.dp, end = 12.dp)) {
+        SymbolIcon(Symbols.Back, 40.dp)
+        Text("Quay lại", Modifier.padding(start = 6.dp))
+    }
 }

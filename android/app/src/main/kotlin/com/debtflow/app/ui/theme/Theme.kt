@@ -1,6 +1,5 @@
 package com.debtflow.app.ui.theme
 
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -60,6 +59,13 @@ val ChiliSolid get() = pick(0xFFB23A2E, 0xFFC2503F)
 /** Faces are drawn on pastel bodies, which do not change at night. */
 val FaceInk = Color(0xFF1C2438)
 
+/** A switch that is on: the pan under the egg. */
+val Pan get() = pick(0xFF33405F, 0xFF0F1528)
+/** Messages from the app are a loaf of bread, day and night. */
+val Bread = Color(0xFFEBAF63)
+val BreadCut = Color(0xFFFBDDA6)
+val Crust = Color(0xFF2B1A05)
+
 /** Frames over a photo, whatever is in it. */
 val FrameKnown = Color(0xFF9ED38A)
 val FrameAsk = Color(0xFFF2BE4E)
@@ -95,9 +101,10 @@ private fun colors() = lightColorScheme(
     onErrorContainer = ChiliInk
 )
 
-val CardShape = RoundedCornerShape(24.dp)
+/** Shaped by hand: no two corners are quite the same. */
+val CardShape = RoundedCornerShape(26.dp, 21.dp, 27.dp, 20.dp)
 val FieldShape = RoundedCornerShape(18.dp)
-val ButtonShape = CircleShape
+val ButtonShape = RoundedCornerShape(28.dp, 25.dp, 28.dp, 24.dp)
 val ChipShape = RoundedCornerShape(12.dp)
 
 private val AppShapes = Shapes(extraLarge = RoundedCornerShape(28.dp), large = CardShape, small = ChipShape, extraSmall = FieldShape)

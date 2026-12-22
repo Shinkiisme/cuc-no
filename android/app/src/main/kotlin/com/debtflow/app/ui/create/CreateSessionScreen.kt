@@ -28,13 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -81,15 +74,19 @@ import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AddButton
 import com.debtflow.app.ui.components.AlertDialog
 import com.debtflow.app.ui.components.AppCard
+import com.debtflow.app.ui.components.Bean
 import com.debtflow.app.ui.components.Buddy
 import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.ChoiceChip
+import com.debtflow.app.ui.components.EggSwitch
 import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.Lineup
 import com.debtflow.app.ui.components.ListCard
+import com.debtflow.app.ui.components.Loading
+import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.PersonBuddy
@@ -101,6 +98,8 @@ import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.Segmented
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.SymbolIcon
+import com.debtflow.app.ui.components.Symbols
 import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.Tabs
 import com.debtflow.app.ui.components.TextButton
@@ -173,11 +172,11 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
             Text("Có ảnh cả nhóm?", style = MaterialTheme.typography.titleLarge, color = Ink)
             Text("App gợi ý ai có mặt để bạn khỏi gõ tên. Nhận diện chạy trên máy, ảnh không được lưu.",
                 style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-            Button(onClick = choose, modifier = Modifier.cta()) { Text("Chọn ảnh nhóm") }
+            MainButton(onClick = choose) { Text("Chọn ảnh nhóm") }
         }
     }
-    if (photo.loading) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
-    photo.error?.let { Callout(Tone.Pending, it, icon = Icons.Outlined.WarningAmber) }
+    if (photo.loading) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Loading() }
+    photo.error?.let { Callout(Tone.Pending, it) }
     if (photo.image != null) {
         FaceOverlay(photo, onTap = { editing = it })
         FilledTonalButton(onClick = choose) { Text("Chọn ảnh khác") }
@@ -198,14 +197,14 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
                 Text("Nhớ mặt ${fresh.joinToString(", ")}", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText("Lần sau app tự gợi ý tên. Hãy hỏi ý kiến họ trước. Chỉ lưu đặc trưng đã mã hóa trên máy, sau khi bạn lưu đơn này.")
             }
-            Switch(checked = photo.remember, onCheckedChange = null)
+            EggSwitch(photo.remember)
         }
     }
     SectionHeader("Người tham gia")
     Lineup(photo.participants) { addingExtra = true }
     if (photo.participants.isEmpty()) MutedText("Chưa có ai. Chọn ảnh, hoặc bấm “Thêm” để tự chọn tên.", Modifier.padding(horizontal = 4.dp))
     else Wrap { photo.participants.forEach { name -> RemovableChip(name) { vm.removeParticipant(name) } } }
-    Button(onClick = vm::transferPhotoToSplit, enabled = photo.participants.isNotEmpty(), modifier = Modifier.cta()) {
+    MainButton(onClick = vm::transferPhotoToSplit, enabled = photo.participants.isNotEmpty()) {
         Text("Sang Chia tiền")
     }
     if (photo.participants.isNotEmpty()) FilledTonalButton(onClick = { vm.setCreateTab(DebtFlowViewModel.TAB_BILL) }, modifier = Modifier.cta()) { Text("Quét hóa đơn cho nhóm này") }
@@ -297,7 +296,7 @@ internal fun PersonPickerDialog(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PersonBuddy(p.displayName, p.id, size = 36.dp)
                         Text(p.displayName, style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
-                        RadioButton(selected = choice == p.displayName, onClick = null)
+                        Bean(choice == p.displayName)
                     }
                 }
             }
@@ -354,7 +353,7 @@ private fun TextTab(vm: DebtFlowViewModel) {
     if (lines.isNotEmpty()) {
         val ready = lines.filter(MainUiFormatting::isReady)
         LabeledAmount("Khoản nợ sẽ chuyển (${ready.size} dòng)", ready.sumOf { it.amountVnd ?: 0L })
-        Button(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty(), modifier = Modifier.cta()) { Text("Đưa sang Chia tiền") }
+        MainButton(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty()) { Text("Đưa sang Chia tiền") }
     }
 }
 
@@ -368,7 +367,7 @@ private fun Speak(vm: DebtFlowViewModel) {
     DisposableEffect(Unit) { onDispose(vm::stopListening) }
     val h = heard
     if (h == null) FilledTonalButton(onClick = { ask.launch(android.Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.cta()) {
-        Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(22.dp))
+        SymbolIcon(Symbols.Mic, 40.dp)
         Text("Nói thay vì gõ", Modifier.padding(start = 8.dp))
     } else AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -378,7 +377,7 @@ private fun Speak(vm: DebtFlowViewModel) {
                 MutedText(h.text.ifBlank { "Nói tên rồi số tiền, ví dụ: Minh bốn lăm nghìn, Huy năm chục." })
             }
         }
-        Button(onClick = vm::stopListening, enabled = !h.finishing, modifier = Modifier.cta()) { Text("Nói xong") }
+        MainButton(onClick = vm::stopListening, enabled = !h.finishing) { Text("Nói xong") }
         MutedText("Nghe và chép ngay trên máy, không lưu tiếng.")
     }
 }
@@ -511,7 +510,7 @@ private fun SplitTab(vm: DebtFlowViewModel) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("Tính cả phần của ${draft.payerName.ifBlank { "người ứng" }}", style = MaterialTheme.typography.bodyMedium,
                     color = Ink, modifier = Modifier.weight(1f))
-                Switch(checked = draft.payerIncluded, onCheckedChange = null)
+                EggSwitch(draft.payerIncluded)
             }
             if (draft.equalNames.isEmpty()) MutedText("Bấm “Thêm” ở hàng trên để thêm người cùng chia.")
             else Wrap { draft.equalNames.forEach { name -> RemovableChip(name) { vm.updateSplit { it.copy(equalNames = it.equalNames - name) } } } }
@@ -546,7 +545,7 @@ private fun SplitFooter(vm: DebtFlowViewModel, onSaved: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 38.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when (result) {
             is SplitComputationResult.Valid -> {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = LeafInk, modifier = Modifier.size(22.dp))
+                SymbolIcon(Symbols.Check, 36.dp)
                 Column(Modifier.weight(1f)) {
                     Text("Đã khớp tổng", style = MaterialTheme.typography.titleSmall, color = LeafInk)
                     if (result.grandTotalVnd != result.collectibleTotalVnd) MutedText("Hóa đơn ${MoneyVnd.formatVnd(result.grandTotalVnd)}")
@@ -560,7 +559,7 @@ private fun SplitFooter(vm: DebtFlowViewModel, onSaved: () -> Unit) {
             }
         }
     }
-    Button(onClick = { vm.saveSplit(onSaved) }, enabled = !busy && ready, modifier = Modifier.cta()) { Text("Lưu vào sổ nợ") }
+    MainButton(onClick = { vm.saveSplit(onSaved) }, enabled = !busy && ready) { Text("Lưu vào sổ nợ") }
 }
 
 @Composable
@@ -569,7 +568,7 @@ private fun SplitRowLine(row: SplitRow, onOpen: () -> Unit, onRemove: () -> Unit
         Text(row.personName, style = MaterialTheme.typography.titleSmall, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(row.description.ifBlank { "Khoản" }, style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
         VndText(MainUiFormatting.parseVndInput(row.amountText) ?: 0L)
-        IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Xóa dòng của ${row.personName}", tint = Muted, modifier = Modifier.size(20.dp)) }
+        IconButton(onClick = onRemove) { SymbolIcon(Symbols.Close, 32.dp, description = "Xóa dòng của ${row.personName}") }
     }
 }
 

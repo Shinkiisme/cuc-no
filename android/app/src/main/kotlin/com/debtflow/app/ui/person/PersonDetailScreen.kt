@@ -9,18 +9,13 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +48,7 @@ import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.LocalLooks
+import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.NameDialog
@@ -61,6 +57,8 @@ import com.debtflow.app.ui.components.Seat
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.SymbolIcon
+import com.debtflow.app.ui.components.Symbols
 import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.anotherLook
@@ -104,7 +102,7 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
             BackButton(onBack)
             Spacer(Modifier.weight(1f))
             if (look != null) FilledTonalButton(onClick = { vm.settings.saveLooks(looks + (personId to anotherLook(look, looks.values))) }) {
-                Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+                SymbolIcon(Symbols.Shuffle, 36.dp, Modifier.padding(end = 6.dp))
                 Text("Đổi dạng")
             }
         }
@@ -135,8 +133,7 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
             item {
                 AppCard {
                     MutedText("Chỉ tạo nháp để bạn tự gửi. Ứng dụng không bao giờ tự gửi tin.")
-                    Button(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy,
-                        modifier = Modifier.cta()) { Text("Tạo nháp nhắc riêng") }
+                    MainButton(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy) { Text("Tạo nháp nhắc riêng") }
                     if (!ps.canRemindIndividually) ps.blockRemindReason?.let { MutedText(it) }
                 }
             }

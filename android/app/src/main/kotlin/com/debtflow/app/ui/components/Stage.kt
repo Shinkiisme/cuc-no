@@ -110,7 +110,7 @@ val LocalCalm = staticCompositionLocalOf { false }
 
 /** Also calm when the phone itself has animations turned off. */
 @Composable
-private fun isCalm(): Boolean {
+internal fun isCalm(): Boolean {
     val context = LocalContext.current
     val off = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     return LocalCalm.current || off

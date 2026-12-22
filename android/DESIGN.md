@@ -1,6 +1,6 @@
 # DebtFlow: "vô tri"
 
-Everybody who owes money is a piece of food or an animal, standing around, looking at nothing. Money, buttons and reminder texts are plain and serious; the people are not.
+Everybody who owes money is a piece of food or an animal, standing around, looking at nothing. So is every icon, switch and message of the app. What has to be read is not a joke: amounts, the words on buttons and reminder texts are plain and serious.
 
 ## Rules
 
@@ -11,9 +11,21 @@ Everybody who owes money is a piece of food or an animal, standing around, looki
 - **One dry remark at a time**, under the title of the sheet. It states what happened ("Huy nằm. Không rõ lý do."), never jokes about the debt itself, and is hidden from screen readers.
 - **Everything has a serious way too**: the list under the stage has everybody and every amount, each person on the stage is a button for TalkBack with the exact amount, and "Bớt vô tri" in Settings (or animations turned off on the phone) makes everybody stand still.
 
+## Icons and controls
+
+`components/Symbols.kt` has all of them; there is no icon library. They are drawn like the people, in one flat colour with one shade.
+
+- **The outline still says what it does.** A squid with an ink nib edits, two crossed dough sticks close, a bean sprout is a check mark, a pyramid cake warns. If a drawing needs explaining, it is the wrong drawing.
+- **Eyes open is on, eyes closed is off**: tabs, main buttons, switches (raw egg / fried egg), choices (bean). Never the only sign: the open tab is also bold and taller, a switch also moves and darkens, a disabled button is also grey.
+- **A word stands next to it**, except for five that need none in their place: more, add, edit, close and the arrow of a list. Those have a description for TalkBack.
+- **One face per decision.** Only `MainButton`, the next step across the screen, has a face. Quiet buttons, dialogs, list rows and status chips have none, so a screen is never a crowd.
+- Eyes turn to the last place touched. Nothing else on a face moves.
+- Busy is a duck going round (`Loading`), a message from the app is a loaf of bread (`Toast`), the open part of a screen has a worm under it that crawls to the next (`Tabs`).
+- "Bớt vô tri" stops all of it: no squash, no looking, the worm jumps, and the duck becomes an ordinary spinner.
+
 ## Layout
 
-A pale floor (`Table` to `TableLow`) with the header and whoever stands on it; a white sheet (`Card`, 30 dp corners) with everything that is read, scrolling up over the floor. Soft cards (`Mist`) on the sheet, lists straight on it with hairlines. 20 dp at the sides, text 4 dp further in. No shadows except the soft spot under people.
+A pale floor (`Table` to `TableLow`) with the header and whoever stands on it; a white sheet (`Card`, 30 dp corners) with everything that is read, scrolling up over the floor. Soft cards (`Mist`) on the sheet, their corners slightly uneven as if shaped by hand; lists straight on it with hairlines. 20 dp at the sides, text 4 dp further in. No shadows except the soft spot under people.
 
 ## Making an order
 

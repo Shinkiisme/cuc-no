@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,21 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,9 +61,11 @@ import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
+import com.debtflow.app.ui.components.Loading
 import com.debtflow.app.ui.components.LocalBottomInset
 import com.debtflow.app.ui.components.LocalLooks
 import com.debtflow.app.ui.components.LooseMoney
+import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.NameDialog
 import com.debtflow.app.ui.components.PersonBuddy
@@ -84,6 +76,8 @@ import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.Stage
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.SymbolIcon
+import com.debtflow.app.ui.components.Symbols
 import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
@@ -98,7 +92,6 @@ import com.debtflow.app.ui.theme.ChiliInk
 import com.debtflow.app.ui.theme.FieldShape
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.LeafInk
-import com.debtflow.app.ui.theme.Mist
 import com.debtflow.app.ui.theme.Muted
 import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.SunWash
@@ -153,9 +146,9 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                     Text("Chưa ai nợ ai", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
                     Text("Bạn ứng tiền cho cả nhóm? Chụp hóa đơn, nói hoặc dán tin nhắn là có đơn. Mỗi người sẽ thành một món ăn hoặc một con vật. Ai nợ nhiều thì đứng trước và to hơn. Mọi dữ liệu chỉ nằm trên máy này.",
                         style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp))
-                    Button(onClick = { nav.tab("create") }, modifier = Modifier.cta()) { Text("Tạo đơn đầu tiên") }
+                    MainButton(onClick = { nav.tab("create") }) { Text("Tạo đơn đầu tiên") }
                     TextButton(onClick = vm::openExample, modifier = Modifier.cta()) { Text("Xem thử với ví dụ mẫu") }
-                } else Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+                } else Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { Loading() }
             }
             return@SheetScreen
         }
@@ -188,7 +181,7 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         }
         item { SectionHeader("Từng người") }
         item {
-            if (rows.isEmpty()) EmptyState("Chưa có khoản nào", "Bấm dấu cộng ở trên để ghi ai nợ gì.")
+            if (rows.isEmpty()) EmptyState("Chưa có khoản nào", "Bấm “Thêm khoản” ở trên để ghi ai nợ gì.")
             else ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } }
         }
         item { SectionHeader("Giao dịch") }
@@ -229,7 +222,7 @@ private fun OrderHeader(
         OrderName(s.session, orders, onSelect, Modifier.weight(1f))
         var menu by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Tùy chọn đợt thu", tint = Ink) }
+            IconButton(onClick = { menu = true }) { SymbolIcon(Symbols.More, 40.dp, description = "Tùy chọn đợt thu") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Đổi tên đợt thu") }, onClick = { menu = false; onRename() })
                 DropdownMenuItem(text = { Text("Xóa đợt thu", color = ChiliInk) }, onClick = { menu = false; onDelete() })
@@ -278,10 +271,8 @@ private fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> U
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
         Text(crowd.line, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).clearAndSetSemantics {})
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (action != null) Button(onClick = onAction, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(action, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (action != null) Surface(onClick = onAdd, shape = CircleShape, color = Mist, contentColor = Ink, modifier = Modifier.size(56.dp).semantics { contentDescription = "Thêm khoản"; role = Role.Button }) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, contentDescription = null) }
-            } else FilledTonalButton(onClick = onAdd, modifier = Modifier.cta()) { Text("Thêm khoản") }
+            if (action != null) MainButton(onClick = onAction, modifier = Modifier.weight(1f)) { Text(action, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (action != null) IconButton(onClick = onAdd, modifier = Modifier.size(56.dp)) { SymbolIcon(Symbols.Add, 60.dp, description = "Thêm khoản") } else FilledTonalButton(onClick = onAdd, modifier = Modifier.cta()) { Text("Thêm khoản") }
         }
     }
 }
@@ -298,7 +289,7 @@ private fun OrderName(session: CollectionSession, orders: List<CollectionSession
             // The arrow is part of the text, so it follows the last word when a long name wraps.
             val title = buildAnnotatedString { append(session.title); if (orders.size > 1) { append("\u00A0"); appendInlineContent("arrow", " ") } }
             val arrow = InlineTextContent(Placeholder(26.sp, 26.sp, PlaceholderVerticalAlign.TextCenter)) {
-                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = Ink, modifier = Modifier.fillMaxSize())
+                SymbolIcon(Symbols.Down, 30.dp)
             }
             Text(title, inlineContent = mapOf("arrow" to arrow), style = MaterialTheme.typography.headlineLarge, color = Ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading(); contentDescription = session.title })
@@ -307,7 +298,7 @@ private fun OrderName(session: CollectionSession, orders: List<CollectionSession
             orders.forEach { o ->
                 val on = o.id == session.id
                 DropdownMenuItem(text = { Text(o.title, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = if (on) ({ Icon(Icons.Outlined.Check, contentDescription = "Đang xem", tint = Ink) }) else null,
+                    trailingIcon = if (on) ({ SymbolIcon(Symbols.Check, 34.dp, description = "Đang xem") }) else null,
                     onClick = { open = false; onSelect(o.id) })
             }
         }

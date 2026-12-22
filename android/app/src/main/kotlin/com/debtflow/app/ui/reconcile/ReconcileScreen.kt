@@ -3,9 +3,11 @@ package com.debtflow.app.ui.reconcile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,6 +39,7 @@ import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
+import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.PersonBuddy
@@ -44,6 +48,7 @@ import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.components.TextButton
+import com.debtflow.app.ui.components.Tick
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
@@ -245,7 +250,7 @@ private fun CandidateCard(c: ReconciliationCandidate, d: SessionData, actionLabe
         }
         if (c.assignments.size > 1) c.assignments.forEach { LabeledAmount(desc[it.obligationId] ?: "Khoản", it.amountVnd) }
         if (c.evidenceReasons.isNotEmpty()) MutedText(c.evidenceReasons.joinToString("\n") { "• $it" })
-        if (c.isExactMatch) Button(onClick = onConfirm, enabled = !busy, modifier = Modifier.cta()) { Text(actionLabel) }
+        if (c.isExactMatch) MainButton(onClick = onConfirm, enabled = !busy) { Text(actionLabel) }
         else FilledTonalButton(onClick = onConfirm, enabled = !busy, modifier = Modifier.cta()) { Text(actionLabel) }
     }
 }
@@ -267,13 +272,15 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
         open.forEach { ob ->
             val id = ob.obligation.id
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = checked[id] == true, onCheckedChange = {
+                Row(Modifier.weight(1f).toggleable(checked[id] == true, role = Role.Checkbox) {
                     checked[id] = it
                     if (it && amounts[id].isNullOrEmpty()) amounts[id] = minOf(ob.remainingVnd, payment.amountVnd).toString()
-                })
-                Column(Modifier.weight(1f)) {
-                    Text("${names[ob.obligation.personId] ?: "?"} · ${ob.obligation.description}", style = MaterialTheme.typography.titleSmall, color = Ink)
-                    MutedText("Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}")
+                }.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Tick(checked[id] == true, Modifier.padding(end = 12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${names[ob.obligation.personId] ?: "?"} · ${ob.obligation.description}", style = MaterialTheme.typography.titleSmall, color = Ink)
+                        MutedText("Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}")
+                    }
                 }
                 if (checked[id] == true) Field(amounts[id].orEmpty(), { v -> amounts[id] = v.filter(Char::isDigit) }, "Số tiền",
                     Modifier.width(132.dp), keyboard = KeyboardType.Number)
@@ -281,8 +288,7 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
         }
         LabeledAmount("Đã chọn / tiền về", total, color = if (total > payment.amountVnd) ChiliInk else Ink)
         MutedText("Tiền về: ${MoneyVnd.formatVnd(payment.amountVnd)}")
-        Button(onClick = { vm.confirmAllocations(d, payment, chosen) { nav.back() } }, enabled = !busy && !invalid,
-            modifier = Modifier.cta()) { Text("Xác nhận phân bổ") }
+        MainButton(onClick = { vm.confirmAllocations(d, payment, chosen) { nav.back() } }, enabled = !busy && !invalid) { Text("Xác nhận phân bổ") }
         TextButton(onClick = { vm.notify("Đã để chờ gán, chưa trừ nợ của ai"); nav.back() }, modifier = Modifier.cta()) { Text("Để chờ gán") }
     }
 }

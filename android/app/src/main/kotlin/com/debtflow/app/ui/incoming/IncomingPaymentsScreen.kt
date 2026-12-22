@@ -48,8 +48,10 @@ import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.Symbols
 import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.TextButton
+import com.debtflow.app.ui.components.Tick
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.ledger.PaymentRow
@@ -87,7 +89,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var showSim by remember { mutableStateOf(false) }
     val d = data
 
-    SheetScreen(header = { TableTitle("Tiền về", look = 4, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" } ?: "Chưa có đợt thu để nhận tiền.") }) {
+    SheetScreen(header = { TableTitle("Tiền về", symbol = Symbols.Incoming, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" } ?: "Chưa có đợt thu để nhận tiền.") }) {
         item {
             val (label, tone) = listenerStatus(health)
             // Working is the normal state, so it takes one quiet row; anything else asks for attention.
@@ -228,7 +230,7 @@ private fun ManualPaymentDialog(
                 Field(note, { note = it }, "Nội dung")
                 Field(code, { code = it }, "Mã GD (không bắt buộc)")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().toggleable(verify, role = Role.Checkbox) { verify = it }) {
-                    Checkbox(verify, null, Modifier.padding(end = 12.dp, top = 12.dp, bottom = 12.dp))
+                    Tick(verify, Modifier.padding(end = 12.dp, top = 10.dp, bottom = 10.dp))
                     Text("Thuộc đợt thu này", style = MaterialTheme.typography.bodyMedium)
                 }
             }

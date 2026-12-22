@@ -32,16 +32,19 @@ import com.debtflow.app.ui.components.AlertDialog
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.ConfirmDialog
+import com.debtflow.app.ui.components.EggSwitch
 import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
+import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.PersonBuddy
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.Segmented
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.components.Symbols
 import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.cta
@@ -68,7 +71,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
-    SheetScreen(header = { TableTitle("Cài đặt", look = 9, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
+    SheetScreen(header = { TableTitle("Cài đặt", symbol = Symbols.Settings, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
         item {
             val modes = listOf(null to "Theo máy", false to "Sáng", true to "Tối")
             SectionHeader("Giao diện") {
@@ -77,7 +80,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         }
         item {
             ListRow("Bớt vô tri", Modifier.toggleable(vm.settings.calm, role = Role.Switch) { vm.settings.calm = it }, meta = "Mọi người đứng yên. Chạm vào ai thì mở người đó.",
-                trailing = { Switch(checked = vm.settings.calm, onCheckedChange = null) })
+                trailing = { EggSwitch(vm.settings.calm) })
         }
         item { SectionHeader("Đọc thông báo ngân hàng") }
         item {
@@ -86,8 +89,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                 StatusChip(label, tone)
                 MutedText("DebtFlow chỉ đọc thông báo của ngân hàng bạn bật bên dưới, để gợi ý tiền về. " +
                     "Nội dung, số dư và OTP không rời khỏi máy và không bao giờ tự trừ nợ.")
-                Button(onClick = { context.startActivity(ListenerHealthMonitor.buildNotificationListenerSettingsIntent()) },
-                    modifier = Modifier.cta()) { Text("Mở cài đặt quyền thông báo") }
+                MainButton(onClick = { context.startActivity(ListenerHealthMonitor.buildNotificationListenerSettingsIntent()) }) { Text("Mở cài đặt quyền thông báo") }
                 // Android 13+ greys out this permission for apps installed from an APK file until the user allows it.
                 if (Build.VERSION.SDK_INT >= 33 && health.state == ListenerConnectionState.NOT_ENABLED) {
                     MutedText("Nếu máy báo “Cài đặt bị hạn chế”: mở Thông tin ứng dụng, bấm dấu ⋮ ở góc trên, " +
@@ -103,7 +105,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             ListCard(vm.allowlist.banks, dividerInset = 4.dp) { bank ->
                 val on = bank.packageName in enabled
                 ListRow(bank.displayName, Modifier.toggleable(on, role = Role.Switch) { vm.allowlist.setEnabled(bank.packageName, it) },
-                    trailing = { Switch(checked = on, onCheckedChange = null) })
+                    trailing = { EggSwitch(on) })
             }
         }
         item { SectionHeader("Người đã lưu") }

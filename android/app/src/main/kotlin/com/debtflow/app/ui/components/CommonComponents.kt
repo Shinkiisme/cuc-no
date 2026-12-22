@@ -1,7 +1,8 @@
 package com.debtflow.app.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,17 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.ButtonColors
@@ -40,7 +36,6 @@ import androidx.compose.material3.FilledTonalButton as MaterialTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -60,11 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
@@ -105,7 +99,6 @@ import com.debtflow.app.ui.theme.Mist
 import com.debtflow.app.ui.theme.Muted
 import com.debtflow.app.ui.theme.OnAction
 import com.debtflow.app.ui.theme.Outline
-import com.debtflow.app.ui.theme.Plain
 import com.debtflow.app.ui.theme.Soft
 import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.SunWash
@@ -254,16 +247,15 @@ fun Callout(
     title: String,
     modifier: Modifier = Modifier,
     body: String? = null,
-    icon: ImageVector = Icons.Outlined.Info,
     actions: (@Composable () -> Unit)? = null
 ) {
     val (bg, fg) = toneColors(tone)
     Column(
-        modifier.fillMaxWidth().clip(CardShape).background(bg).padding(18.dp),
+        modifier.fillMaxWidth().clip(CardShape).background(bg).padding(start = 14.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SymbolIcon(symbolOf(tone), 42.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = fg, style = MaterialTheme.typography.titleSmall.merge(TabularNumbers))
                 if (body != null) Text(body, color = Ink, style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
@@ -289,12 +281,25 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
 fun Modifier.cta() = fillMaxWidth().heightIn(min = 56.dp)
 
 @Composable
-fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) =
-    MaterialButton(onClick, modifier.heightIn(min = 48.dp), enabled, ButtonShape, colors, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), content = content)
+fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    MaterialButton(onClick, modifier.squash(touch).heightIn(min = 48.dp), enabled, ButtonShape, colors, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), interactionSource = touch, content = content)
+}
+
+/** The one thing to do next, across the screen. It has a face: asleep until it can be used. */
+@Composable
+fun MainButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val colors = ButtonDefaults.buttonColors()
+    MaterialButton(onClick, modifier.cta().squash(touch, enabled).buttonFace(if (enabled) colors.contentColor else colors.disabledContentColor, enabled), enabled, ButtonShape, colors,
+        contentPadding = PaddingValues(start = 22.dp, end = 60.dp, top = 8.dp, bottom = 8.dp), interactionSource = touch, content = content)
+}
 
 @Composable
-fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
-    MaterialTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled, ButtonShape, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), content = content)
+fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    MaterialTonalButton(onClick, modifier.squash(touch).heightIn(min = 48.dp), enabled, ButtonShape, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), interactionSource = touch, content = content)
+}
 
 @Composable
 fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp), content: @Composable RowScope.() -> Unit) =
@@ -303,8 +308,8 @@ fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bool
 /** A quiet action beside a heading. */
 @Composable
 fun AddButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = TextButton(onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
-    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-    Text(text, modifier = Modifier.padding(start = 4.dp))
+    SymbolIcon(Symbols.Add, 28.dp, awake = enabled)
+    Text(text, modifier = Modifier.padding(start = 6.dp))
 }
 
 @Composable
@@ -354,22 +359,37 @@ fun Segmented(labels: List<String>, selected: Int, modifier: Modifier = Modifier
     }
 }
 
-/** The parts of one screen, with a line that slides under the open one. */
+/** The parts of one screen, with a worm that crawls under the open one. */
 @Composable
 fun Tabs(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val spots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
-    val x by animateFloatAsState(spots[selected]?.first ?: 0f, spring(0.8f, 500f), label = "tab x")
-    val w by animateFloatAsState(spots[selected]?.second ?: 0f, spring(0.8f, 500f), label = "tab width")
+    val calm = isCalm()
+    val way = remember { Animatable(1f) }
+    var from by remember { mutableStateOf<Crawl?>(null) }
+    var to by remember { mutableStateOf<Crawl?>(null) }
+    val back = remember { Path() }
+    LaunchedEffect(selected, spots[selected]) {
+        val spot = spots[selected]?.let { (x, w) -> Crawl(x, x + w, 0f) } ?: return@LaunchedEffect
+        val here = to
+        if (here == null || calm) { from = spot; to = spot; return@LaunchedEffect }
+        // The open tab is measured again right after the tap, which starts this over: then only go on crawling.
+        if (here.left != spot.left || here.right != spot.right) {
+            val now = crawl(from ?: here, here, way.value)
+            way.snapTo(0f); from = now; to = spot
+        }
+        way.animateTo(1f, tween(560, easing = LinearEasing))
+    }
     val scroll = rememberScrollState()
     LaunchedEffect(selected, spots[selected]) { spots[selected]?.let { (from, width) -> if (from + width > scroll.value + scroll.viewportSize || from < scroll.value) scroll.animateScrollTo(from.toInt()) } }
     Row(modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup().drawBehind {
-        val line = 1.dp.toPx(); val mark = 3.dp.toPx(); val pad = 4.dp.toPx()
+        val line = 1.dp.toPx(); val pad = 4.dp.toPx()
         drawRect(Hairline, Offset(pad, size.height - line), Size(size.width - pad * 2, line))
-        drawRoundRect(Ink, Offset(x + pad, size.height - mark), Size((w - pad * 2).coerceAtLeast(0f), mark), CornerRadius(mark))
+        val a = from; val b = to
+        if (a != null && b != null) drawWorm(crawl(a, b, way.value), headRight = b.left >= a.left, back)
     }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         labels.forEachIndexed { i, label ->
             val on = i == selected
-            Box(Modifier.onGloballyPositioned { spots[i] = it.positionInParent().x to it.size.width.toFloat() }.clip(ChipShape).selectable(on, role = Role.Tab) { onSelect(i) }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+            Box(Modifier.onGloballyPositioned { spots[i] = it.positionInParent().x to it.size.width.toFloat() }.clip(ChipShape).selectable(on, role = Role.Tab) { onSelect(i) }.heightIn(min = 54.dp).padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
                 contentAlignment = Alignment.Center) {
                 Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) Ink else Muted, maxLines = 1)
             }
@@ -393,8 +413,8 @@ fun RemovableChip(name: String, onRemove: () -> Unit) {
     InputChip(
         selected = true, onClick = onRemove, shape = ChipShape, border = null,
         label = { Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 8.dp)) },
-        trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Bỏ $name", Modifier.size(18.dp)) },
-        colors = InputChipDefaults.inputChipColors(selectedContainerColor = Soft, selectedLabelColor = Ink, selectedTrailingIconColor = Muted)
+        trailingIcon = { SymbolIcon(Symbols.Close, 26.dp, description = "Bỏ $name") },
+        colors = InputChipDefaults.inputChipColors(selectedContainerColor = Soft, selectedLabelColor = Ink)
     )
 }
 

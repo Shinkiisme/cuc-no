@@ -62,7 +62,7 @@ private fun figureOf(look: Int): Figure = figures.getOrPut(look) {
     Figure(form.behind.map { piece(it, false) }, Piece(body, shade(form.color, look)), form.front.map { piece(it, !form.spill) })
 }
 
-private fun parse(path: String) = PathParser().parsePathString(path).toPath()
+internal fun parse(path: String) = PathParser().parsePathString(path).toPath()
 
 /** A second person with the same form gets it in another colour. */
 private fun shade(color: Long, look: Int): Color {

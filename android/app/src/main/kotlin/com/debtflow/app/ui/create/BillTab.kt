@@ -24,12 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,10 +60,14 @@ import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.ListCard
+import com.debtflow.app.ui.components.Loading
+import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.Segmented
+import com.debtflow.app.ui.components.SymbolIcon
+import com.debtflow.app.ui.components.Symbols
 import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.cta
@@ -102,9 +100,9 @@ fun BillTab(vm: DebtFlowViewModel) {
     var editing by remember { mutableStateOf<BillItem?>(null) }
     var charging by remember { mutableStateOf<BillCharge?>(null) }
 
-    error?.let { Callout(Tone.Pending, it, icon = Icons.Outlined.WarningAmber) }
+    error?.let { Callout(Tone.Pending, it) }
     if (reading) Column(Modifier.fillMaxWidth().padding(vertical = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CircularProgressIndicator()
+        Loading()
         MutedText("Đang đọc hóa đơn…")
     }
     val s = state
@@ -115,7 +113,7 @@ fun BillTab(vm: DebtFlowViewModel) {
                 Text("Chụp hóa đơn là đủ", style = MaterialTheme.typography.titleLarge, color = Ink)
                 Text("App đọc tên món và giá, bạn chỉ cần chạm xem ai ăn gì. Ảnh màn hình đơn GrabFood, ShopeeFood cũng đọc được. Đọc ngay trên máy, ảnh không được lưu.",
                     style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-                Button(onClick = photograph, modifier = Modifier.cta()) { Text("Chụp hóa đơn") }
+                MainButton(onClick = photograph) { Text("Chụp hóa đơn") }
                 FilledTonalButton(onClick = { choose() }, modifier = Modifier.cta()) { Text("Chọn ảnh có sẵn") }
             }
         }
@@ -143,8 +141,8 @@ fun BillTab(vm: DebtFlowViewModel) {
     val off = s.offBy
     when {
         off == null -> LabeledAmount("Cộng lại", s.total)
-        off == 0L -> Callout(Tone.Positive, "Khớp tổng trên hóa đơn", icon = Icons.Outlined.CheckCircle, body = MoneyVnd.formatVnd(s.total))
-        else -> Callout(Tone.Danger, "Lệch ${MoneyVnd.formatVnd(kotlin.math.abs(off))} so với hóa đơn", icon = Icons.Outlined.WarningAmber,
+        off == 0L -> Callout(Tone.Positive, "Khớp tổng trên hóa đơn", body = MoneyVnd.formatVnd(s.total))
+        else -> Callout(Tone.Danger, "Lệch ${MoneyVnd.formatVnd(kotlin.math.abs(off))} so với hóa đơn",
             body = "Các dòng cộng lại ${MoneyVnd.formatVnd(s.total)}, hóa đơn ghi ${MoneyVnd.formatVnd(s.bill.statedTotalVnd!!)}. " +
                 if (off < 0) "Có thể thiếu món hoặc đọc sai giá." else "Có thể thừa món hoặc đọc sai giá.")
     }
@@ -187,7 +185,7 @@ private fun ItemRow(item: BillItem, owners: List<Pair<String, Int>>, onEdit: () 
             }
         }
         VndText(item.amountVnd)
-        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Sửa ${item.name}", tint = Muted, modifier = Modifier.size(20.dp)) }
+        IconButton(onClick = onEdit) { SymbolIcon(Symbols.Edit, 34.dp, description = "Sửa ${item.name}") }
     }
 }
 
@@ -228,7 +226,7 @@ fun BillFooter(vm: DebtFlowViewModel) {
         looksFor(away).forEachIndexed { i, look -> Eater(away[i], " ", false, { vm.pickEater(away[i]) }, Modifier.alpha(0.5f)) { Buddy(look, 40.dp) } }
     }
     val left = s.left.size
-    Button(onClick = vm::transferBillToSplit, enabled = left == 0 && s.bill.items.isNotEmpty(), modifier = Modifier.cta()) {
+    MainButton(onClick = vm::transferBillToSplit, enabled = left == 0 && s.bill.items.isNotEmpty()) {
         Text(if (left > 0) "Còn $left món chưa ai nhận" else "Đưa sang Chia tiền")
     }
     if (adding) PersonPickerDialog("Ai nữa?", null, people, null, onPick = { it?.let(vm::pickEater); adding = false }, onDismiss = { adding = false })
