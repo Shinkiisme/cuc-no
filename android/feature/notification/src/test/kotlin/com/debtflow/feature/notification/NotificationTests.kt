@@ -66,6 +66,20 @@ class ParserTest {
         assertEquals("Z70", credit.txnCode)
     }
 
+    @Test fun shortCodeSurvivesWhateverTheBankGluesAroundIt() {
+        listOf(
+            "TK 0123xxx456|GD: +50,000VND|ND: CN7K2P-FT26339012345678|SD: 1,000,000VND",
+            "TK 215xx888 +50,000 VND. ND: REM Tfr Ac:0071000123 O@L_020097_HA.CN7K2P.CT DEN",
+            "SD TK 0071xxxx123 +50,000VND. SD 8,000,000VND. Ref MBVCB.123456.LAN tra com.CN7K2P.CT tu 0123456789 NGUYEN THI LAN toi 0071 LE B",
+            "Số dư TK VCB 0011001234567 +50,000 VND. Ref 0200970405ab12.IBFT-CN7K2P-GD 123456",
+            "TK ••42 +50,000 VND\nLE VAN A chuyen tien-CN7K2P",
+            "Tài khoản ••42 nhận 50.000 VND. Nội dung: " + "x".repeat(100) + ".CN7K2P"
+        ).forEach {
+            val note = credit(parse("com.VCB", it)).note
+            assertTrue("$it -> $note", note.orEmpty().contains("CN7K2P"))
+        }
+    }
+
     @Test fun balanceTrapFromSpec() {
         val c = credit(parse("com.debtflow.app", "x", big = "Tài khoản ••42 nhận 50.000 VND\nLê Văn Thanh · Tiền cơm\nSố dư 1.250.000 VND · Mã GD A81"))
         assertEquals(50_000L, c.amountVnd)

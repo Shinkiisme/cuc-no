@@ -54,9 +54,28 @@ class BankAllowlist(
             BankAppConfig("com.vnpay.Agribank3g", "Agribank"),
             BankAppConfig("com.tpb.mb.gprsandroid", "TPBank"),
             BankAppConfig("com.vib.myvib2", "VIB"),
-            BankAppConfig("com.sacombank.ewallet", "Sacombank"),
+            BankAppConfig("src.com.sacombank", "Sacombank"),
+            BankAppConfig("com.sacombank.ewallet", "Sacombank Pay"),
             BankAppConfig("xyz.be.cake", "Cake"),
-            BankAppConfig("vn.com.vng.zalopay", "Zalopay")
+            BankAppConfig("vn.com.vng.zalopay", "Zalopay"),
+            BankAppConfig("vn.com.msb.smartBanking", "MSB mBank"),
+            BankAppConfig("com.msb.digibank.retail", "MSB Digital Bank"),
+            BankAppConfig("vn.shb.saha.mbanking", "SHB"),
+            BankAppConfig("com.vnpay.hdbank", "HDBank"),
+            BankAppConfig("vn.com.ocb.awe", "OCB"),
+            BankAppConfig("vn.com.seabank.mb1", "SeABank"),
+            BankAppConfig("com.vnpay.EximBankOmni", "Eximbank"),
+            BankAppConfig("vn.com.lpbank.digibank", "LPBank"),
+            BankAppConfig("ops.namabank.com.vn", "Nam A Bank"),
+            BankAppConfig("vn.abbank.retail", "ABBank"),
+            BankAppConfig("com.ncb.bank", "NCB"),
+            BankAppConfig("com.pvcombank.retail", "PVcomBank"),
+            BankAppConfig("com.vnpay.SCB", "SCB"),
+            BankAppConfig("com.sunshine.ksbank", "KienlongBank"),
+            BankAppConfig("pgbankApp.pgbank.com.vn", "PGBank"),
+            BankAppConfig("io.lifestyle.plus", "Timo"),
+            BankAppConfig("com.bplus.vtpay", "Viettel Money"),
+            BankAppConfig("com.beeasy.toppay", "ShopeePay")
         )
 
         /** Posts the simulator's fake notifications; only for debug builds. */
