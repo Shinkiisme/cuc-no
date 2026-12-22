@@ -50,6 +50,8 @@ val Soft get() = pick(0xFFDFE9F8, 0xFF3E4B78)
 // Ink = readable text; Wash = tinted background.
 val LeafInk get() = pick(0xFF2F6B3A, 0xFFA5D9A0)
 val LeafWash get() = pick(0xFFE1F2DF, 0xFF20402F)
+/** Behind the pale sprout of a ticked box, day and night. */
+val LeafSolid = Color(0xFF2F6B3A)
 val ChiliInk get() = pick(0xFFA8352A, 0xFFFFA796)
 val ChiliWash get() = pick(0xFFFCE6E1, 0xFF4A2730)
 val SunInk get() = pick(0xFF6B4A06, 0xFFF5CF7C)

@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +56,7 @@ import com.debtflow.app.ui.components.cta
 import com.debtflow.app.ui.ledger.sourceLabel
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.ChiliInk
+import com.debtflow.app.ui.theme.FieldShape
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.LeafInk
 import com.debtflow.core.domain.engine.ReconciliationEngine
@@ -272,7 +274,7 @@ private fun ManualPicker(vm: DebtFlowViewModel, d: SessionData, payment: Payment
         open.forEach { ob ->
             val id = ob.obligation.id
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).toggleable(checked[id] == true, role = Role.Checkbox) {
+                Row(Modifier.weight(1f).clip(FieldShape).toggleable(checked[id] == true, role = Role.Checkbox) {
                     checked[id] = it
                     if (it && amounts[id].isNullOrEmpty()) amounts[id] = minOf(ob.remainingVnd, payment.amountVnd).toString()
                 }.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {

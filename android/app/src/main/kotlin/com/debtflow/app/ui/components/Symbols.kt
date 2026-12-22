@@ -67,7 +67,7 @@ import com.debtflow.app.ui.theme.Card
 import com.debtflow.app.ui.theme.Crust
 import com.debtflow.app.ui.theme.FaceInk
 import com.debtflow.app.ui.theme.LeafInk
-import com.debtflow.app.ui.theme.LeafWash
+import com.debtflow.app.ui.theme.LeafSolid
 import com.debtflow.app.ui.theme.Night
 import com.debtflow.app.ui.theme.Pan
 import kotlin.math.hypot
@@ -159,7 +159,7 @@ object Symbols {
     val Down = Symbol(0xFFFFA343, "M-42 -68Q0 -56 42 -68Q50 -66 42 -52Q18 -22 0 -22Q-18 -22 -42 -52Q-50 -66 -42 -68Z",
         front = listOf(Part(0xFFD9771E, "M-32 -56Q0 -40 32 -56", 5f)))
     /** A raw egg. */
-    val Off = Symbol(0xFFFFF6E6, "M-38 -40C-38 -70 -20 -100 0 -100C20 -100 38 -70 38 -40C38 -14 22 0 0 0C-22 0 -38 -14 -38 -40Z",
+    val Off = Symbol(0xFFF3D2A8, "M-38 -40C-38 -70 -20 -100 0 -100C20 -100 38 -70 38 -40C38 -14 22 0 0 0C-22 0 -38 -14 -38 -40Z",
         faces = listOf(Face(0f, -44f, 12f, 5.6f, Mouth.Flat)))
     /** The same egg, fried. */
     val On = Symbol(0xFFFFFFFF, "M-52 -44C-56 -66 -40 -72 -32 -84C-22 -98 -4 -90 8 -96C26 -102 40 -90 42 -74C46 -62 56 -56 52 -40C50 -24 38 -22 30 -12C20 2 4 -4 -8 -2C-24 2 -36 -4 -40 -18C-44 -28 -50 -32 -52 -44Z",
@@ -302,7 +302,7 @@ fun Bean(chosen: Boolean) = SymbolIcon(Symbols.Pick, 32.dp, awake = chosen, tint
 fun Tick(on: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(28.dp).drawBehind {
         val line = 2.dp.toPx()
-        if (on) drawRoundRect(LeafWash, cornerRadius = CornerRadius(8.dp.toPx()))
+        if (on) drawRoundRect(LeafSolid, cornerRadius = CornerRadius(8.dp.toPx()))
         drawRoundRect(if (on) LeafInk else Asleep, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(8.dp.toPx()), Stroke(line))
     }, contentAlignment = Alignment.Center) { if (on) SymbolIcon(Symbols.Check, 28.dp) }
 }
