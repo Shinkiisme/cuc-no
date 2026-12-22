@@ -151,7 +151,7 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             item {
                 if (loaded && sessions.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Chưa ai nợ ai", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
-                    Text("Bạn ứng tiền cho cả nhóm? Tạo đơn, mỗi người sẽ thành một món ăn hoặc một con vật. Ai nợ nhiều thì đứng trước và to hơn. Mọi dữ liệu chỉ nằm trên máy này.",
+                    Text("Bạn ứng tiền cho cả nhóm? Chụp hóa đơn, nói hoặc dán tin nhắn là có đơn. Mỗi người sẽ thành một món ăn hoặc một con vật. Ai nợ nhiều thì đứng trước và to hơn. Mọi dữ liệu chỉ nằm trên máy này.",
                         style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp))
                     Button(onClick = { nav.tab("create") }, modifier = Modifier.cta()) { Text("Tạo đơn đầu tiên") }
                     TextButton(onClick = vm::openExample, modifier = Modifier.cta()) { Text("Xem thử với ví dụ mẫu") }

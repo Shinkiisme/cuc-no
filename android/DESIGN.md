@@ -15,6 +15,13 @@ Everybody who owes money is a piece of food or an animal, standing around, looki
 
 A pale floor (`Table` to `TableLow`) with the header and whoever stands on it; a white sheet (`Card`, 30 dp corners) with everything that is read, scrolling up over the floor. Soft cards (`Mist`) on the sheet, lists straight on it with hairlines. 20 dp at the sides, text 4 dp further in. No shadows except the soft spot under people.
 
+## Making an order
+
+Four ways in (group photo, bill, message or voice, by hand), all ending in "Chia tiền", where the user checks and saves. Whatever was read is a proposal: each line can be changed, an uncertain one says why in yellow, and nothing is saved from the reading itself.
+
+- **Bill**: people stand in reach of the thumb; pick one, tap what they ate, and they land on the dish and grow. Saved people wait in the same row, faded. The button counts the dishes nobody has taken yet. Under the list the sum is held against the total on the bill.
+- **Voice**: somebody listens and bounces with the sound; the words appear as they are heard and end up in the message box.
+
 ## Colour
 
 `theme/Theme.kt` is the only place with colours. Ink navy is the main action and all large figures; `Link` blue is text that can be tapped; red, green and yellow only mean owed, settled and waiting. At night the floor is darker than the sheet; bodies keep their pastel colours and faces stay dark.

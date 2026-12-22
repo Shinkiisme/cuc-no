@@ -129,7 +129,8 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         item {
             AppCard {
                 Text("DebtFlow ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Miễn phí, chạy hoàn toàn trên máy. App không xin quyền truy cập mạng nên không thể tự gửi dữ liệu của bạn đi đâu.")
+                MutedText("Miễn phí. Đọc hóa đơn, nghe giọng nói, nhận mặt và đọc tin nhắn đều chạy ngay trên máy. " +
+                    "Ảnh và tiếng nói dùng xong là bỏ, không lưu lại. App không có quyền truy cập mạng nên không thể tự gửi dữ liệu của bạn đi đâu.")
                 TextButton(onClick = { showLicenses = true }) { Text("Giấy phép nguồn mở") }
             }
         }

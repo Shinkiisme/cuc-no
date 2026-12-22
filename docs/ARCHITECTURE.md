@@ -8,9 +8,11 @@ This document defines the multi-module architecture, ownership boundaries, and n
 |---|---|---|---|
 | `:core:domain` | Kotlin JVM | Immutable domain models, VND integer arithmetic, repository interface, and pure business engines (`BillSplitter`, `LedgerCalculator`, `ReconciliationEngine`). | Features 01–06 contracts + 03, 05, 06 engines |
 | `:core:data` | Android Library | Room database, entities, DAOs, Keystore-backed face template cipher, dedup logic, transactional `LedgerRepositoryImpl`, and demo scenario seeder. | Feature 06 + persistence for 01, 04, 05 |
-| `:feature:nlp` | Kotlin JVM | On-device Vietnamese text parser, PII redactor, strict LLM relation JSON validator, optional Groq proxy client (3 s timeout), and `DraftVersionGuard`. | Feature 02 |
+| `:feature:nlp` | Kotlin JVM | Reads Vietnamese payment messages with rules only (`VietnameseTextParser`). Marked against `messages-dev.txt` and `messages-unseen.txt`. | Feature 02 |
 | `:feature:notification` | Android Library | `NotificationListenerService`, opt-in bank allowlist, bank-specific credit/debit/balance parsers, listener health monitor, ingestion bridge, and simulator. | Feature 04 |
 | `:feature:face` | Android Library | Bundled YuNet + SFace INT8 ONNX assets with SHA-256 verification, OpenCV DNN engine, L2 embedding matcher with ambiguity & duplicate-person guards, and enrollment manager. | Feature 01 |
+| `:feature:scan` | Android Library | Text recognition on a photo of a bill (ML Kit, bundled model) and `BillParser`, which turns the lines into dishes, fees and the stated total. | Bill photo |
+| `:feature:voice` | Android Library | Vietnamese speech to text (sherpa-onnx, Zipformer model checked by SHA-256 at build time). Loaded only while listening; saved names are given to it as hints. | Speaking an order |
 | `:app` | Android Application | Jetpack Compose Material 3 UI, navigation, dependency wiring, privacy/backup configuration, and end-to-end flows. | Features 01–06 UI |
 
 ## Ownership Boundaries (Stage 1)
@@ -34,7 +36,8 @@ This document defines the multi-module architecture, ownership boundaries, and n
 2. **Human Confirmation Required**: Neither bank notifications nor AI suggestions may auto-close or auto-subtract an obligation without explicit user confirmation.
 3. **On-Device Privacy**:
    - Bank notifications, raw notification text, OTPs, account balances, and face photos/embeddings stay 100% on-device.
-   - Never send notification or face data to any external API.
+   - The app has no `INTERNET` permission. The manifest removes the one ML Kit asks for, so nothing here can be sent anywhere.
+   - Photos and speech are read and dropped. A face is remembered only after the user turns the switch on and saves the order.
    - Never log raw notification content, OTPs, or balances.
    - `android:allowBackup="false"` with explicit backup and data-extraction exclusion rules.
 4. **Optimistic Concurrency & Idempotency**:
@@ -51,8 +54,21 @@ This document defines the multi-module architecture, ownership boundaries, and n
    - Requires at least `minEnrolledPeople` (default 2) enrolled profiles, cosine score `>= 0.65f`, and margin `top1 - top2 >= 0.10f`.
    - If two or more faces in the same photo match the same person, none are auto-assigned to that person (`AMBIGUOUS_DUPLICATE_IN_PHOTO`).
 8. **Draft Anti-Overwrite Guard**:
-   - Each parsed draft line carries a monotonic `rowVersion`. Late AI results must be discarded if `rowVersion` changed while waiting.
+   - Each parsed draft line carries a monotonic `rowVersion`. Late results must be discarded if `rowVersion` changed while waiting.
 9. **Notification Parsing & Dedup**:
    - Check `packageName` against opt-in allowlist before reading notification extras.
    - Separate credit transaction amount from balance (`Số dư` / `SD` / `Balance`), debits, OTPs, promos, and masked content.
    - Deduplicate by `notificationKey`, `(bankPackage, accountMask, txnCode)` with conflict flagging, and mark missing-code near-matches as `SUSPECT_DUPLICATE`.
+
+## Why there is no language model
+
+Three models that run on a phone were marked on the 70 messages of the first unseen set, against the rules (December 2026, desktop CPU, answers forced into a fixed JSON shape):
+
+| Reader | Fully right | Median time | Memory | File |
+|---|---|---|---|---|
+| Rules | 62 of 70 | under 1 ms | none | none |
+| Gemma 4 E2B | 39 of 70 | 4.1 s | 1.7 GB | 2.5 GB |
+| Qwen3 0.6B | 24 of 70 | 4.4 s | 1.2 GB | 343 MB |
+| Qwen3.5 0.8B | 23 of 70 | 3.6 s | 2.2 GB | 791 MB |
+
+They also answer where the rules ask ("Nam bằng Hùng" became 50.000đ each), which is the worst kind of mistake for money. Try again when a small model beats the rules on `messages-unseen.txt`.
