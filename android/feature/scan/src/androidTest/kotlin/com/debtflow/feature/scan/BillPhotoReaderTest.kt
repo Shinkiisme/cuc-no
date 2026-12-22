@@ -43,6 +43,27 @@ class BillPhotoReaderTest {
         assertTrue(line.right - line.left > line.bottom - line.top)
     }
 
+    @Test fun readsAnUpsideDownBillWithoutExif() = runBlocking {
+        val upright = Bitmap.createBitmap(900, 500, Bitmap.Config.ARGB_8888)
+        Canvas(upright).apply {
+            drawColor(Color.WHITE)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 48f }
+            // The total does not add up, so the second try runs too.
+            listOf("Pho bo" to "55.000", "Tra da" to "5.000", "Tong cong" to "70.000").forEachIndexed { i, (name, price) ->
+                drawText(name, 60f, 120f + i * 100, paint)
+                drawText(price, 600f, 120f + i * 100, paint)
+            }
+        }
+        val turned = Bitmap.createBitmap(upright, 0, 0, 900, 500, Matrix().apply { postRotate(180f) }, true)
+        val file = File(context.cacheDir, "turned.jpg")
+        file.outputStream().use { turned.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+
+        val draft = reader.readBill(Uri.fromFile(file), emptyList())
+
+        assertEquals(listOf(55000L, 5000L), draft.items.map { it.amountVnd })
+        assertEquals(70000L, draft.statedTotalVnd)
+    }
+
     @Test(expected = java.io.IOException::class) fun brokenFileThrows() {
         val file = File(context.cacheDir, "broken.jpg").apply { writeText("not a picture") }
         runBlocking { reader.read(Uri.fromFile(file)) }
