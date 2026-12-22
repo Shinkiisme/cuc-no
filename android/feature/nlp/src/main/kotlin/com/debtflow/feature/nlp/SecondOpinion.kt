@@ -207,7 +207,19 @@ internal fun settle(rules: List<Draft>, opinion: Opinion, text: String): List<Dr
         out += g.at.from to draft
     }
 
-    val groups = opinion.lines.groupBy { it.at }
+    // "cơm 40k, đã gửi 30k, còn 10k": owed, sent and left check each other, so the rules keep all three.
+    val whole = rules.filter { it.role == REMAINING_CHECK }.mapNotNull { it.who?.key }.toSet().flatMap { key ->
+        val mine = rules.filter { it.who?.key == key }
+        val owed = mine.filter { it.role == OBLIGATION }
+        val sent = mine.filter { it.role == PAYMENT_CLAIM && owed.none { o -> o.value == it.value } }
+        if (owed.isEmpty() || sent.isEmpty()) emptyList() else owed + sent + mine.filter { it.role == REMAINING_CHECK }
+    }
+    val taken = whole.map { it.who?.key to it.value }.toSet()
+    if (whole.isNotEmpty()) {
+        left.removeAll { d -> whole.any { it.who?.key == d.who?.key } }
+        whole.forEach { d -> out += (opinion.lines.firstOrNull { it.at.money?.vnd == d.value }?.at?.from ?: d.place.first) to d }
+    }
+    val groups = opinion.lines.filter { (it.who?.key to it.value) !in taken && !(it.who == null && it.role == OBLIGATION && taken.any { (_, v) -> v == it.value }) }.groupBy { it.at }
     // "Vy đã ck 30k, còn Huy 55k": who says they have paid is spelled out, so the rules decide between several.
     val claimed = groups.values.map { lines ->
         val said = rules.filter { it.role == PAYMENT_CLAIM && it.who != null && it.value == lines[0].value && lines[0].at.from in it.place }.map { it.who!!.key }
@@ -218,10 +230,10 @@ internal fun settle(rules: List<Draft>, opinion: Opinion, text: String): List<Dr
     for (lines in shaky) {
         val at = lines[0].at
         val value = at.money?.vnd ?: 0
-        val whole = lines.firstOrNull { it.role == BILL_TOTAL }?.value
-        val total = left.firstOrNull { it.role == BILL_TOTAL && it.value == whole }
+        val bill = lines.firstOrNull { it.role == BILL_TOTAL }?.value
+        val total = left.firstOrNull { it.role == BILL_TOTAL && it.value == bill }
         val mine = left.filter { d ->
-            if (whole != null) total != null && (d === total || d.shared)
+            if (bill != null) total != null && (d === total || d.shared)
             else at.from in d.place && d.role != BILL_TOTAL && !d.shared && (d.value == value || d.times > 1 && d.value == value * d.times || d.counted && value > 0 && (d.value ?: 1) % value == 0L)
         }
         val nobody = mine.none { it.who != null || it.role == BILL_TOTAL } && lines.any { it.who != null }
@@ -234,7 +246,7 @@ internal fun settle(rules: List<Draft>, opinion: Opinion, text: String): List<Dr
     // "còn 45k" is only there to compare; leaving it out would hide that it does not add up.
     for (d in left) if (d.role == REMAINING_CHECK && out.any { (_, o) -> o.who?.key == d.who?.key }) out += d.place.last to d
     if (opinion.unclear) out.forEach { (_, d) -> if (d.reason == null && d.role != PAYMENT_CLAIM) d.reason = UNSURE }
-    return out.sortedBy { it.first }.map { it.second }
+    return out.sortedBy { if (it.second.role == REMAINING_CHECK) Int.MAX_VALUE else it.first }.map { it.second }
 }
 
 private fun clause(text: String, at: Piece): String {

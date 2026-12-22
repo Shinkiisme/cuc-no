@@ -76,7 +76,7 @@ This document defines the multi-module architecture, ownership boundaries, and n
 
 - One saved person and one amount in every part, and no word that changes the meaning: the rules are enough and the model is not run.
 - The model is sure (0.9): its answer. Not sure: the rules' answer, as a question. Contradictions, such as more people named than counted, are always a question.
-- "Huy giống Lan", and messages over 160 words: rules only.
+- "Huy giống Lan", messages over 160 words, and what somebody owed, sent and has left (the three check each other): rules only.
 - Common given names with a capital count as people before anybody is saved.
 
 Marked on messages neither had been trained or tuned on (right / asks / silently wrong):
@@ -85,7 +85,7 @@ Marked on messages neither had been trained or tuned on (right / asks / silently
 |---|---|---|
 | 40 written last (`messages-test7`) | 24 / 9 / 7 | 33 / 7 / 0 |
 | the same, with nobody saved in the app | 18 / 9 / 13 | 27 / 13 / 0 |
-| 180 kept out of the training, but used to choose the rules above | 70 / 72 / 38 | 105 / 62 / 13 |
+| 180 kept out of the training, but used to choose the rules above | 70 / 72 / 38 | 105 / 61 / 14 |
 
 All of them were written by language models asked to write like people, not taken from real chats. Training: `android/tools/second-reader/README.md`.
 

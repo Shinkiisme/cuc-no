@@ -27,6 +27,13 @@ class SecondReaderTest {
         assertEquals(listOf(45_000L, 50_000L, 10_000L, 10_000L), lines("Khoa 45k, Linh 50k, ship 20k chia đều").map { it.second })
     }
 
+    @Test fun owedSentAndLeftStayTogether() {
+        val khoa = listOf(Triple("Khoa", 90_000L, OBLIGATION), Triple("Khoa", 50_000L, PAYMENT_CLAIM), Triple("Khoa", 40_000L, REMAINING_CHECK))
+        assertEquals(khoa, lines("Khoa cơm 90k, đã gửi 50k, còn 40k"))
+        assertEquals(khoa, lines("Khoa chín mươi nghìn đã gửi năm mươi nghìn còn bốn mươi nghìn"))
+        assertEquals(-10_000L, VietnameseTextParser().parse("Khoa cơm 40k, đã gửi 30k, còn 20k.", people).lines.last().discrepancyVnd)
+    }
+
     @Test fun onlyWhoSaysSoHasPaid() {
         assertEquals(listOf(Triple("Phong", 30_000L, PAYMENT_CLAIM), Triple("Khoa", 55_000L, OBLIGATION), Triple("Linh", 55_000L, OBLIGATION)),
             lines("Phong đã ck 30k rồi nha, còn Khoa 55k với Linh 55k chưa trả"))

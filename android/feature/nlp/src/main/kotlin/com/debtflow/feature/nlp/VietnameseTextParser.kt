@@ -190,7 +190,10 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
     private fun finish(drafts: List<Draft>, payer: String?): TextParseResult {
         // "Khoa còn nợ 100k" is the debt itself when the message names no other; otherwise it is only there to compare.
         val debts = drafts.filter { it.role == OBLIGATION }.mapNotNull { it.who?.key }.toSet()
-        for (d in drafts) if (d.role == REMAINING_CHECK && d.who?.key !in debts) d.role = OBLIGATION
+        for (d in drafts) {
+            if (d.role == REMAINING_CHECK && d.who?.key !in debts) d.role = OBLIGATION
+            if (d.description.lowercase() in leftOver) d.description = "Khoản nợ"
+        }
         var owed = 0L
         var claimed = 0L
         val net = HashMap<String?, Long>()
@@ -266,6 +269,7 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
     }
 }
 
+private val leftOver = setOf("còn", "con", "rồi còn", "còn lại", "còn nợ", "nợ còn", "nợ")
 private val reductions = words("giảm bớt trừ voucher sale")
 private const val MAX_VND = 1_000_000_000_000L
 
