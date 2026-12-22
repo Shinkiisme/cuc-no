@@ -85,6 +85,7 @@ import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.Lineup
 import com.debtflow.app.ui.components.ListCard
+import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.Loading
 import com.debtflow.app.ui.components.MainButton
 import com.debtflow.app.ui.components.MoneyField
@@ -347,9 +348,20 @@ private fun TextTab(vm: DebtFlowViewModel) {
     lines.filter { (it.discrepancyVnd ?: 0L) != 0L }.forEach {
         Callout(Tone.Danger, "Lệch ${MoneyVnd.formatVnd(it.discrepancyVnd ?: 0L)}", body = "“${it.rawClause}”")
     }
-    lines.forEach { line -> DraftLineCard(line, people) { edit -> vm.editLine(line.id, edit) } }
+    val (ready, unsure) = lines.partition(MainUiFormatting::isReady)
+    // Lines with a question come first and get a card; the others fold into a list.
+    unsure.forEach { line -> DraftLineCard(line, people) { edit -> vm.editLine(line.id, edit) } }
+    var editing by remember { mutableStateOf<ParsedDraftLine?>(null) }
+    editing?.let { line -> LineDialog(line, people, onDismiss = { editing = null }) { person, typed, role, amount ->
+        editing = null
+        vm.editLine(line.id) { MainUiFormatting.editLine(it.copy(amountVnd = amount), person, typed, role) }
+    } }
+    if (ready.isNotEmpty()) ListCard(ready) { line ->
+        val name = line.matchedPersonId?.let { id -> people.firstOrNull { it.id == id }?.displayName } ?: line.personName
+        ListRow(name.orEmpty(), meta = line.description.takeIf { it != "Khoản nợ" }, onClick = { editing = line },
+            leading = { PersonBuddy(name, line.matchedPersonId) }, titleEnd = { VndText(line.amountVnd ?: 0L) })
+    }
     if (lines.isNotEmpty()) {
-        val ready = lines.filter(MainUiFormatting::isReady)
         LabeledAmount("Dùng được ${ready.size} dòng", ready.sumOf { it.amountVnd ?: 0L })
         MainButton(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty()) { Text("Sang Chia tiền") }
     }
@@ -396,9 +408,9 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
     val (badge, tone) = roleBadge(line.role)
     val name = line.matchedPersonId?.let { id -> people.firstOrNull { it.id == id }?.displayName } ?: line.personName
     var editing by remember(line.id) { mutableStateOf(false) }
-    if (editing) LineDialog(line, people, onDismiss = { editing = false }) { person, typed, role ->
+    if (editing) LineDialog(line, people, onDismiss = { editing = false }) { person, typed, role, amount ->
         editing = false
-        onEdit { MainUiFormatting.editLine(it, person, typed, role) }
+        onEdit { MainUiFormatting.editLine(it.copy(amountVnd = amount), person, typed, role) }
     }
     AppCard {
         if (line.role == TextLineRole.BILL_TOTAL) LabeledAmount(badge, line.amountVnd ?: 0L, labelColor = Ink)
@@ -443,10 +455,11 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
 }
 
 @Composable
-private fun LineDialog(line: ParsedDraftLine, people: List<Person>, onDismiss: () -> Unit, onSave: (Person?, String, TextLineRole) -> Unit) {
+private fun LineDialog(line: ParsedDraftLine, people: List<Person>, onDismiss: () -> Unit, onSave: (Person?, String, TextLineRole, Long?) -> Unit) {
     var person by remember { mutableStateOf(people.firstOrNull { it.id == line.matchedPersonId }) }
     var typed by remember { mutableStateOf(if (person == null && line.ambiguousPersonIds.isEmpty()) line.personName.orEmpty() else "") }
     var role by remember { mutableStateOf(line.role) }
+    var amount by remember { mutableStateOf(line.amountVnd?.toString().orEmpty()) }
     // Ambiguous and unresolved are parser states, not choices; keep them unless the user picks a real role.
     val roles = listOf(TextLineRole.OBLIGATION, TextLineRole.PAYMENT_CLAIM, TextLineRole.REMAINING_CHECK)
     AlertDialog(
@@ -456,11 +469,12 @@ private fun LineDialog(line: ParsedDraftLine, people: List<Person>, onDismiss: (
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Người", style = MaterialTheme.typography.titleSmall, color = Ink)
                 PersonPicker(people, person, typed) { p, n -> person = p; typed = n }
+                MoneyField(amount, "Số tiền") { amount = it }
                 Text("Đây là", style = MaterialTheme.typography.titleSmall, color = Ink)
                 Wrap { roles.forEach { r -> ChoiceChip(roleBadge(r).first, selected = r == role) { role = r } } }
             }
         },
-        confirmButton = { Button(onClick = { onSave(person, typed, role) }, enabled = person != null || typed.isNotBlank()) { Text("Lưu") } },
+        confirmButton = { Button(onClick = { onSave(person, typed, role, MainUiFormatting.parseVndInput(amount)) }, enabled = person != null || typed.isNotBlank()) { Text("Lưu") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
     )
 }

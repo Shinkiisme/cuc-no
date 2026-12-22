@@ -47,6 +47,7 @@ import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.qr
 import com.debtflow.app.ui.share
 import com.debtflow.app.ui.shareText
+import com.debtflow.app.ui.components.AlertDialog
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.BackButton
 import com.debtflow.app.ui.components.Button
@@ -61,6 +62,7 @@ import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.LocalLooks
 import com.debtflow.app.ui.components.MainButton
+import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.NameDialog
@@ -108,6 +110,7 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
     val justPaid = drafts.firstOrNull { d -> guesses[d.id]?.let { it.sessionId == sessionId && it.candidate.personId == personId } == true }
     val payer = data?.summary?.session?.payerName.orEmpty()
     val payTo = vm.settings.payTo(payer)
+    var paying by remember { mutableStateOf(false) }
     var addingAccount by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(3)) { uris ->
         vm.enrollFace(personId, uris)
@@ -146,7 +149,10 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                 if (ps != null) {
                     if (ps.remainingVnd > 0) {
                         Text("Còn nợ", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                        MoneyFigure(ps.remainingVnd, style = MaterialTheme.typography.displayMedium)
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                            MoneyFigure(ps.remainingVnd, style = MaterialTheme.typography.displayMedium)
+                            FilledTonalButton(onClick = { paying = true }, enabled = !busy) { Text("Trả rồi") }
+                        }
                     }
                     val s = MainUiFormatting.personStatus(ps)
                     if (s.tone != Tone.Danger) StatusChip(s.text, s.tone, Modifier.padding(top = 4.dp)) // "Còn …" would repeat the figure above
@@ -234,6 +240,7 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
             TextButton(onClick = { deleting = true }, modifier = Modifier.cta()) { Text("Xóa người này", color = ChiliInk) }
         }
     }
+    if (paying && ps != null) PaidDialog(ps.person.displayName, ps.remainingVnd, { paying = false }) { amount -> data?.let { vm.markPaid(it, ps, amount) } }
     if (addingAccount) PayToDialog(payer, null, { addingAccount = false }) { name, to -> vm.settings.savePayTo(name, to) }
     if (renaming && person != null) NameDialog("Đổi tên", "Tên", person.displayName, { renaming = false }) { vm.renamePerson(person, it) }
     if (deleting && person != null) ConfirmDialog("Xóa ${person.displayName}?", "Tên ngân hàng và mẫu mặt đã nhớ cũng mất.",
@@ -252,6 +259,19 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
     if (confirmDelete) ConfirmDialog("Xóa mẫu mặt?",
         "App sẽ quên mặt ${person?.displayName ?: "người này"}. Nợ vẫn còn nguyên.",
         "Xóa", { confirmDelete = false }) { vm.deleteFaceTemplates(personId) }
+}
+
+/** Filled in with everything they owe, since that is what most people pay. */
+@Composable
+private fun PaidDialog(name: String, owedVnd: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+    var text by remember { mutableStateOf(owedVnd.toString()) }
+    val amount = MainUiFormatting.parseVndInput(text)
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text("$name trả bao nhiêu?") },
+        text = { MoneyField(text, "Số tiền") { text = it } },
+        confirmButton = { Button(onClick = { onDismiss(); amount?.let(onSave) }, enabled = amount != null) { Text("Trừ nợ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
+    )
 }
 
 @Composable

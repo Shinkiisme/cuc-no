@@ -354,7 +354,7 @@ class LedgerRepositoryImpl(
                 DedupStatus.CONFLICT
             }
             drafts.nearSenders(credit.amountVnd, credit.occurredAtMillis ?: credit.receivedAtMillis, code)
-                .any { compatibleSender(it, credit.senderName) } ->
+                .any { maybeSameName(it, credit.senderName) } ->
                 DedupStatus.SUSPECT_DUPLICATE
             else -> DedupStatus.UNIQUE
         }

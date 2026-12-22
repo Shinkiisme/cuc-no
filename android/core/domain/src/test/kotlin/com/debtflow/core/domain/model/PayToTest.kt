@@ -38,4 +38,11 @@ class PayToTest {
         assertNull(accountNumber("số 1234567"))
         assertFalse(to.toString().contains("0123"))
     }
+
+    @Test fun shortAndBankNames() {
+        assertTrue(maybeSameName("Huy", "NGUYEN VAN HUY"))
+        assertTrue(maybeSameName(null, "NGUYEN VAN HUY"))
+        assertFalse(maybeSameName("Huy", "NGUYEN VAN THUY"))
+        assertFalse(maybeSameName("Huy", "LE LAN"))
+    }
 }

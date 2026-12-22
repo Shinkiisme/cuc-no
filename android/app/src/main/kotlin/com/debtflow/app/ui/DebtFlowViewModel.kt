@@ -31,6 +31,7 @@ import com.debtflow.core.domain.model.ParsedDraftLine
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentSource
 import com.debtflow.core.domain.model.Person
+import com.debtflow.core.domain.model.PersonBalanceSummary
 import com.debtflow.core.domain.model.ReminderDraft
 import com.debtflow.core.domain.model.SessionLedgerSummary
 import com.debtflow.core.domain.model.SplitAllocationLine
@@ -441,6 +442,16 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
             repository.confirmAllocations(guess.sessionId, id, guess.candidate.assignments, verified.newRevision, action)
                 .also { if (it is MutationResult.Success) _paid.value = paidMoment(before, guess.candidate.assignments) }
         }
+    }
+
+    /** Cash in hand, or money the app never saw: records it and clears the person's debts, oldest first. */
+    fun markPaid(data: SessionData, ps: PersonBalanceSummary, amountVnd: Long) = mutate("Đã trừ nợ ${ps.person.displayName}") { action ->
+        val id = data.summary.session.id
+        val payment = repository.createManualOrPastedPayment(id, amountVnd, senderName = ps.person.displayName, note = "Trả tận tay", verifyInScopeImmediately = true)
+        val before = checkNotNull(repository.observeSessionSummary(id).first())
+        val open = before.personSummaries.first { it.person.id == ps.person.id }.obligations.filter { it.remainingVnd > 0 }
+        val parts = ReconcileInputs.fillAssignments(open.sortedBy { it.obligation.createdAtMillis }, amountVnd)
+        repository.confirmAllocations(id, payment.id, parts, before.session.revision, action).also { if (it is MutationResult.Success) _paid.value = paidMoment(before, parts) }
     }
 
     fun mergeDraft(draft: NotificationDraft, paymentId: String) = launchSafely {

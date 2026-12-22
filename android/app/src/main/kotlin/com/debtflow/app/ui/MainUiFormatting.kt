@@ -18,6 +18,7 @@ import com.debtflow.core.domain.model.PersonLedgerState
 import com.debtflow.core.domain.model.SessionLedgerSummary
 import com.debtflow.core.domain.model.TextLineRole
 import com.debtflow.core.domain.model.foldName
+import com.debtflow.core.domain.model.maybeSameName
 import com.debtflow.core.domain.model.sameName
 import kotlin.math.abs
 
@@ -80,9 +81,8 @@ object MainUiFormatting {
                 it.verificationStatus != PaymentVerificationStatus.REVERSED && same(it.bankPackage, draft.bankPackage) &&
                 same(it.accountMask, draft.accountMask) && same(it.txnCode, draft.txnCode)
         }
-        fun sameSender(a: String?, b: String?) = a.isNullOrBlank() || b.isNullOrBlank() || sameName(a, b)
         return possible.firstOrNull { !draft.txnCode.isNullOrBlank() && !it.txnCode.isNullOrBlank() }
-            ?: possible.filter { sameSender(it.senderName, draft.senderName) }
+            ?: possible.filter { maybeSameName(it.senderName, draft.senderName) }
                 .map { it to abs((it.occurredAtMillis ?: it.receivedAtMillis) - time) }
                 .filter { it.second <= 600_000 }.minByOrNull { it.second }?.first
     }

@@ -62,6 +62,13 @@ This document defines the multi-module architecture, ownership boundaries, and n
    - Separate credit transaction amount from balance (`Số dư` / `SD` / `Balance`), debits, OTPs, promos, and masked content.
    - Deduplicate by `notificationKey`, `(bankPackage, accountMask, txnCode)` with conflict flagging, and mark missing-code near-matches as `SUSPECT_DUPLICATE`.
 
+10. **Knowing whose money it is**:
+   - `payCode(sessionId, personId)` is a short code (`CN` + 5 letters or digits) that reminders and VietQR codes put in the transfer note. It is computed, not stored, so it needs no table and survives a backup. A code in the note outweighs a name or an amount.
+   - Without a code: the full sender name, then a sender name that ends with a saved name ("NGUYEN THI LAN" for Lan), then the note, then the amount. All but the first two ask a question.
+   - `guessOrder` looks through every order and stays quiet when only the amount fits or two fits are equal. The user's tap is still the confirmation of rule 2.
+   - One transfer for several people is suggested only when their debts add up to exactly that amount.
+   - Account numbers for VietQR live in the app's private preferences, never in the ledger backup, logs or notifications.
+
 ## Why there is no language model
 
 Three models that run on a phone were marked on the 70 messages of the first unseen set, against the rules (December 2026, desktop CPU, answers forced into a fixed JSON shape):
