@@ -54,10 +54,10 @@ private val millionWords = words("tr triệu trieu củ")
 private val dongWords = words("đ ₫ vnd vnđ đồng")
 private val halfWords = words("rưỡi ruoi")
 
-internal val countedNouns = words("ly cái suất phần tô chén ổ lon chai vé cốc hộp người đứa bạn ng nguoi dua cai suat phan " +
+internal val countedNouns = words("ly cái suất phần tô bát chén ổ lon chai vé cốc hộp người đứa bạn ng nguoi dua cai suat phan " +
     "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem")
 private val notMoneyBefore = words("stk sdt sđt tk vcb tcb acb vietcombank techcombank mbbank momo " +
-    "mã đơn số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm")
+    "mã số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm")
 
 internal fun amounts(t: List<Token>): List<Amount> {
     val found = ArrayList<Amount>()
@@ -83,12 +83,14 @@ private fun notMoney(t: List<Token>, i: Int): Int {
     }
     if (hasUnit(t, i + 1)) return i
     var before = i - 1
-    while (before >= 0 && t[before].kind == Kind.MARK) before--
+    while (before >= 0 && (t[before].kind == Kind.MARK || t[before].w in listOf("mình", "tui", "t", "của", "là"))) before--
     val label = t.getOrNull(before)?.w
-    val account = label in notMoneyBefore ||
+    val account = label in notMoneyBefore || label == "đơn" && t.getOrNull(before - 1)?.w == "mã" ||
         (label == "khoản" || label == "khoan") && t.getOrNull(before - 1)?.w in listOf("tài", "tai") ||
         label in listOf("thoại", "thoai") && t.getOrNull(before - 1)?.w in listOf("điện", "dien")
-    if (!account && !(x.text.length > 1 && x.text[0] == '0')) return i
+    // "9704 2222 3333": money is never written as a row of bare groups.
+    val grouped = (i..i + 2).all { k -> t.getOrNull(k)?.let { it.kind == Kind.NUM && it.text.length in 3..4 } == true && !hasUnit(t, k + 1) }
+    if (!account && !grouped && !(x.text.length > 1 && x.text[0] == '0')) return i
     var end = i + 1
     while (end < t.size && (t[end].kind == Kind.NUM || t[end].w == "." || t[end].w == "-") && !hasUnit(t, end + 1)) end++
     return end
@@ -118,7 +120,8 @@ private fun tens(t: List<Token>, i: Int): Triple<Long, Int, Boolean>? {
 private fun hundreds(t: List<Token>, i: Int): Triple<Long, Int, Boolean>? {
     val w = t.getOrNull(i)?.w ?: return null
     val at = when {
-        w in hundredWords -> i
+        // A bare hundred needs its accent or "rưỡi": "tram" is also the name Trâm.
+        w in hundredWords && (w == "trăm" || t.getOrNull(i + 1)?.w in halfWords) -> i
         digitWords[w] != null && t.getOrNull(i + 1)?.w in hundredWords -> i + 1
         else -> return tens(t, i)
     }

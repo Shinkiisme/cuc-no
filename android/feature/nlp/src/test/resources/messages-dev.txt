@@ -725,3 +725,230 @@
 
 > Hương vắng nên không tính
 = none
+
+# saved: Khang, Trí, Hân, Mỹ
+> Lẩu 600k, chia đều cho Khang Trí Hân
+= total 600000 | Khang 200000 | Trí 200000 | Hân 200000
+
+> Tiền sân 400k, chia 4 Khang, Trí, Hân, Mỹ
+= total 400000 | Khang 100000 | Trí 100000 | Hân 100000 | Mỹ 100000
+
+> Bánh kem 300k, chia đều nha: Hân, Mỹ, Trí
+= total 300000 | Hân 100000 | Mỹ 100000 | Trí 100000
+
+> Nướng 900k, mấy đứa chia nhau
+= total 900000 | ask
+
+> Hóa đơn: 500k
+= total 500000
+
+> Bill 420k
+= total 420000
+
+> Cả thảy 350k. Khang 150k, Trí 200k
+= total 350000 | Khang 150000 | Trí 200000
+
+> Tất cả: 250k
+= total 250000
+
+> Tổng thiệt hại 800k nha
+= total 800000
+
+> Hết 275k. Hân 100k, Mỹ 175k
+= total 275000 | Hân 100000 | Mỹ 175000
+
+> Khang đi xem phim 3 vé, mỗi vé 80k
+= Khang 240000
+
+> Trí 2 tô phở, 45k một tô
+= Trí 90000
+
+> Hân 4 lon, 15k/lon
+= Hân 60000
+
+> Mỹ mua 5 hộp, mỗi hộp 22k
+= Mỹ 110000
+
+> Khang gửi xe 5k
+= Khang 5000
+
+> Khang ơi gửi mình 42k
+= Khang 42000
+
+> Trí ck cho mình 50k nhé
+= Trí 50000
+
+> Hân trả giúp mình 60k
+= Hân 60000
+
+> Mỹ nhớ gửi t 30k
+= Mỹ 30000
+
+> Khang gửi mình 42k rồi
+= Khang 42000 paid
+
+> Trí vừa chuyển 50k
+= Trí 50000 paid
+
+> Hân mới gửi 30k
+= Hân 30000 paid
+
+> mọi người ơi tiền nước hôm qua: Khang 20k, Trí 25k
+= Khang 20000 | Trí 25000
+
+> 8h tối nay ck giúp mình nha: Hân 50k, Mỹ 40k
+= Hân 50000 | Mỹ 40000
+
+> Ăn trưa nay nè: Trí 35k, Mỹ 30k
+= Trí 35000 | Mỹ 30000
+
+> mình trả 150k rồi, Khang 75k, Trí 75k
+= total 150000 | Khang 75000 | Trí 75000
+
+> t ứng hết 300k, Hân 100k, Mỹ 200k
+= total 300000 | Hân 100000 | Mỹ 200000
+
+> mình thanh toán 90k
+= total 90000
+
+> tui vừa trả 120k rồi nha. Khang 60k, Trí 60k
+= total 120000 | Khang 60000 | Trí 60000
+
+# saved: Sang, Nhi, Vũ, Yến, Gia Hân
+> chiều mai đá banh xong trả sân: Sang 55k, Vũ 55k
+= Sang 55000 | Vũ 55000
+
+> Nhi: 3 ổ bánh mì, 18k/ổ
+= Nhi 54000
+
+> Yến ơi ck mình 75k nha
+= Yến 75000
+
+> Tiền trọ 2tr, chia đều Sang, Vũ, Nhi, Yến
+= total 2000000 | Sang 500000 | Vũ 500000 | Nhi 500000 | Yến 500000
+
+> Gia Hân 1tr2, Sang tám chục
+= Gia Hân 1200000 | Sang 80000
+
+> vu 25 nhi 30 yen 45
+= Vũ 25000 | Nhi 30000 | Yến 45000
+
+> Sang 60k ✅, Vũ 60k
+= Sang 60000 | Sang 60000 paid | Vũ 60000
+
+> Đi chơi 12/5: Nhi 150k, Yến 150k. Tổng 300k
+= Nhi 150000 | Yến 150000 | total 300000
+
+> 99k Sang
+> 101k Vũ
+= Sang 99000 | Vũ 101000
+
+> Nước mía (Nhi) 12k
+> Sinh tố (Yến) 28k
+= Nhi 12000 | Yến 28000
+
+> Gia Hân với Sang mỗi đứa 45k, Vũ 20k
+= Gia Hân 45000 | Sang 45000 | Vũ 20000
+
+> Sang 2 ly 36k
+= ask
+
+> Vũ như Nhi
+= ask
+
+> Yến bận không đi nha
+= none
+
+> STK mình: 9704 2222 3333 Techcombank
+= none
+
+# saved: Phúc, Hiền, Đức Anh, Trâm, Lộc
+> Danh sách cơm trưa: Hiền 35k, Trâm 40k, Lộc 30k
+= Hiền 35000 | Trâm 40000 | Lộc 30000
+> Hiền - bún đậu - 45
+> Trâm - mì cay - 55
+> Lộc - cơm chiên - 40
+= Hiền 45000 | Trâm 55000 | Lộc 40000
+> 3) Hiền: hai mươi tám nghìn
+= Hiền 28000
+> Đức Anh một trăm mốt, Lộc hai triệu hai
+= Đức Anh 110000 | Lộc 2200000
+> duc anh 75k, tram 80k
+= Đức Anh 75000 | Trâm 80000
+> 52k Hiền, 48k Trâm
+= Hiền 52000 | Trâm 48000
+> trà đào 39k của Lộc
+= Lộc 39000
+> @Trâm 66k @Lộc 44k nha
+= Trâm 66000 | Lộc 44000
+> chị Hiền 90k, em Lộc 70k, bác Tám 50k
+= Hiền 90000 | Lộc 70000 | Tám 50000
+> Hiền, Trâm, Lộc mỗi người 33k
+= Hiền 33000 | Trâm 33000 | Lộc 33000
+> Trâm với Lộc 27k mỗi đứa
+= Trâm 27000 | Lộc 27000
+> Trâm và Lộc 200k
+= ask
+> Tiền xăng 500k chia đều Hiền Trâm Lộc Phúc
+= total 500000 | Hiền 125000 | Trâm 125000 | Lộc 125000 | Phúc 125000
+> Pizza 320k. Chia đều cho Hiền, Trâm, với mình
+= total 320000 | Hiền 106667 | Trâm 106667
+> Buffet 1tr, chia 5: Hiền, Trâm, Lộc, Phúc
+= total 1000000 | ask
+> Phúc ứng 240k tiền nước: Hiền 80k, Trâm 80k, Lộc 80k
+= payer Phúc | total 240000 | Hiền 80000 | Trâm 80000 | Lộc 80000
+> Hiền 40k, Trâm 50k, ship 30k chia đều
+= Hiền 40000 | Trâm 50000 | Hiền 15000 | Trâm 15000
+> Lộc 45k + 10k topping
+= Lộc 45000 | Lộc 10000
+> Lộc 45k (đã chuyển)
+= Lộc 45000 | Lộc 45000 paid
+> Hiền cọc trước 200k, còn nợ 100k
+= Hiền 200000 paid | Hiền 100000 left
+> Trâm nợ 120k tiền vé
+= Trâm 120000
+> Lộc bằng Hiền nha
+= ask
+> Hiền 25k, Trâm y chang
+= Hiền 25000 | Trâm 25000 | ask
+> Lộc 2 chai 12k
+= ask
+> Lộc 6 lon x 14k
+= Lộc 84000
+> Hiền mua 2 vé, 90k một vé
+= Hiền 180000
+> Số điện thoại 0903 111 222, hẹn 6h30 ngày 3/9
+= none
+> Cuối tuần này rảnh không mọi người
+= none
+> Trâm không đi, Lộc nghỉ
+= none
+
+# saved: Phúc, Hiền, Đức Anh, Trâm, Lộc
+> Gà rán 250k, chia đôi Hiền Trâm
+= total 250000 | Hiền 125000 | Trâm 125000
+> Tiền điện 640k, chia đều cho Hiền, Trâm, Lộc và mình nhé
+= total 640000 | Hiền 160000 | Trâm 160000 | Lộc 160000
+> Hiền 3 ly, 25k/ly
+= Hiền 75000
+> Hiền 45k một tô, 2 tô
+= Hiền 90000
+> Trâm 4 vé xem phim, mỗi vé là 70k
+= Trâm 280000
+> Lộc ơi chuyển cho t 120k
+= Lộc 120000
+> Lộc ck 120k cho mình rồi
+= Lộc 120000 paid
+> Hiền nhớ ck 45k nha
+= Hiền 45000
+> mình trả hết rồi, tổng 500k
+= total 500000
+> tối qua ăn gì mà hết 450k: Hiền 200k, Trâm 250k
+= total 450000 | Hiền 200000 | Trâm 250000
+> Ghi nợ tuần này: Hiền 20k, Lộc 30k
+= Hiền 20000 | Lộc 30000
+> Tiền nước: 120k chia 4 Hiền, Trâm, Lộc, Phúc
+= total 120000 | Hiền 30000 | Trâm 30000 | Lộc 30000 | Phúc 30000
+> Hiền: 45k
+> Trâm: đã ck 30k
+= Hiền 45000 | Trâm 30000 paid

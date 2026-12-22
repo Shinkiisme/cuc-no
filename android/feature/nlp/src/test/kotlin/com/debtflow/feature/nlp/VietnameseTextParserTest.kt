@@ -114,7 +114,7 @@ class VietnameseTextParserTest {
 
     @Test(timeout = 5000) fun longHostileTextFinishesQuickly() {
         val people = List(50) { Person("$it", "N$it", createdAtMillis = 0) }
-        val pieces = listOf("Minh ", "1.", "1,", "9", "một trăm ", "mỗi người 5k ship, ", "N1, ", "N2 45k ", "giống N1, ", "chia đều ", "(", "a ")
+        val pieces = listOf("Minh ", "1.", "1,", "9", "một trăm ", "mỗi người 5k ship, ", "N1, ", "N2 45k ", "giống N1, ", "chia đều ", "(", "a ", "a:", "nha:a:", "ck ", "3 vé, mỗi vé 1k, ", "1k, chia đều, ")
         for (piece in pieces) parser.parse(piece.repeat(20000 / piece.length), people)
         parser.parse((0..49).joinToString { "N$it 1k" } + ", mỗi người thêm 1k".repeat(1000), people)
     }
