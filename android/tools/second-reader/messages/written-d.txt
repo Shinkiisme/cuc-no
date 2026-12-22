@@ -1,0 +1,1368 @@
+# saved: Hạnh, Lâm, Phúc, Yên, Trọng
+> Vé xem kịch mình quẹt thẻ cả rồi, Hạnh với Lâm mỗi người 220k nha
+= Hạnh 220000 | Lâm 220000
+
+> Phúc trả hết tiền phòng 1tr2 rồi đó, 4 đứa mình chia: mình, Phúc, Yên, Trọng. Mọi người gửi Phúc nha
+= total 1200000 | payer Phúc | Yên 300000 | Trọng 300000
+
+> Lâm ting ting rồi, Yên im re, mỗi đứa 75k
+= Lâm 75000 paid | Yên 75000
+
+> Đồ nướng 540k, ship 30k, nước 90k, mình với Hạnh với Trọng cưa ba
+= total 660000 | Hạnh 220000 | Trọng 220000
+
+> Yên lấy sáu hũ sữa chua, hũ tám nghìn
+= Yên 48000
+
+> Cái áo khoác đó giá gốc 850k giờ sale còn 599k, đẹp ghê
+= none
+
+> anh Khiêm ơi 45 bữa trưa nha
+= Khiêm 45000
+
+> Trọng: 1 ly cacao 38k
+= Trọng 38000
+
+> Sinh nhật bé Bống nên cả nhà mình không phải góp gì, bác Sáu bao trọn
+= none
+
+> Hạnh nợ 2 xị tiền banh
+= Hạnh 200000
+
+> Bữa ốc 480k chia 4 tính cả mình, có Phúc với Lâm, còn một đứa nữa là bạn của Phúc
+= total 480000 | Phúc 120000 | Lâm 120000 | ask
+
+> Cho mình xin lại 130k tiền thuốc nha chị Thảo My
+= Thảo My 130000
+
+> Tổng của Yên 310k gồm vé 140 với xe 170
+= Yên 310000
+
+> Đã nhận của Phúc, Trọng. Chưa thấy của Hạnh. Đồng giá 90k.
+= Phúc 90000 paid | Trọng 90000 paid | Hạnh 90000
+
+> Cô Diễm Quỳnh ứng tiền hoa 450k, chia cho Lâm, Yên và mình, gửi cô nhé
+= total 450000 | payer Diễm Quỳnh | Lâm 150000 | Yên 150000
+
+> Đơn số 58231 đang giao, dự kiến 3 ngày nữa tới
+= none
+
+> Lẩu 600, Phúc đi trễ ăn ké nên chỉ góp 80, còn lại mình lo
+= Phúc 80000
+
+> Trọng thuê sân 3 tiếng, giá 90k/giờ, chưa đưa
+= Trọng 270000
+
+> Hạnh, Lâm, Phúc mỗi bạn 55k; riêng Yên có thêm topping nên 62k
+= Hạnh 55000 | Lâm 55000 | Phúc 55000 | Yên 62000
+
+> Thầy Đình Phong gửi mình nửa củ tiền sách rồi
+= Đình Phong 500000 paid
+
+> Giá phòng bên đó bao nhiêu một đêm vậy Lâm
+= none
+
+> bill 7 người 1tr4, mình biết có Hạnh, Yên, Trọng thôi, còn lại là khách của sếp
+= total 1400000 | Hạnh 200000 | Yên 200000 | Trọng 200000 | ask
+
+> Lâm chuyển giúp mình bốn chục gửi xe
+= Lâm 40000
+
+> Mình đang thiếu Phúc 300k, mai mình gửi
+= none
+
+> Trà sữa Yên 45k, trân châu thêm 10k
+= Yên 45000 | Yên 10000
+
+> Tiền xăng đi Cần Thơ 380k, mình không đi nên Hạnh với Phúc tự chia đôi
+= total 380000 | Hạnh 190000 | Phúc 190000
+
+> Bác Tư bán quán bảo tổng tô với nước của Trọng là 67k
+= Trọng 67000
+
+> Phúc gửi rồi nhé, check giúp mình 1.2tr
+= Phúc 1200000 paid
+
+> Hết tiền rồi, lương bao giờ về đây
+= none
+
+> Kèo này ai trả bao nhiêu mình chịu, hỏi Lâm đi
+= ask
+
+# saved: Bi, Na, Cò, Tèo, Dế
+> Cò ứng tiền vé tàu cho cả bọn 960k, bọn mình 3 đứa thôi: Cò, Dế, tao
+= total 960000 | payer Cò | Dế 320000
+
+> Na đưa đủ, Tèo thiếu, Bi chưa hó hé
+= ask
+
+> Na nộp đủ 250k rồi, Bi còn nguyên 250k
+= Na 250000 paid | Bi 250000
+
+> 3 lon bò húc của Tèo, lon 12k
+= Tèo 36000
+
+> Bi 2 lít rưỡi tiền giày
+= Bi 250000
+
+> Na, Cò, Dế đi xem đá banh, vé đồng giá trăm rưỡi
+= Na 150000 | Cò 150000 | Dế 150000
+
+> Điểm trận hôm qua 3-2, Tèo ghi 2 bàn
+= none
+
+> Pizza 289k cộng ship 21k, Bi với Na ăn, chia đôi, tao chỉ order giùm
+= total 310000 | Bi 155000 | Na 155000
+
+> Dế ơi trả tao chục ngàn tiền đá
+= Dế 10000
+
+> Bé Gạo Nếp ăn kem 15k, mẹ nó trả sau, ghi sổ giùm
+= Gạo Nếp 15000
+
+> mấy đứa nhớ gửi tiền nha, Cò 66k Dế 71k
+= Cò 66000 | Dế 71000
+
+> Tèo trả trước tiền cọc sân 200k, mình Bi Na chia lại cho Tèo, tính cả Tèo là 4
+= total 200000 | payer Tèo | Bi 50000 | Na 50000
+
+> Ngân sách tiệc cuối năm là 5 triệu, đừng lố nha
+= none
+
+> Cò: 45
+= Cò 45000
+
+> Na cho xin 5 chục
+= Na 50000
+
+> Bún chả 3 suất x 45k = 135k của Bi nha
+= Bi 135000
+
+> anh Ba Gà mua chịu 2 bao thuốc, bao 23k
+= Ba Gà 46000
+
+> Dế chuyển khoản 1 xị rồi hen
+= Dế 100000 paid
+
+> Chung tiền mua loa: 1tr8 cho 6 đứa, tao với Bi Na Cò Tèo Dế
+= total 1800000 | Bi 300000 | Na 300000 | Cò 300000 | Tèo 300000 | Dế 300000
+
+> Số tài khoản tao 1903 6668 8888 nha mấy đứa
+= none
+
+> Tèo bao chầu này, khỏi ai đưa
+= none
+
+> Hôm bữa Bi mượn, giờ tính cả gốc là 700k
+= Bi 700000
+
+> Cò đóng 3 tháng tiền tập, tháng 180k, mình đóng giùm hết
+= Cò 540000
+
+> Thằng Dế bảo gửi rồi mà app chưa báo, 85k
+= Dế 85000 paid
+
+> Nước mía 4 ly 40k, Na uống 2 ly thì gửi 20k thôi
+= Na 20000
+
+> Tiền net tao thiếu chủ quán 30k
+= none
+
+> Bi với Cò người 35, Tèo uống thêm nên 47
+= Bi 35000 | Cò 35000 | Tèo 47000
+
+> Cái sinh tố bơ hồi chiều của ai chưa trả tiền kìa
+= ask
+
+> Na trả tiền grab 92k rồi, hai đứa mình đi chung, để tao gửi lại Na
+= none
+
+> Bi ơi mày còn 2 món: cái tai nghe 150 với sợi cáp 45
+= Bi 150000 | Bi 45000
+
+# saved: Chị Thanh, Anh Phát, Uyên, Khôi Nguyên, Sếp Tùng
+> Em đã trả trước toàn bộ chi phí in standee là 1.260.000đ, chị Thanh và anh Phát mỗi người chịu một phần ba, phần còn lại của em ạ.
+= total 1260000 | Chị Thanh 420000 | Anh Phát 420000
+
+> Uyên nộp rồi, Khôi Nguyên chưa nộp, mỗi suất team lunch 165.000
+= Uyên 165000 paid | Khôi Nguyên 165000
+
+> Sếp Tùng quẹt thẻ công ty hết rồi, anh em khỏi gửi gì
+= none
+
+> Order cà phê sáng: Uyên 2 cốc x 42k, chị Thanh 1 cốc 42k
+= Uyên 84000 | Chị Thanh 42000
+
+> Anh Phát cho em xin hai trăm ba mươi nghìn tiền chuyển phát nhanh ạ
+= Anh Phát 230000
+
+> Báo giá bên đó là 12.500.000 cho gói teambuilding, chị duyệt không
+= none
+
+> Quà thôi việc cho bạn Mỹ Duyên: mình, Uyên, Khôi Nguyên mỗi người 200
+= Uyên 200000 | Khôi Nguyên 200000
+
+> Chị Ngân Hà ơi phần của chị tổng cộng 435.000đ (cơm 3 bữa 135 + tiệc 300) nhé
+= Ngân Hà 435000
+
+> Em chưa thấy tiền của Uyên đâu ạ, còn của Sếp Tùng thì về rồi, mỗi người 1tr
+= Uyên 1000000 | Sếp Tùng 1000000 paid
+
+> Taxi 3 chuyến hết 410k, chị Thanh trả cả, bốn người đi gồm chị, mình, Uyên và anh Phát, chia đều thì gửi chị Thanh
+= total 410000 | payer Chị Thanh | Uyên 102500 | Anh Phát 102500
+
+> KPI tháng này đạt 115%, thưởng nóng 2 triệu nha cả nhà
+= none
+
+> Khôi Nguyên gửi lại mình tiền cọc bàn 500k với
+= Khôi Nguyên 500000
+
+> Bánh kem 420k, bạn Uyên được miễn vì sinh nhật, còn lại chị Thanh, anh Phát, mình chia ba
+= total 420000 | Chị Thanh 140000 | Anh Phát 140000
+
+> Sếp Tùng: cơm tấm sườn bì chả, 55.000
+= Sếp Tùng 55000
+
+> Phòng mình 8 người liên hoan hết 2tr4, em ghi trước 3 bạn đã đăng ký: Uyên, Khôi Nguyên, chị Thanh, mỗi người 300
+= total 2400000 | Uyên 300000 | Khôi Nguyên 300000 | Chị Thanh 300000
+
+> Anh Phát gửi đủ 1.2tr rồi nhé, em cảm ơn
+= Anh Phát 1200000 paid
+
+> Phí gửi xe tháng của Uyên là 120k/tháng, đóng luôn quý này
+= Uyên 360000
+
+> Sảnh tiệc tầng 3, 18h ngày 28, dress code đỏ
+= none
+
+> Thuê máy chiếu 2 buổi, buổi 350k, bên anh Phát chịu
+= Anh Phát 700000
+
+> Chuyển giúp em 88k tiền photo nha chị Thanh
+= Chị Thanh 88000
+
+> Cái bàn phím em mua giá 1tr1, bán lại cho Khôi Nguyên 700k, bạn ấy chưa trả
+= Khôi Nguyên 700000
+
+> Uyên đưa em tiền rồi mà em quên mất là khoản nào, chị kiểm tra hộ
+= ask
+
+> Cơm văn phòng tuần này: Uyên 5 bữa, Khôi Nguyên 3 bữa, mỗi bữa 35k
+= Uyên 175000 | Khôi Nguyên 105000
+
+> Lương về rồi, nay ai khao đây
+= none
+
+> Cô tạp vụ Sáu nhờ mình nhắc anh Phát đóng 50k tiền nước
+= Anh Phát 50000
+
+> Nước suối 2 thùng 190k + trái cây 260k cho họp khách, Sếp Tùng duyệt hoàn cho em
+= Sếp Tùng 190000 | Sếp Tùng 260000
+
+> Chị Thanh ứng 3 củ đặt cọc resort, 6 người đi, mọi người chuyển chị ấy nha: mình, Uyên, anh Phát và 3 bạn bên kế toán
+= total 3000000 | payer Chị Thanh | Uyên 500000 | Anh Phát 500000 | ask
+
+> Sếp Tùng góp nửa củ, anh Phát góp trăm rưỡi cho quỹ trà bánh
+= Sếp Tùng 500000 | Anh Phát 150000
+
+> Khôi Nguyên đóng bảo hiểm du lịch chưa nhỉ, 95k đó
+= Khôi Nguyên 95000
+
+> Thôi khoản lẻ đó bỏ qua, coi như em mời
+= none
+
+# saved: Má Hai, Cậu Út, Dì Năm, Bé Tư, Anh Cả
+> Cậu Út bao trước tiền xe đi đám giỗ, hết 900 ngàn, tính cả cậu là 3 người: cậu, con, dì Năm
+= total 900000 | payer Cậu Út | Dì Năm 300000
+
+> Dì Năm gửi con rồi, má Hai thì chưa nghen, mỗi người hai trăm ngàn
+= Dì Năm 200000 paid | Má Hai 200000
+
+> Bé Tư đóng học thêm 8 buổi, buổi 50 ngàn, anh ứng rồi
+= Bé Tư 400000
+
+> Anh Cả nói đưa tiền rồi, má kiểm lại coi, triệu hai
+= Anh Cả 1200000 paid
+
+> Gạo 25 ký, ký 18 ngàn, dì Năm lấy
+= Dì Năm 450000
+
+> Má Hai uống thuốc hết ba lọ, mỗi lọ trăm mốt, con mua giùm
+= Má Hai 330000
+
+> Tiền cúng 1tr5: trái cây 300, heo quay 900, nhang đèn 300. Anh Cả với cậu Út chia đôi.
+= total 1500000 | Anh Cả 750000 | Cậu Út 750000
+
+> Xã mình cách đây 40 cây số, đi chừng tiếng rưỡi
+= none
+
+> Bác Chín Mập xóm trên còn thiếu 60 ngàn tiền trứng
+= Chín Mập 60000
+
+> Dì Năm cho con xin lại tiền điện nha, 275 ngàn
+= Dì Năm 275000
+
+> Cậu Út gửi má 2 triệu dưỡng già, má khỏi trả
+= none
+
+> Con heo đất của bé Tư được 850 ngàn rồi đó
+= none
+
+> Anh Cả chịu phần của bé Tư luôn: vé xe mỗi người 160, hai anh em
+= Anh Cả 320000
+
+> Thím Bảy Xuân đặt 4 ký nem, trăm tám một ký
+= Bảy Xuân 720000
+
+> Má Hai đưa con trăm rưỡi còn thiếu trăm rưỡi nữa
+= Má Hai 150000 | Má Hai 150000 paid
+
+> Cậu Út ơi cậu còn thiếu con mấy trăm á, con quên rồi
+= ask
+
+> Đám cưới con Thắm đãi 30 bàn, mỗi bàn 2 triệu, nhà trai lo
+= none
+
+> Dì Năm: 2 bộ đồ, bộ 190. Má Hai: 1 bộ 190.
+= Dì Năm 380000 | Má Hai 190000
+
+> Con nợ cậu Út tiền xăng bữa hổm, 70 ngàn
+= none
+
+> Ba má con nhà bé Tư với anh Cả đi Đầm Sen, vé 120 một người, con trả hết rồi: bé Tư, anh Cả
+= Bé Tư 120000 | Anh Cả 120000
+
+> Tiền hụi tháng chạp: Dì Năm 1tr, Cậu Út 1tr, má Hai 500 ngàn
+= Dì Năm 1000000 | Cậu Út 1000000 | Má Hai 500000
+
+> Anh Cả chuyển khoản cho em tiền sửa bơm nước chưa vậy, 640 ngàn lận
+= Anh Cả 640000
+
+> Cá lóc bữa nay bao nhiêu một ký vậy dì
+= none
+
+> Bé Tư làm mất nón bảo hiểm của bạn, đền 180, má ứng trước rồi trừ tiền tiêu vặt nó
+= Bé Tư 180000
+
+> Cả nhà 5 miệng ăn chung nồi lẩu 750 ngàn, chia ba hộ: hộ con, hộ anh Cả, hộ cậu Út
+= total 750000 | Anh Cả 250000 | Cậu Út 250000
+
+> Dì Năm trả đủ rồi nghen, con gạch sổ
+= none
+
+> Má Hai nhờ con đóng tiền rác 45
+= Má Hai 45000
+
+> Cậu Út lấy 2 con gà thả vườn, con 140 ngàn, trả trước 100 rồi
+= Cậu Út 100000 paid | Cậu Út 180000
+
+> Mưa quá trời, mai đi chợ sau
+= none
+
+> Tổng tiền phân của dì Năm hai triệu ba, gồm urê một triệu tư với kali chín trăm
+= Dì Năm 2300000
+
+# saved: Quang, Diệu, Hiếu, Thư, Lợi
+> mình ứng tiền nhà nghỉ 640k cho 4 đứa, tính cả mình, còn lại là Quang Diệu Hiếu
+= total 640000 | Quang 160000 | Diệu 160000 | Hiếu 160000
+
+> Thư trả tiền lẩu rồi, 750k, mình với Lợi chia lại cho Thư, ba người bằng nhau
+= total 750000 | payer Thư | Lợi 250000
+
+> Nhận đủ của Quang với Diệu rồi nè, Hiếu ơi còn mỗi ông đó, 115k
+= Quang 115000 paid | Diệu 115000 paid | Hiếu 115000
+
+> Phở tái 2 tô 90k là của Lợi
+= Lợi 90000
+
+> Hiếu mượn 3 lần: 100k, 50k, 200k
+= Hiếu 100000 | Hiếu 50000 | Hiếu 200000
+
+> Vé VIP trước 1tr5 giờ tăng lên 1tr8 rồi, tiếc ghê
+= none
+
+> Diệu ơi trăm hai tiền son
+= Diệu 120000
+
+> anh Hoàng Nam 2tr rưỡi tiền cọc xe
+= Hoàng Nam 2500000
+
+> Ăn chè bốn đứa, mình bao Thư, còn Quang với Diệu mỗi đứa 25k
+= Quang 25000 | Diệu 25000
+
+> Lợi còn lại bao nhiêu trong quỹ vậy, 1tr2 hả
+= none
+
+> Gà rán 210 + khoai 45 + coca 30, Hiếu Lợi chia, mình ăn kiêng
+= total 285000 | Hiếu 142500 | Lợi 142500
+
+> Quang chuyển mình mười lăm nghìn tiền bút
+= Quang 15000
+
+> Thư với Diệu mỗi người hai ly, ly 29k
+= Thư 58000 | Diệu 58000
+
+> Mình vừa gửi Hiếu 200k trả nợ rồi nhé
+= none
+
+> Hiếu: đã đóng. Lợi: đã đóng. Quang: chưa. (quỹ 70k)
+= Hiếu 70000 paid | Lợi 70000 paid | Quang 70000
+
+> chị chủ quán Cúc Vàng nói tiền ăn của Lợi tháng này 640k
+= Lợi 640000
+
+> Tổng 455k tiền của Thư (sách 300, vở 155)
+= Thư 455000
+
+> Đợt này đi 9 người, tiền xe 1tr8, mới chốt được Quang, Diệu, Thư
+= total 1800000 | Quang 200000 | Diệu 200000 | Thư 200000 | ask
+
+> Sinh nhật Diệu 25/12, ai đi giơ tay
+= none
+
+> Lợi đưa mình 45 rồi
+= Lợi 45000 paid
+
+> Thầy Kiến Văn bán giáo trình 68k một quyển, mình lấy hộ Quang 2 quyển
+= Quang 136000
+
+> Hiếu gửi lại mình nhé 1.2tr, cuối tháng rồi
+= Hiếu 1200000
+
+> bún đậu 3 mẹt 165k, Thư trả, Diệu với mình gửi Thư mỗi người 55k
+= total 165000 | payer Thư | Diệu 55000
+
+> Quang góp 300 còn Hiếu góp 3 xị, như nhau mà
+= Quang 300000 | Hiếu 300000
+
+> Ai biết Lợi còn thiếu quỹ bao nhiêu không, mình mất sổ rồi
+= ask
+
+> Phí đổi vé 50k một người: Diệu, Thư, Hiếu
+= Diệu 50000 | Thư 50000 | Hiếu 50000
+
+> Nhà xe số 0912 345 678, gọi trước 30 phút
+= none
+
+> Cơm gà Quang 40k, cơm chiên Diệu 35k, mình mì xào 30k
+= Quang 40000 | Diệu 35000
+
+> Hiếu bao trước tiền phòng net 4 tiếng, tiếng 24k, chia đôi với mình
+= total 96000 | payer Hiếu
+
+> Thư ơi mình cần 5 chục đổ xăng, ứng giùm được không
+= none
+
+# saved: Chú Sang, Cô Mỹ, Bác Thìn, Anh Tâm, Chị Hảo
+> Tôi đã đứng ra thanh toán tiền thuê xe đi thăm chiến trường xưa là 4.500.000 đồng. Đoàn gồm tôi, chú Sang, bác Thìn, anh Tâm và chị Hảo, xin chia đều.
+= total 4500000 | Chú Sang 900000 | Bác Thìn 900000 | Anh Tâm 900000 | Chị Hảo 900000
+
+> Cô Mỹ đã nộp 200.000đ, chú Sang chưa nộp 200.000đ, xin lưu ý giúp.
+= Cô Mỹ 200000 paid | Chú Sang 200000
+
+> Bác Thìn mua ba cân chè Thái Nguyên, mỗi cân hai trăm tám mươi nghìn đồng.
+= Bác Thìn 840000
+
+> Kính nhờ anh Tâm chuyển giúp tôi số tiền một triệu không trăm năm mươi nghìn đồng.
+= Anh Tâm 1050000
+
+> Lương hưu đợt này được tăng thêm 500.000, bà con phấn khởi lắm.
+= none
+
+> Ông Đỗ Văn Lợi ở tổ 7 còn thiếu quỹ 75.000 đồng.
+= Đỗ Văn Lợi 75000
+
+> Chị Hảo ơi, số dư quỹ hưu trí hiện là 12.400.000 đồng nhé.
+= none
+
+> Tiền mừng thọ: chú Sang, cô Mỹ, anh Tâm mỗi người góp một trăm nghìn.
+= Chú Sang 100000 | Cô Mỹ 100000 | Anh Tâm 100000
+
+> Cô Mỹ nhờ tôi lấy thuốc, gồm thuốc khớp 345.000 và cao dán 60.000, cộng lại 405.000.
+= Cô Mỹ 405000
+
+> Bác sĩ hẹn tái khám ngày 15 tháng 1, phòng số 12.
+= none
+
+> Bữa cơm họp mặt hết 1.600.000, riêng cụ Bảng là khách mời không phải góp; chú Sang, bác Thìn, anh Tâm và tôi chia bốn.
+= total 1600000 | Chú Sang 400000 | Bác Thìn 400000 | Anh Tâm 400000
+
+> Anh Tâm đóng tiền điện ba tháng cho bác Thìn, mỗi tháng khoảng bốn trăm, bác xem lại.
+= ask
+
+> Chú Sang gửi tôi tiền rồi, ba trăm rưỡi, đủ cả nhé.
+= Chú Sang 350000 paid
+
+> Cô Mỹ, tiền vé xe buýt tôi trả cho cô là 14.000 đồng, nhỏ thôi nhưng tôi cứ ghi.
+= Cô Mỹ 14000
+
+> Bà giáo Hường đặt mua lịch bloc hai cuốn, mỗi cuốn 90.000.
+= Hường 180000
+
+> Trước đây thịt có 90 nghìn một cân, nay đã 160 nghìn.
+= none
+
+> Chị Hảo trả góp cho tôi mỗi tháng hai triệu, đến nay còn nợ ba tháng.
+= Chị Hảo 6000000
+
+> Đề nghị bác Thìn hoàn lại tôi tiền vòng hoa, phần bác là 250.000.
+= Bác Thìn 250000
+
+> Tôi xin gửi các ông bà danh sách đã đóng tiền liên hoan: chú Sang, cô Mỹ. Mức 150.000.
+= Chú Sang 150000 paid | Cô Mỹ 150000 paid
+
+> Chi hội dự trù kinh phí Tết là 8 triệu đồng, chưa thu.
+= none
+
+> Anh Tâm sửa hộ tôi cái quạt, tiền linh kiện tôi còn nợ anh 85.000.
+= none
+
+> Phần của bác Thìn: hội phí 60.000, phúng viếng 100.000, tham quan 700.000.
+= Bác Thìn 60000 | Bác Thìn 100000 | Bác Thìn 700000
+
+> Cô Mỹ ứng tiền mua quà thương binh 900.000, ba người chúng tôi cùng chịu là cô Mỹ, chú Sang và tôi.
+= total 900000 | payer Cô Mỹ | Chú Sang 300000
+
+> Chú Sang ơi mai sang uống trà nhé, tôi có ấm mới.
+= none
+
+> Hôm trước ai đóng giúp tôi 50.000 tiền nước thì nhắn lại để tôi gửi.
+= none
+
+> Anh Tâm lấy mười hai quả bưởi, ba quả một trăm nghìn.
+= Anh Tâm 400000
+
+> Tôi chưa nhận được 500.000 của chị Hảo, có lẽ chị gửi nhầm số.
+= Chị Hảo 500000
+
+> Mỗi hội viên 30.000 tiền hoa, hội ta có 22 người, hiện cô Mỹ và bác Thìn chưa đóng.
+= Cô Mỹ 30000 | Bác Thìn 30000
+
+> Chú Sang đóng thay cho con trai là cháu Đạt 120.000, tôi nhận rồi.
+= Chú Sang 120000 paid
+
+> Khoản của chị Hảo tháng trước hình như tính nhầm, để tôi xem lại rồi báo.
+= ask
+
+# saved: Ken, Mít, Sun, Bờm, Xoài
+> Mít trả hết vé concert rồi, tụi mình gửi Mít nha: tao, Ken, Sun, mỗi đứa 800k
+= payer Mít | Ken 800000 | Sun 800000
+
+> Sun gửi r, Ken gửi r, Bờm thì chưaaa
+= ask
+
+> cf sáng: ken 29 mít 35 sun 40 xoài 25
+= Ken 29000 | Mít 35000 | Sun 40000 | Xoài 25000
+
+> Homestay 1 đêm 1tr5, phí dọn 100k, cọc trả lại sau nên không tính; 4 đứa: t, Ken, Mít, Bờm
+= total 1600000 | Ken 400000 | Mít 400000 | Bờm 400000
+
+> Xoài nợ tui nửa củ á
+= Xoài 500000
+
+> Bờm ơi năm cái bánh tiêu, 6k một cái
+= Bờm 30000
+
+> Ê bộ này có 120k thôi hả, rẻ vậy
+= none
+
+> anh Đen Vâu vé 650k nha, đùa đó, là bạn Đen lớp bên
+= Đen 650000
+
+> Ken quẹt thẻ tiền ăn 960k, chia đều 4: Ken, Mít, Sun, mình
+= total 960000 | payer Ken | Mít 240000 | Sun 240000
+
+> tui chia 3 nha, Sun vs Xoài, bill 210k
+= total 210000 | Sun 70000 | Xoài 70000
+
+> Mít chuyển tui 2 xị đi, kẹt quá
+= Mít 200000
+
+> Bờm: 1 xị. Ken: 1 xị rưỡi. Sun: 2 lít.
+= Bờm 100000 | Ken 150000 | Sun 200000
+
+> đơn shopee mã 250123ABC giao chưa m
+= none
+
+> Xoài ăn chay nên khỏi góp lẩu bò, Ken Mít Bờm chia 450k
+= total 450000 | Ken 150000 | Mít 150000 | Bờm 150000
+
+> t còn nợ Mít 90k, nhớ rồi
+= none
+
+> Sun đưa đủ 135 rồi nha, cảm ơn iu
+= Sun 135000 paid
+
+> mượn Ken 500 mà Ken mới đưa 300
+= none
+
+> Bờm thua cá độ 3 trận, mỗi trận 2 chục
+= Bờm 60000
+
+> Áo thun nhóm in 6 cái giá 95k/cái, Mít lấy 2, Xoài lấy 1
+= Mít 190000 | Xoài 95000
+
+> ai lấy 100k trên bàn t á
+= none
+
+> Ken + Sun + Xoài mỗi mống 45k tiền bingsu
+= Ken 45000 | Sun 45000 | Xoài 45000
+
+> bingsu 180k, t với Mít ăn, t trả rồi, m gửi t nửa nha Mít
+= total 180000 | Mít 90000
+
+> Xoài ck t 67k hôm qua nma còn thiếu 3k kìa =))
+= Xoài 3000 | Xoài 67000 paid
+
+> game mới giá 1tr2, mua không
+= none
+
+> Bờm Mít đóng chưa thì đóng, Sun đóng rồi nha, 50k/đứa
+= Bờm 50000 | Mít 50000 | Sun 50000 paid
+
+> tổng của m là trăm hai, gồm trà 35 bánh 40 kem 45 đó Ken
+= Ken 120000
+
+> chầu karaoke 920k, tụi mình 8 đứa, t mới nhớ có Ken Mít Sun
+= total 920000 | Ken 115000 | Mít 115000 | Sun 115000 | ask
+
+> Sun ơi nhắn Xoài mai 5h đi sớm nha
+= none
+
+> ủa t chưa đòi ai mà ta, hay có
+= none
+
+> Xoài 20k gửi xe + 30k vá xe
+= Xoài 20000 | Xoài 30000
+
+# saved: Anh Dũng, Chị Trinh, Hải Yến, Bảo Ngọc, Gia Huy
+> Phụ huynh bạn Gia Huy vui lòng đóng tiền ăn tháng 12: 22 ngày x 30.000đ.
+= Gia Huy 660000
+
+> Chị Trinh đã nộp 350.000, anh Dũng chưa thấy nộp, cô giáo nhờ em nhắc ạ.
+= Chị Trinh 350000 paid | Anh Dũng 350000
+
+> Em ứng tiền trang trí lớp 640.000, ban phụ huynh bốn người gồm em, chị Trinh, anh Dũng, chị Hải Yến chia nhau nhé.
+= total 640000 | Chị Trinh 160000 | Anh Dũng 160000 | Hải Yến 160000
+
+> Phụ huynh bé Su, bé Ken mỗi nhà 120.000 tiền quà Noel
+= Su 120000 | Ken 120000
+
+> Quỹ lớp còn 1.850.000 sau khi chi liên hoan, em báo để các anh chị nắm
+= none
+
+> Bảo Ngọc mua 30 cái bánh trung thu cho các cháu, 12.000 một cái, quỹ chưa hoàn
+= ask
+
+> Anh Dũng ơi cháu nhà anh đăng ký xe đưa đón 2 chiều, mỗi chiều 250.000 một tháng
+= Anh Dũng 500000
+
+> Chị Trinh gửi giúp em 180 nghìn tiền bảo hiểm thân thể của cháu nhé
+= Chị Trinh 180000
+
+> Hải Yến nhận 2 bộ sách 215k/bộ, gửi lại mẹ Cốm nha
+= Hải Yến 430000
+
+> Em xin phép cho cháu nghỉ học ngày 24 ạ
+= none
+
+> Tiền học thêm Toán của Gia Huy 900k, Anh 1tr1, Văn 700k
+= Gia Huy 900000 | Gia Huy 1100000 | Gia Huy 700000
+
+> Mẹ bé Nấm chuyển khoản 500.000 rồi, ba bé Bắp thì chưa
+= Nấm 500000 paid | Bắp 500000
+
+> Chị Trinh, anh Dũng, Bảo Ngọc đã hoàn thành đóng góp 200.000đ mỗi người. Trân trọng cảm ơn.
+= Chị Trinh 200000 paid | Anh Dũng 200000 paid | Bảo Ngọc 200000 paid
+
+> Phần quà cho cô chủ nhiệm Kim Liên tổng 1.200.000, sáu gia đình, em đã có tên chị Trinh, anh Dũng, Hải Yến
+= total 1200000 | Chị Trinh 200000 | Anh Dũng 200000 | Hải Yến 200000 | ask
+
+> Họp phụ huynh 8 giờ sáng Chủ nhật tại phòng 201
+= none
+
+> Bảo Ngọc còn thiếu tiền đồng phục thể dục một trăm bốn mươi nghìn
+= Bảo Ngọc 140000
+
+> Anh Dũng đóng một lần cả học kỳ được bớt, còn 4.200.000 thay vì 4.500.000
+= Anh Dũng 4200000
+
+> Cô Kim Liên ứng tiền photo đề 96.000, chị Trinh với em gửi lại cô mỗi người một nửa
+= total 96000 | payer Kim Liên | Chị Trinh 48000
+
+> Gia Huy 45, Bảo Ngọc 45, Hải Yến 60 (suất đặc biệt)
+= Gia Huy 45000 | Bảo Ngọc 45000 | Hải Yến 60000
+
+> Chị Trinh cho em xin lại tiền vé múa rối, hai mẹ con là 140k
+= Chị Trinh 140000
+
+> Học phí bên trung tâm khác rẻ hơn, có 600k một tháng
+= none
+
+> Ba bé Sóc đưa em hai trăm, còn lại một trăm hẹn thứ Hai
+= Sóc 200000 paid | Sóc 100000
+
+> Anh Dũng nhận đồ giúp em, em gửi anh 30k phí ship sau
+= none
+
+> Danh sách mua lịch Tết gây quỹ: chị Trinh 3 quyển, anh Dũng 5 quyển, giá 35k
+= Chị Trinh 105000 | Anh Dũng 175000
+
+> Bảo Ngọc ơi chị nhận được tiền của em rồi, 275 nhé
+= Bảo Ngọc 275000 paid
+
+> Tiền nước uống cả năm 240.000/cháu, nhà Hải Yến có hai cháu sinh đôi
+= Hải Yến 480000
+
+> Ban phụ huynh chi 3 triệu cho Tết Trung thu, không thu thêm
+= none
+
+> Chị Trinh ơi, khoản hôm họp chị nói chị đóng hộ ai, em quên ghi
+= ask
+
+> Quỹ khuyến học tự nguyện, ai góp bao nhiêu cũng quý ạ
+= none
+
+> Gia Huy làm hỏng ghế, đền 320.000 cho nhà trường, cô đã trả trước
+= Gia Huy 320000
+
+# saved: Đại, Vĩnh, Thuận, Kiều, Nhân
+> Đại 120k
+= Đại 120000
+
+> Vĩnh thiếu mình 80k
+= Vĩnh 80000
+
+> Thuận ơi gửi mình tiền cơm, 40k nha
+= Thuận 40000
+
+> Kiều: 60
+= Kiều 60000
+
+> Nhân mượn 1tr
+= Nhân 1000000
+
+> 200k của Đại, tiền điện
+= Đại 200000
+
+> Tiền vé của Vĩnh và Thuận, mỗi bạn 110k
+= Vĩnh 110000 | Thuận 110000
+
+> Ghi nợ: Kiều 35.000
+= Kiều 35000
+
+> Nhân nha, bữa sáng hết 28k
+= Nhân 28000
+
+> Hôm nay Đại ăn hết 75k
+= Đại 75000
+
+> Vĩnh đã trả 90k
+= Vĩnh 90000 paid
+
+> Thuận chưa đóng 150k tiền quỹ
+= Thuận 150000
+
+> 45k x 2 phần cơm của Kiều
+= Kiều 90000
+
+> Mua hộ Nhân cái sạc 190k
+= Nhân 190000
+
+> Đại Vĩnh mỗi người 30
+= Đại 30000 | Vĩnh 30000
+
+> thuận 25k gửi xe
+= Thuận 25000
+
+> Kiều - mỹ phẩm - 340.000
+= Kiều 340000
+
+> Cơm Đại 35, canh 10, trà đá 5
+= Đại 35000 | Đại 10000 | Đại 5000
+
+> Vĩnh gửi 2tr rồi
+= Vĩnh 2000000 paid
+
+> Cắt tóc mình trả giùm Nhân, 60k
+= Nhân 60000
+
+> Thuận + Kiều + Nhân: 3 ly nước 75k, chia đều
+= total 75000 | Thuận 25000 | Kiều 25000 | Nhân 25000
+
+> Ăn tối 300k chia đôi với Đại
+= total 300000 | Đại 150000
+
+> Tiền phòng tháng này Vĩnh 1.650.000
+= Vĩnh 1650000
+
+> nhớ đòi Kiều trăm mốt
+= Kiều 110000
+
+> Nhân còn 55k
+= Nhân 55000
+
+> Hôm qua đổ xăng cho Đại 70 ngàn
+= Đại 70000
+
+> Thuận đặt 2 bánh mì 40k
+= Thuận 40000
+
+> Kiều ck đủ 420k
+= Kiều 420000 paid
+
+> Cho Vĩnh vay 3 triệu ngày 23/12
+= Vĩnh 3000000
+
+> Mỗi người 65k: Đại, Vĩnh, Thuận, Kiều, Nhân
+= Đại 65000 | Vĩnh 65000 | Thuận 65000 | Kiều 65000 | Nhân 65000
+
+# saved: Lê Na, Minh Trí, Phương Anh, Hữu Nghĩa, Tường Vi
+> Tường Vi trả trước tiền spa 1tr6, hai chị em mình chia đôi, gửi Vi sau
+= total 1600000 | payer Tường Vi
+
+> Minh Trí ting ting đủ rồi, còn Hữu Nghĩa check lại giùm, mình chưa thấy 250k
+= Hữu Nghĩa 250000
+
+> Phương Anh ơi vé máy bay khứ hồi mỗi chiều 1tr1, mình đặt cho bạn rồi
+= Phương Anh 2200000
+
+> Lê Na lấy 1 cân rưỡi xoài, 40 nghìn một cân
+= Lê Na 60000
+
+> Hữu Nghĩa đóng 6 tháng tiền rác, mỗi tháng hai chục
+= Hữu Nghĩa 120000
+
+> Món 320, ship 25, giảm giá 45, còn 300. Lê Na với Minh Trí mỗi người một nửa, mình không ăn.
+= total 300000 | Lê Na 150000 | Minh Trí 150000
+
+> bà ngoại cho Tường Vi 500k lì xì sớm
+= none
+
+> Phương Anh: mừng cưới 500 + tiền xe 120
+= Phương Anh 500000 | Phương Anh 120000
+
+> Cả hội 10 người, buffet 3tr, hiện mới có Lê Na, Trí, Vi đăng ký
+= total 3000000 | Lê Na 300000 | Minh Trí 300000 | Tường Vi 300000 | ask
+
+> Minh Trí còn gửi thiếu 5k, thôi khỏi
+= none
+
+> Shop báo đơn của Lê Na tổng 1.035.000, chuyển mình để mình gom
+= Lê Na 1035000
+
+> Thuê sân pickleball 2 giờ x 150k, chia 4: mình, Trí, Nghĩa, Phương Anh
+= total 300000 | Minh Trí 75000 | Hữu Nghĩa 75000 | Phương Anh 75000
+
+> Lê Na bảo Lê Na trả tiền hoa 350 rồi, mình với bạn ấy chia đôi
+= total 350000 | payer Lê Na
+
+> Phương Anh gửi mình 300 nha, không phải 350 đâu, mình tính lộn
+= Phương Anh 300000
+
+> Lương thử việc 7 triệu, chán
+= none
+
+> cô Út Hiền tiệm may lấy công 180k cho áo của Tường Vi, mình trả hộ rồi
+= Tường Vi 180000
+
+> Hữu Nghĩa nộp rồi. Phương Anh nộp rồi. Minh Trí chưa. Mỗi người 1 củ.
+= Hữu Nghĩa 1000000 paid | Phương Anh 1000000 paid | Minh Trí 1000000
+
+> Tường Vi ơi cái váy hôm bữa giá bao nhiêu thế
+= none
+
+> Nghĩa mua 3 vé số của mình, vé 10k, chưa đưa
+= Hữu Nghĩa 30000
+
+> Lê Na, Phương Anh: trà chiều 49k/ly, mỗi bạn hai ly
+= Lê Na 98000 | Phương Anh 98000
+
+> Minh Trí gửi giúp tiền net nhé, chia 3 phòng, phòng Trí 80k
+= Minh Trí 80000
+
+> Ai chuyển 120k vào tài khoản mình mà không ghi tên thế
+= ask
+
+> Hữu Nghĩa cho mình xin bốn trăm rưỡi tiền bảo dưỡng xe
+= Hữu Nghĩa 450000
+
+> Tổng đơn của Tường Vi 2 món là 415k (son 260, phấn 155)
+= Tường Vi 415000
+
+> Phương Anh mời cả nhóm ăn kem
+= none
+
+> Minh Trí ứng 900k tiền lều, 3 người dùng chung: Trí, Nghĩa, mình
+= total 900000 | payer Minh Trí | Hữu Nghĩa 300000
+
+> Lê Na đã trả một nửa của 800k, còn một nửa
+= Lê Na 400000 paid | Lê Na 400000
+
+> Tường Vi: hai trăm lẻ năm nghìn
+= Tường Vi 205000
+
+> đi Phú Quốc 4 ngày 3 đêm, dự trù mỗi đứa 6tr nha
+= none
+
+> Hữu Nghĩa và Minh Trí mỗi ông 2 chai, chai 18k
+= Hữu Nghĩa 36000 | Minh Trí 36000
+
+# saved: Sếp Bảo, Chị Hà My, Anh Quý, Tấn, Ngọc Ánh
+> Chị ơi em cà thẻ thanh toán khách sạn rồi ạ, 3.400.000đ, chị Hà My với anh Quý ở chung em, ba người chia đều, hai anh chị gửi em sau nhé.
+= total 3400000 | Chị Hà My 1133334 | Anh Quý 1133333
+
+> Anh Quý báo đã ck 560k, Tấn vẫn chưa thấy đâu, hai người số tiền như nhau
+= Anh Quý 560000 paid | Tấn 560000
+
+> Phí họp offsite: phòng 2tr, teabreak 600k, máy chiếu 400k. Sếp Bảo tài trợ riêng máy chiếu, còn lại Tấn, Ngọc Ánh chia với mình
+= total 2600000 | Tấn 866667 | Ngọc Ánh 866667
+
+> Ngọc Ánh chuyển khoản giúp chị khoản 1.375.000 trước 5h chiều được không em
+= Ngọc Ánh 1375000
+
+> Hóa đơn số 0012457 ngày 18/12 của công ty TNHH Minh Long, kế toán đang cần gấp
+= none
+
+> Voucher sinh nhật cho sếp 1tr, bốn đứa: Tấn, Ngọc Ánh, anh Quý, em. Sếp Bảo đừng biết nha
+= total 1000000 | Tấn 250000 | Ngọc Ánh 250000 | Anh Quý 250000
+
+> Tổng công tác phí của anh Quý là 4.250.000, trong đó vé 2.900.000, lưu trú 1.350.000
+= Anh Quý 4250000
+
+> Hà My trả tiền trà sữa cho cả nhóm rồi nha, 6 ly x 45k = 270k, mình, Tấn, Ánh mỗi đứa 2 ly
+= total 270000 | payer Chị Hà My | Tấn 90000 | Ngọc Ánh 90000
+
+> Sếp Bảo duyệt ngân sách quà khách 500k/người, em đặt luôn ạ
+= none
+
+> Tấn ơi 1.2tr hôm ứng cho em, cuối tháng trả chị cũng được
+= Tấn 1200000
+
+> Đã thu: Ngọc Ánh 250k. Chưa thu: Tấn 250k, anh Lập 250k
+= Ngọc Ánh 250000 paid | Tấn 250000 | Lập 250000
+
+> Chị Trần Thu Trang bên HR nhờ thu 120k áo mưa của anh Quý
+= Anh Quý 120000
+
+> Bữa trưa bún chả 5 suất, mỗi suất 50k, em mời sếp, ba suất còn lại là của Tấn, Ánh, Hà My
+= Tấn 50000 | Ngọc Ánh 50000 | Chị Hà My 50000
+
+> Mai 9h nộp bảng chấm công, ai trễ phạt 50k đó
+= none
+
+> Phạt nộp báo cáo trễ: Tấn 2 lần, mỗi lần 50k, đã thu 1 lần
+= Tấn 50000 paid | Tấn 50000
+
+> Cả team đi ăn lẩu hết 2 củ 4, có sếp Bảo nhưng sếp là khách, 6 người còn lại chia: mình, Tấn, Ánh, Quý, Hà My, Lập
+= total 2400000 | Tấn 400000 | Ngọc Ánh 400000 | Anh Quý 400000 | Chị Hà My 400000 | Lập 400000
+
+> Ánh đã gửi mình 2 lần, 300k và 250k, cảm ơn em
+= Ngọc Ánh 300000 paid | Ngọc Ánh 250000 paid
+
+> Em còn giữ của chị Hà My 200k tiền thừa, mai em trả
+= none
+
+> Phần sếp Bảo là 1 triệu rưỡi, phần anh Quý 750 nghìn
+= Sếp Bảo 1500000 | Anh Quý 750000
+
+> Chi phí team outing ai chịu bao nhiêu chờ sếp chốt nhé
+= ask
+
+> Tấn: photo 120 trang x 500đ
+= Tấn 60000
+
+> Văn phòng mới cách nhà 12km, tiền xe mỗi ngày tốn phết
+= none
+
+> Ngọc Ánh bao trước vé xem phim 4 người rồi thu lại, vé 95k, có mình, Tấn, Hà My
+= payer Ngọc Ánh | Tấn 95000 | Chị Hà My 95000
+
+> Anh Lê Hoàng Phúc chuyển khoản 3.150.000đ lúc 14h02, nội dung tiền cọc, em nhận được rồi ạ
+= Lê Hoàng Phúc 3150000 paid
+
+> Chị Hà My gửi em 45 nữa là đủ
+= Chị Hà My 45000
+
+> Em xin sếp ứng lương 5 triệu
+= none
+
+> Anh Quý đóng quỹ 100k/tháng, còn nợ từ tháng 9 đến tháng 12
+= Anh Quý 400000
+
+> Trưa nay ai ăn gì em gom đơn, cơm 40 phở 45 nha
+= none
+
+> Ship đơn chung 36k chia 3: em, Ánh, Tấn
+= total 36000 | Ngọc Ánh 12000 | Tấn 12000
+
+> Khoản tiếp khách của Tấn hóa đơn 1tr8 nhưng công ty chỉ thanh toán một phần, chưa biết Tấn phải bù bao nhiêu
+= ask
+
+# saved: Cô Tư Béo, Anh Sáu, Chị Kiều Oanh, Thằng Cu, Bà Nội
+> Cô Tư Béo lấy 5 ký gạo, 22 ngàn một ký, ghi sổ nghen
+= Cô Tư Béo 110000
+
+> Phòng anh Sáu: điện kỳ này 96 số, 3 ngàn rưỡi một số, nước 2 khối, 15 ngàn một khối
+= Anh Sáu 336000 | Anh Sáu 30000
+
+> Chị Kiều Oanh đóng tiền trọ 2 tháng, mỗi tháng triệu tám
+= Chị Kiều Oanh 3600000
+
+> Thằng Cu xin 20k mua kẹo, bà nội cho nó đi
+= none
+
+> Bà nội đưa con trước tiền chợ 500, con đi chợ hết 385, còn dư 115 của bà
+= none
+
+> Anh Sáu gửi tiền nhà rồi nhưng thiếu tiền rác 25 ngàn đó anh
+= Anh Sáu 25000
+
+> Tiền sửa ống nước 450, chủ nhà chịu 250, chị Kiều Oanh với anh Sáu mỗi người 100
+= Chị Kiều Oanh 100000 | Anh Sáu 100000
+
+> Giá phòng trống là 2 triệu 3, ai hỏi thì chỉ giúp cô
+= none
+
+> Cậu thanh niên phòng 7 tên Tấn Tài còn nợ cô 1 triệu 9
+= Tấn Tài 1900000
+
+> Chị Oanh đóng cọc 2tr, còn tiền phòng tháng này 2tr2 chưa đóng
+= Chị Kiều Oanh 2000000 paid | Chị Kiều Oanh 2200000
+
+> Tiền wifi cả dãy 300k, sáu phòng, cô đóng trước rồi, phòng anh Sáu và phòng chị Oanh nhớ gửi cô
+= total 300000 | Anh Sáu 50000 | Chị Kiều Oanh 50000
+
+> Nhà bên kia mới tăng giá lên 3 triệu rưỡi, cô vẫn giữ 3 triệu
+= none
+
+> Chú Hai xe ôm chở Thằng Cu đi học 22 ngày, ngày 20 ngàn
+= ask
+
+> Bà nội uống sữa 2 hộp, hộp 415 ngàn, cô út mua giùm, ba đứa con chia: con, anh Sáu, chị Oanh
+= total 830000 | Anh Sáu 276667 | Chị Kiều Oanh 276667
+
+> Khóa cổng 23h, ai về trễ tự mở
+= none
+
+> Cô Tư nợ 3 chục tiền rau hổm, nay trả rồi
+= Cô Tư Béo 30000 paid
+
+> Anh Sáu nè, phòng 2tr1 + xe 100 + rác 20 = 2tr220, chuyển trước mùng 5 nha
+= total 2220000 | Anh Sáu 2220000
+
+> Chị Oanh ơi cho em mượn cái nồi, em không trả tiền đâu à nha
+= none
+
+> Em Na thuê phòng góc trả cô 6 triệu đủ 3 tháng rồi
+= Na 6000000 paid
+
+> Thằng Cu làm bể chậu kiểng của cô, đền trăm hai
+= Thằng Cu 120000
+
+> Tổng nợ tiệm của anh Sáu là sáu trăm tám mươi lăm ngàn
+= Anh Sáu 685000
+
+> Cô Tư Béo trả từ từ: tuần này 200, tuần sau 200
+= Cô Tư Béo 200000 | Cô Tư Béo 200000
+
+> Cả dãy góp tiền cúng xóm, mỗi phòng 50 ngàn: phòng anh Sáu, chị Oanh, Tấn Tài
+= Anh Sáu 50000 | Chị Kiều Oanh 50000 | Tấn Tài 50000
+
+> Bà nội nhờ đóng tiền điện thoại 120, khỏi lấy lại nghen, con biếu bà
+= none
+
+> Tiền ga 420 chia cho 4 người ở chung, cô biết có Na với Kiều Oanh
+= total 420000 | Na 105000 | Chị Kiều Oanh 105000 | ask
+
+> Anh Sáu trả cô bữa nay một triệu, còn thiếu triệu hai
+= Anh Sáu 1200000 | Anh Sáu 1000000 paid
+
+> Chị Oanh chuyển lộn qua số cũ của cô rồi, 2tr, để cô coi lại
+= ask
+
+> Nước lên 17 ngàn một khối từ tháng sau
+= none
+
+> Cô cho Thằng Cu 2 xị lì xì
+= none
+
+> Phòng chị Oanh tính thêm 1 người ở, phụ thu 200 ngàn mỗi tháng, 3 tháng
+= Chị Kiều Oanh 600000
+
+# saved: Thỏ, Cá, Voi, Hổ, Mực
+> ai ứng? Voi ứng. bao nhiêu? 840k. mấy đứa? 4: Voi, Thỏ, Cá, tui. gửi Voi nha
+= total 840000 | payer Voi | Thỏ 210000 | Cá 210000
+
+> Thỏ ✅ Cá ✅ Hổ ❌ Mực ❌ (mỗi đứa 40k)
+= Thỏ 40000 paid | Cá 40000 paid | Hổ 40000 | Mực 40000
+
+> Mực ơi 4 tiếng bida, tiếng 55 nghìn
+= Mực 220000
+
+> Hổ Con lớp 5A đóng 25k tiền giấy kiểm tra
+= Hổ 25000
+
+> Tiền cỗ 2tr rưỡi, 5 người chia: tớ, Thỏ, Cá, Voi, Hổ
+= total 2500000 | Thỏ 500000 | Cá 500000 | Voi 500000 | Hổ 500000
+
+> Con cá ở chợ 85k một ký mắc quá
+= none
+
+> Cá mua hai ký cá lóc, 85 một ký, mình ứng
+= Cá 170000
+
+> Voi gửi 1 lít rồi, còn 1 lít nữa hứa mai
+= Voi 100000 paid | Voi 100000
+
+> mực nướng 3 con x 60k, Thỏ Mực ăn, chia đôi
+= total 180000 | Thỏ 90000 | Mực 90000
+
+> Hổ: chuyển tớ 350 ngàn nhá
+= Hổ 350000
+
+> Mai đi sở thú, vé 60k, trẻ em 30k
+= none
+
+> Thỏ còn nợ tui đúng nửa củ, không hơn không kém
+= Thỏ 500000
+
+> Voi, Cá, Mực mỗi bạn 2 vé, 45k/vé
+= Voi 90000 | Cá 90000 | Mực 90000
+
+> bác Hai Voi Còi thiếu quán 92k
+= Hai Voi Còi 92000
+
+> Đứa nào chưa đóng tự biết nha
+= none
+
+# saved: Linh Đan, Bảo Trâm, Công Minh, Đình Khải, Ngọc Diệp
+> Linh Đan đã chốt đơn và thanh toán 1.140.000đ cho 6 ly + bánh, mình, Bảo Trâm, Công Minh chia cùng Linh Đan, bốn người đều nhau
+= total 1140000 | payer Linh Đan | Bảo Trâm 285000 | Công Minh 285000
+
+> Đình Khải check mail ngân hàng đi, mình chuyển rồi đó
+= none
+
+> Công Minh check giúp chị nhé, chị chưa nhận được 640k tiền vé
+= Công Minh 640000
+
+> Ngọc Diệp nói chuyển 300k tối qua, Bảo Trâm thì đưa tiền mặt 300k sáng nay
+= Ngọc Diệp 300000 paid | Bảo Trâm 300000 paid
+
+> Đình Khải cho mình xin phần tiền nhà 1tr9 nha
+= Đình Khải 1900000
+
+> Tổng cộng của Ngọc Diệp: 2 buổi spa 700 và 1 liệu trình 1tr2, là 1tr9 chẵn
+= Ngọc Diệp 1900000
+
+> Ăn buffet người lớn 259k, mình đặt cho Linh Đan và Công Minh
+= Linh Đan 259000 | Công Minh 259000
+
+> Bảo Trâm mỗi tháng gửi mình 200k tiền Netflix, tháng 10 11 12 chưa gửi
+= Bảo Trâm 600000
+
+> Giá iPhone giảm còn 18 triệu kìa Khải
+= none
+
+> Đình Khải với Công Minh chung phòng, phòng 900k một đêm, ở 2 đêm, mỗi người một nửa, mình đặt và trả rồi
+= total 1800000 | Đình Khải 900000 | Công Minh 900000
+
+> Ngọc Diệp được tặng nên miễn, Linh Đan 150k, Bảo Trâm 150k
+= Linh Đan 150000 | Bảo Trâm 150000
+
+> Chuyển khoản ghi nội dung "Trâm tiền ăn" giúp mình nha, 67k
+= Bảo Trâm 67000
+
+> Công Minh còn thiếu tầm vài trăm, để mình lục lại tin nhắn
+= ask
+
+> Linh Đan ơi chúc mừng sinh nhật, chầu này tụi mình lo
+= none
+
+> Mình thanh toán xong tiền lớp nhảy cho cả Trâm lẫn Diệp, mỗi bạn 450
+= Bảo Trâm 450000 | Ngọc Diệp 450000
+
+# saved: Ông Ba, Chị Mười, Út Nhỏ, Anh Hai Lúa, Cô Sáu
+> Ông Ba gửi xe lúa tính công 2 ngày, ngày ba trăm
+= Ông Ba 600000
+
+> Chị Mười trả hết tiền máy cày rồi, tụi mình ba nhà chia lại: nhà tui, nhà anh Hai Lúa, nhà cô Sáu, tổng triệu rưỡi, gửi chị Mười
+= total 1500000 | payer Chị Mười | Anh Hai Lúa 500000 | Cô Sáu 500000
+
+> Út Nhỏ mượn 5 chục mua card
+= Út Nhỏ 50000
+
+> Cô Sáu đưa rồi nghen, tám chục
+= Cô Sáu 80000 paid
+
+> Giá lúa bữa nay 9 ngàn một ký
+= none
+
+> Anh Hai Lúa lấy 3 bao phân, bao 650 ngàn, trả trước 1 triệu, còn 950
+= Anh Hai Lúa 950000 | Anh Hai Lúa 1000000 paid
+
+> Ông Ba với cô Sáu mỗi người một thùng nước ngọt 195
+= Ông Ba 195000 | Cô Sáu 195000
+
+> Chị Mười ơi đám cưới bữa nào, để tui đi tiền
+= none
+
+> Tiền nạo kênh xóm mỗi công đất 40 ngàn, ông Ba có 6 công
+= Ông Ba 240000
+
+> Út Nhỏ cầm 500 đi chợ, còn thừa bao nhiêu chưa nói
+= ask
+
+> Cô Sáu góp 1 chỉ vàng cho đám cưới, khỏi quy ra tiền
+= none
+
+> Anh Hai Lúa còn thiếu lại bảy trăm hai
+= Anh Hai Lúa 720000
+
+> Chị Mười: rau 12k, hột vịt 30k, đường 24k, tổng 66k
+= Chị Mười 66000
+
+> Con gửi ông Ba tiền cà phê bữa trước chưa ta
+= none
+
+> Nhà ai chưa đóng tiền đèn đường thì đóng cho cô Sáu nha
+= none
+
+# saved: Hoàng, Bích Ngọc, Sơn Tùng, Mỡ, Thầy Lực
+> Hoàng ứng hết tiền sân bóng 600k rồi, đội mình 12 người, mỗi ông gửi Hoàng 50, Sơn Tùng với Mỡ chưa gửi
+= payer Hoàng | Sơn Tùng 50000 | Mỡ 50000
+
+> Em chào thầy Lực, phụ huynh gửi thầy học phí 800.000đ rồi, thầy kiểm tra giúp ạ
+= Thầy Lực 800000 paid
+
+> Bích Ngọc: 3 cái x 35k. Mỡ: 7 cái x 35k.
+= Bích Ngọc 105000 | Mỡ 245000
+
+> Mỡ ơi trăm rưỡi tiền áo với hai chục tiền in số
+= Mỡ 150000 | Mỡ 20000
+
+> Mình không uống nên Hoàng, Sơn Tùng, Bích Ngọc chia nhau 270k tiền bia
+= total 270000 | Hoàng 90000 | Sơn Tùng 90000 | Bích Ngọc 90000
+
+> Sơn Tùng vừa ra MV mới hay phết
+= none
+
+> Tổng kết chuyến đi của Bích Ngọc là 2tr350, đã bao gồm vé, ăn, ngủ
+= Bích Ngọc 2350000
+
+> Mỡ bảo mai trả 1tr, hôm nay mới đưa 400
+= Mỡ 400000 paid | Mỡ 600000
+
+> Cô Thanh Tâm ở căng tin ghi Hoàng nợ 37k
+= Hoàng 37000
+
+> Kèo này Hoàng thua phải khao, khỏi chia
+= none
+
+> Sân 2 giờ 180k/giờ + nước 40k, chia đôi hai đội, đội bên kia Sơn Tùng đại diện trả
+= total 400000 | Sơn Tùng 200000
+
+> Bích Ngọc check ting ting chưa, mình gửi bà hồi nãy
+= none
+
+> Hoàng 90 Mỡ 110 Ngọc 75, nhanh tay lên
+= Hoàng 90000 | Mỡ 110000 | Bích Ngọc 75000
+
+> tiền ship 15k thôi Mỡ khỏi đưa
+= none
+
+> Quỹ đội thiếu 200k không biết do ai chưa đóng
+= ask
+
+# saved: Thím Út, Chú Tám, Bảo Vy, Quốc Bảo, Nhã
+> Chú Tám đã thanh toán tiền thuê bàn ghế 700.000, hai nhà chia đôi, nhà con gửi chú sau
+= total 700000 | payer Chú Tám
+
+> Quốc Bảo ơi ba trăm hai tiền nước mắm Phú Quốc, 4 chai đó
+= Quốc Bảo 320000
+
+> Thím Út đặt 50 cái bánh ít, cái 4 ngàn
+= Thím Út 200000
+
+> Nhã, Bảo Vy mỗi em nộp 85k; anh Quốc Bảo đi làm rồi nên 150k
+= Nhã 85000 | Bảo Vy 85000 | Quốc Bảo 150000
+
+> Bảo Vy chuyển rồi đó, hai trăm mốt, chị coi giùm
+= Bảo Vy 210000 paid
+
+> Nhã còn thiếu 5 lít từ Tết năm ngoái
+= Nhã 500000
+
+> Chú Tám trúng số 2 triệu kìa, sướng
+= none
+
+> Ủa Quốc Bảo lấy mấy phần vậy, tính tiền sao
+= ask
+
+> Phần cơm chay 30k, thím Út lấy 5 phần
+= Thím Út 150000
+
+> Nhã mua giúp mình đôi dép 90k, mình chưa gửi
+= none
+
+> Đám này nhà mình lo hết, chú Tám đừng gửi nữa
+= none
+
+> Tiền xe đi chùa 640, tám người, con ghi được thím Út, chú Tám, Nhã
+= total 640000 | Thím Út 80000 | Chú Tám 80000 | Nhã 80000 | ask
+
+> Quốc Bảo nộp đủ 1.500.000 học phí lái xe cho chị rồi nha
+= Quốc Bảo 1500000 paid
+
+> Bảo Vy cho anh xin 45 ly trà đào hôm bữa
+= Bảo Vy 45000
+
+> Thím Út còn 2 khoản: hụi 500 ngàn và tiền vải 230 ngàn
+= Thím Út 500000 | Thím Út 230000
+
+# saved: Kim Chi, Đăng Khoa, Tí Nị, Gia Bảo, Sếp Vân
+> Kim Chi quẹt thẻ 2tr1 tiền tiệc, chia 7 người, mình với Đăng Khoa và 5 người bên marketing
+= total 2100000 | payer Kim Chi | Đăng Khoa 300000 | ask
+
+> Đăng Khoa: gửi rồi ✔. Gia Bảo: chưa. Mỗi bạn 130.
+= Đăng Khoa 130000 paid | Gia Bảo 130000
+
+> Tí Nị ăn 2 hộp pudding giá 18 nghìn một hộp
+= Tí Nị 36000
+
+> Sếp Vân ơi em gửi chị hóa đơn tiếp khách 1.680.000 em ứng hôm thứ Năm ạ
+= Sếp Vân 1680000
+
+> Gia Bảo chuyển mình triệu tư nhé, tiền laptop đợt 2
+= Gia Bảo 1400000
+
+> Trà chiều 4 ly 196k, Kim Chi, Đăng Khoa, Gia Bảo và mình, đều giá
+= total 196000 | Kim Chi 49000 | Đăng Khoa 49000 | Gia Bảo 49000
+
+> Mã OTP là 482913, đừng gửi ai
+= none
+
+> Kim Chi trả lại 2 xị thừa cho mình rồi
+= Kim Chi 200000 paid
+
+> Đăng Khoa có thẻ thành viên nên vé còn 72k thay vì 90k
+= Đăng Khoa 72000
+
+> Sếp Vân, Kim Chi: phần quà 250.000/người
+= Sếp Vân 250000 | Kim Chi 250000
+
+> Lát nữa mình gửi bill sau nha Gia Bảo
+= none
+
+> Tí Nị nợ tiền sticker, hai chục
+= Tí Nị 20000
+
+> Đăng Khoa ơi gửi lại mình chỗ tiền xăng, thuê xe, 80 với 150
+= Đăng Khoa 80000 | Đăng Khoa 150000
+
+> Ai nợ mình 500k thì tự giác đi, mình quên tên rồi
+= ask
+
+> Gia Bảo đóng tiền cơm 2 tuần, mỗi tuần 5 ngày, ngày 35k
+= Gia Bảo 350000
+

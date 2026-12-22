@@ -121,7 +121,7 @@ private class Segment(var from: Int, var to: Int, val newLine: Boolean) {
     val distributive get() = each || split
 }
 
-private class Draft(
+internal class Draft(
     var raw: String, var who: Who?, var role: TextLineRole, var value: Long?, var description: String,
     var reason: String? = null
 ) {
@@ -133,12 +133,17 @@ private class Draft(
     var billContext = false
     var writer = false
     var counted = false // the amount is a unit price times a count
+    var times = 1 // how many, when one was priced
+    var place = IntRange.EMPTY // of [raw] in the text
     var shared = false // a share of a bill
     var paidAll = false
     var ownShare = 0L
 }
 
-class VietnameseTextParser {
+/** Rules read the message, a small trained model reads it again, and where neither is sure the user is asked. */
+class VietnameseTextParser internal constructor(private val second: SecondReader?) {
+    constructor() : this(SecondReader.shipped)
+
     /**
      * [otherNames] are people chosen for this order (from the photo) who are not saved yet, so they have no id.
      * discrepancyVnd is computed obligations minus claims minus the stated remainder, per person.
@@ -149,7 +154,10 @@ class VietnameseTextParser {
         val drafts = reader.read()
         val payer = settlePayer(drafts)
         reader.selfCheck(drafts, payer)
-        return finish(drafts, payer)
+        val pieces = pieces(text, savedPeople, otherNames)
+        // Without any money there is nothing to weigh up, and "Huy giống Lan" is a relation the model has no word for.
+        val opinion = second?.takeIf { pieces.any { it.money != null } && !plain(pieces) && drafts.none { it.role == UNRESOLVED_RELATION } }?.read(pieces)?.let { opinion(pieces, it, text) } ?: return finish(drafts, payer)
+        return finish(settle(drafts, opinion, text), opinion.payer ?: payer)
     }
 
     /** "Phúc trả 200k" is the whole bill when other people's parts follow it, otherwise a payment. */
@@ -788,7 +796,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
         val raw = raw(s.from, s.to)
         val description = description(s)
         fun line(who: Who?, role: TextLineRole, value: Long?, reason: String? = null) =
-            Draft(raw, who, role, value, description, reason).also { out += it }
+            Draft(raw, who, role, value, description, reason).also { out += it; if (s.from < s.to) it.place = t[s.from].start until t[s.to - 1].end }
         fun remember() = people.forEach { everyone[it.key] = it; current = it }
 
         if (s.treat) {
@@ -1060,6 +1068,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             val total = MoneyVnd.safeMulVnd(value, q.toLong())
             if (unit) {
                 row.value = total
+                row.times = q
                 explained += amount.from
             }
             else {

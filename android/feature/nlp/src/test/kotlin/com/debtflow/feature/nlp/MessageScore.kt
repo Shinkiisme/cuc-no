@@ -41,14 +41,17 @@ object MessageScore {
         }
         // A claim always waits for the user to check the money, so it only counts as a question when its amount is missing.
         val asked = result.lines.any { it.needsReview && (it.role != PAYMENT_CLAIM || it.amountVnd == null) }
+        // "50k ck rồi" may be read as sent only, or as owed and sent: the user sees the same.
+        fun same(rows: List<Row>) = rows.filterNot { r -> r.role == OBLIGATION && rows.any { it.role == PAYMENT_CLAIM && it.name == r.name && it.amountVnd == r.amountVnd } }
         val all = result.lines.mapNotNull(::row).filter { it.role in setOf(OBLIGATION, PAYMENT_CLAIM, REMAINING_CHECK, BILL_TOTAL) }
         val sure = result.lines.filter { !it.needsReview || it.role == PAYMENT_CLAIM }.mapNotNull(::row)
-        val falselySure = sure.minusEach(case.rows).isNotEmpty()
-        val missing = case.rows.minusEach(all).isNotEmpty()
+        val want = same(case.rows)
+        val falselySure = same(sure).minusEach(want).isNotEmpty()
+        val missing = want.minusEach(same(all)).isNotEmpty()
         val payerRight = case.payer == null || sameName(case.payer, result.payerName)
         return Marked(case, result, when {
             falselySure || (missing && !asked) || (case.ask && !asked) -> Outcome.SILENTLY_WRONG
-            missing || asked != case.ask || !payerRight || all.minusEach(case.rows).isNotEmpty() -> Outcome.ASKED
+            missing || asked != case.ask || !payerRight || same(all).minusEach(want).isNotEmpty() -> Outcome.ASKED
             else -> Outcome.RIGHT
         })
     }

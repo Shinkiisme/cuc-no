@@ -40,6 +40,8 @@ internal fun tokenize(text: String): List<Token> {
 internal class Amount(val from: Int, val to: Int, val vnd: Long?)
 
 private fun words(text: String) = text.split(' ').toHashSet()
+private val thousandsMark = Regex("[1-9]\\d{0,2}([.,]\\d{3})+")
+private val placeWords = words("số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm kỳ ky ca")
 
 internal val digitWords = mapOf(
     "một" to 1, "mốt" to 1, "mot" to 1, "hai" to 2, "ba" to 3, "bốn" to 4, "bon" to 4, "tư" to 4, "tu" to 4,
@@ -53,6 +55,8 @@ private val thousandWords = words("k nghìn ngàn nghin ngan")
 private val millionWords = words("tr triệu trieu củ")
 private val dongWords = words("đ ₫ vnd vnđ đồng")
 private val halfWords = words("rưỡi ruoi")
+// "1 lít" is slang for 100k, unless it is a litre of one of these.
+private val liquids = words("xăng xang dầu dau nước nuoc sữa sua bia rượu ruou mắm mam mật mat tương nhớt cồn")
 
 internal val countedNouns = words("ly cái suất phần tô bát chén ổ lon chai vé cốc hộp người đứa bạn ng nguoi dua cai suat phan " +
     "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem que cây miếng chiếc combo")
@@ -88,7 +92,9 @@ private fun notMoney(t: List<Token>, i: Int): Int {
     while (before >= 0 && (t[before].kind == Kind.MARK || t[before].w in listOf("mình", "tui", "t", "của", "là"))) before--
     val label = t.getOrNull(before)?.w
     // "T12" is a month.
-    val account = label in notMoneyBefore || label == "đơn" && t.getOrNull(before - 1)?.w == "mã" ||
+    // "phòng 302" is a room, "phòng 2.000.000" is its rent.
+    val written = thousandsMark.matches(x.text)
+    val account = label in notMoneyBefore && !(written && label in placeWords) || label == "đơn" && t.getOrNull(before - 1)?.w == "mã" ||
         (label == "khoản" || label == "khoan") && t.getOrNull(before - 1)?.w in listOf("tài", "tai") ||
         label in listOf("thoại", "thoai") && t.getOrNull(before - 1)?.w in listOf("điện", "dien")
     // "9704 2222 3333": money is never written as a row of bare groups.
@@ -136,6 +142,13 @@ private fun hundreds(t: List<Token>, i: Int): Triple<Long, Int, Boolean>? {
     return Triple(base + if (rest.first < 10) rest.first * 10 else rest.first, rest.second, true)
 }
 
+/** "1.2M" is millions; a small or separate "m" is not. */
+private fun unitAt(t: List<Token>, i: Int): String? = t.getOrNull(i)?.let { if (it.text == "M" && !it.spaced) "tr" else it.w }
+
+private val vagueCounts = words("mấy vài may vai nửa bao nhiêu")
+/** Whether the number before place [i] counts things ("2 ly") instead of being money. */
+private fun counts(t: List<Token>, i: Int) = t.getOrNull(i)?.w.let { it in countedNouns || it in thousandWords || it in millionWords || it == "%" }
+
 private fun amountAt(t: List<Token>, i: Int): Amount? {
     val first = t[i]
     var number: java.math.BigDecimal
@@ -144,7 +157,7 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
     var spelled = false
     if (first.kind == Kind.NUM) {
         val parts = first.text.split('.', ',')
-        val next = t.getOrNull(i + 1)?.w
+        val next = unitAt(t, i + 1)
         val scaled = next != null && (next in thousandWords || next in millionWords)
         // "1.200k" groups thousands; "1.250tr" is a decimal.
         val grouped = parts.drop(1).all { it.length == 3 } && next !in millionWords
@@ -158,6 +171,14 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
         number = text.toBigDecimal()
         end = i + 1
     } else if (first.kind == Kind.WORD) {
+        val unit = t.getOrNull(i + 1)?.w
+        // "nửa củ", "triệu tám", "chục ngàn"
+        if ((first.w == "nửa" || first.w == "nua") && unit in millionWords) return Amount(i, i + 2, 500_000)
+        if (first.w in dozenWords && unit in thousandWords) return Amount(i, i + 2, 10_000)
+        if (first.w == "triệu" || first.w == "củ") {
+            val tail = if (unit in halfWords) 5 else unit?.let(digitWords::get)
+            return if (tail == null || counts(t, i + 2) || i > 0 && t[i - 1].w in vagueCounts) null else Amount(i, i + 2, 1_000_000L + tail * 100_000)
+        }
         val read = hundreds(t, i) ?: return null
         number = read.first.toBigDecimal()
         end = read.second
@@ -170,21 +191,27 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
     if (unit != null && unit in dozenWords) { number *= 10.toBigDecimal(); end++; structured = true }
     else if (unit != null && unit in hundredWords) {
         number *= 100.toBigDecimal(); end++; structured = true
-        if (t.getOrNull(end)?.w in halfWords) { number += 50.toBigDecimal(); end++ }
+        val tail = t.getOrNull(end)
+        if (tail?.w in halfWords) { number += 50.toBigDecimal(); end++ }
+        // "1 trăm 2", "1 trăm lẻ 8 ngàn"
+        else if (tail?.kind == Kind.NUM && tail.text.length <= 2 && !counts(t, end + 1) && t.getOrNull(end + 1)?.w !in dongWords) {
+            number += (if (tail.text.length == 1) tail.text.toInt() * 10 else tail.text.toInt()).toBigDecimal(); end++
+        } else if (tail?.w in listOf("lẻ", "le") && t.getOrNull(end + 1)?.let { it.kind == Kind.NUM && it.text.length == 1 } == true) {
+            number += t[end + 1].text.toBigDecimal(); end += 2
+        }
     }
-    unit = t.getOrNull(end)?.w
-    // "1 xị" is 100k. "lít" is the same slang but also a litre, so a bare one is asked about.
-    if (unit == "lít") {
-        val after = if (t.getOrNull(end + 1)?.w in halfWords) end + 2 else end + 1
-        if (t.getOrNull(after)?.kind != Kind.WORD) return Amount(i, after, null)
-    }
+    unit = unitAt(t, end)
     var extra = 0L
     when {
         unit == null -> Unit
-        unit == "xị" -> {
+        unit == "xị" || unit == "lít" -> {
+            val next = t.getOrNull(end + 1)
+            if (unit == "lít" && next?.w in liquids) return null
             scale = 100_000
             end++
-            if (t.getOrNull(end)?.w in halfWords) { extra = 50_000; end++ }
+            if (next?.w in halfWords) { extra = 50_000; end++ }
+            // "1 lít 2" is 120k.
+            else if (next?.kind == Kind.NUM && next.text.length == 1 && !counts(t, end + 1)) { extra = next.text.toLong() * 10_000; end++ }
         }
         unit in thousandWords -> {
             scale = 1_000
@@ -192,6 +219,8 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
             val tail = t.getOrNull(end)
             if (tail?.w in halfWords) { extra = 500; end++ }
             else if (tail != null && !tail.spaced && tail.kind == Kind.NUM && tail.text.length == 1) { extra = tail.text.toLong() * 100; end++ }
+            // "hai trăm mười hai nghìn năm trăm"
+            else if (spelled && t.getOrNull(end + 1)?.w in hundredWords) digitWords[tail?.w]?.let { extra = it * 100L; end += 2 }
         }
         unit in millionWords -> {
             scale = 1_000_000
@@ -218,7 +247,8 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
         if (spelled && !structured) return null
         if (value < 1000.toBigDecimal()) {
             val next = t.getOrNull(end)?.w
-            if (value < 10.toBigDecimal() || next != null && (next in countedNouns || next == "%")) return null
+            val day = next == "bữa" && t.getOrNull(end + 1)?.w in listOf("hổm", "trước", "nay", "qua", "đó", "hôm", "kia")
+            if (value < 10.toBigDecimal() || next != null && !day && (next in countedNouns || next == "%")) return null
         }
     }
     var vnd = value + extra.toBigDecimal()

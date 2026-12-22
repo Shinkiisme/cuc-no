@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -199,6 +200,7 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
 }
 
 private const val MaxPasteChars = 20_000
+private const val READ_AFTER_MILLIS = 200L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
@@ -543,7 +545,8 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     // ---------- Create: paste text ----------
 
-    private val parser = VietnameseTextParser()
+    private val parser by lazy { VietnameseTextParser() } // loads its model, so first used off the main thread
+    private var reading: Job? = null
     private val _pasteText = saved.getMutableStateFlow("pasteText", "")
     val pasteText: StateFlow<String> = _pasteText.asStateFlow()
     private val _draftLines = saved.getMutableStateFlow<List<ParsedDraftLine>>("draftLines", emptyList())
@@ -554,15 +557,21 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         val text = input.take(MaxPasteChars)
         if (text.length < input.length) notify("Dài quá, chỉ giữ $MaxPasteChars ký tự đầu")
         _pasteText.value = text
-        val read = parser.parse(text, people.value, _photo.value.participants)
-        _draftLines.value = read.lines
-        saved["draftPayer"] = read.payerName
+        reading?.cancel()
+        reading = viewModelScope.launch {
+            if (text.isNotBlank()) delay(READ_AFTER_MILLIS)
+            val read = withContext(Dispatchers.Default) { parser.parse(text, people.value, _photo.value.participants) }
+            _draftLines.value = read.lines
+            saved["draftPayer"] = read.payerName
+        }
     }
 
     fun editLine(lineId: String, edit: (ParsedDraftLine) -> ParsedDraftLine) =
         _draftLines.update { lines -> lines.map { if (it.id == lineId) edit(it) else it } }
 
     fun transferTextToSplit() {
+        // Lines of the text before the last key press must not be used.
+        reading?.takeIf { it.isActive }?.let { job -> viewModelScope.launch { job.join(); transferTextToSplit() }; return }
         val known = people.value.associateBy { it.id }
         val rows = _draftLines.value.filter(MainUiFormatting::isReady).map {
             SplitRow(personName = it.matchedPersonId?.let(known::get)?.displayName ?: it.personName ?: "",

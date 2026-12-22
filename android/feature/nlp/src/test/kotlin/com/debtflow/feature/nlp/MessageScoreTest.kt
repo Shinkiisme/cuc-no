@@ -6,7 +6,7 @@ import org.junit.Test
 
 class MessageScoreTest {
     // The ones left over ask, but still show amounts where the answer key has none.
-    private val rightNeeded = 580
+    private val rightNeeded = 588
 
     /** Set DEBTFLOW_MESSAGES to a file in the same format to mark the parser on other messages. */
     @Test fun readsRealMessages() {

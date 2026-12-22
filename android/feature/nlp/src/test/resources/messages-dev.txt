@@ -1183,7 +1183,7 @@
 = Bình 150000
 
 > Quân 5 lít, Thảo 2 lít rưỡi
-= ask
+= Quân 500000 | Thảo 250000
 
 > nước 10k/chai, Quân 2 chai, Bình 3 chai
 = Quân 20000 | Bình 30000
@@ -1318,7 +1318,7 @@
 = total 150000 | Phát 75000 | Sơn 75000
 
 > Mai 2 lít
-= ask
+= Mai 200000
 
 > tối mai 8h ở quán cũ nhé
 = none
@@ -1604,7 +1604,7 @@
 = ask
 
 > Uyên 2 lít 3
-= ask
+= Uyên 230000
 
 > chốt đơn: khánh trà sữa 39k, uyên 2 ly 78k, tiến nghỉ
 = Khánh 39000 | Uyên 78000
