@@ -165,18 +165,20 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                     FilledTonalButton(onClick = { nav.tab("incoming") }) { Text("Xem tiền về") }
                 }
             } }
-            item { SectionHeader("Nhắc nợ") }
-            item {
-                AppCard {
-                    MutedText("App chỉ soạn, bạn tự gửi.")
-                    MainButton(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy) { Text("Soạn lời nhắc") }
-                    if (!ps.canRemindIndividually) ps.blockRemindReason?.let { MutedText(it) }
-                    else if (payTo == null) TextButton(onClick = { addingAccount = true }, modifier = Modifier.cta()) { Text("Kèm mã QR chuyển khoản") }
+            if (ps.remainingVnd > 0) {
+                item { SectionHeader("Nhắc nợ") }
+                item {
+                    AppCard {
+                        MutedText("App chỉ soạn, bạn tự gửi.")
+                        MainButton(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy) { Text("Soạn lời nhắc") }
+                        if (!ps.canRemindIndividually) ps.blockRemindReason?.let { MutedText(it) }
+                        else if (payTo == null) TextButton(onClick = { addingAccount = true }, modifier = Modifier.cta()) { Text("Kèm mã QR chuyển khoản") }
+                    }
                 }
+                reminder?.let { draft -> item(key = draft.id) {
+                    ReminderCard(draft, payTo?.let { PayRequest(sessionId, data?.summary?.session?.title.orEmpty(), personId, ps.person.displayName, ps.remainingVnd, it) })
+                } }
             }
-            reminder?.let { draft -> item(key = draft.id) {
-                ReminderCard(draft, payTo?.let { PayRequest(sessionId, data?.summary?.session?.title.orEmpty(), personId, ps.person.displayName, ps.remainingVnd, it) })
-            } }
             item {
                 AppCard {
                     LabeledAmount("Tổng nợ", ps.totalOwedVnd)
