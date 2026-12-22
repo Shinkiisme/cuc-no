@@ -187,7 +187,7 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
     val repository = graph.repository
     val allowlist: BankAllowlist = graph.allowlist
     val health: ListenerHealthMonitor = NotificationRuntime.health
-    private val settings = graph.settings
+    val settings = graph.settings
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()

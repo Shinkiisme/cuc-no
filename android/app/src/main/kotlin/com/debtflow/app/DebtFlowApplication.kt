@@ -2,6 +2,7 @@ package com.debtflow.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.mutableStateOf
 import com.debtflow.core.data.DebtFlowDatabase
 import com.debtflow.core.data.KeystoreTemplateCipher
 import com.debtflow.core.data.LedgerDao
@@ -25,6 +26,16 @@ class AppSettingsStore(context: Context) {
     var payerName: String
         get() = prefs.getString("payer_name", "").orEmpty()
         set(value) = prefs.edit().putString("payer_name", value).apply()
+
+    private val darkState = mutableStateOf(if (prefs.contains("dark")) prefs.getBoolean("dark", false) else null)
+
+    /** Dark or light theme; null follows the phone. */
+    var dark: Boolean?
+        get() = darkState.value
+        set(value) {
+            darkState.value = value
+            prefs.edit().apply { if (value == null) remove("dark") else putBoolean("dark", value) }.apply()
+        }
 }
 
 class AppGraph(

@@ -1,6 +1,5 @@
 package com.debtflow.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -26,7 +25,7 @@ import com.debtflow.app.R
 
 // Tokens from android/DESIGN.md. Screens never declare their own colors.
 
-/** Follows the phone. Snapshot state, so everything that reads a token, drawing included, updates when it flips. */
+/** Follows the choice in Settings, or the phone. Snapshot state, so everything that reads a token, drawing included, updates when it flips. */
 var Night by mutableStateOf(false)
     private set
 
@@ -147,8 +146,7 @@ private val AppTypography = Typography(
 val TabularNumbers = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
-fun DebtFlowTheme(content: @Composable () -> Unit) {
-    val night = isSystemInDarkTheme()
+fun DebtFlowTheme(night: Boolean, content: @Composable () -> Unit) {
     val scheme = remember(night) { Night = night; colors() }
     MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)
 }

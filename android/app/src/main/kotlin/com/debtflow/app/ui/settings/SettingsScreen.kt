@@ -40,6 +40,7 @@ import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.SectionHeader
+import com.debtflow.app.ui.components.Segmented
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.components.TableTitle
@@ -69,6 +70,12 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
     SheetScreen(header = { TableTitle("Cài đặt", art = R.drawable.art_teapot, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
+        item {
+            val modes = listOf(null to "Theo máy", false to "Sáng", true to "Tối")
+            SectionHeader("Giao diện") {
+                Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == vm.settings.dark }) { vm.settings.dark = modes[it].first }
+            }
+        }
         item { SectionHeader("Đọc thông báo ngân hàng") }
         item {
             AppCard {

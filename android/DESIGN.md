@@ -11,7 +11,7 @@ DebtFlow's look: a shared meal seen from above, on hand-painted blue and white p
 
 ## Color (`ui/theme/Theme.kt`)
 
-- Every color is a getter that reads `Night`, so composition and drawing follow the phone's light or dark theme.
+- Every color is a getter that reads `Night`, so composition and drawing follow the theme: the phone's, or light or dark as chosen in Settings.
 - `Glaze` / `GlazeInk` (painted blue): actions, links, the main amount. No second accent for actions.
 - `Table`, `Card`, `Mist`, `Hairline`, `Outline`: the surfaces. `Ink` and `Muted`: the text.
 - Leaf, Chili and Sun washes with their Ink text: fine, problem, waiting for you. Always with words.

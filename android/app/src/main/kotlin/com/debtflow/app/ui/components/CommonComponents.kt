@@ -127,13 +127,15 @@ fun toneColors(tone: Tone): Pair<Color, Color> = when (tone) {
 
 // ---------------- Text and money ----------------
 
+/** The control beside a title moves below it when large text leaves no room for both. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
-    Row(
+    FlowRow(
         modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 18.dp).heightIn(min = 36.dp),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f).semantics { heading() })
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.padding(end = 12.dp).semantics { heading() })
         trailing?.invoke()
     }
 }
