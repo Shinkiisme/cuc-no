@@ -64,6 +64,31 @@ class VietnameseTextParserTest {
         assertTrue(rows.last().needsReview)
     }
 
+    @Test fun thousandWordsAndBareNumbers() {
+        for (clause in listOf("Minh 50 nghìn", "Minh 50 ngàn", "Minh 50 nghin", "Minh 50 ngan"))
+            assertEquals(clause, 50000L, parser.parse(clause).lines.single().amountVnd)
+        val bare = parser.parse("Huy 50").lines.single()
+        assertNull(bare.amountVnd)
+        assertTrue(bare.needsReview)
+    }
+
+    @Test fun paymentClaimsAreNotDebts() {
+        for (clause in listOf("Minh da chuyen 20k", "Minh đã ck 20k", "Minh da ck 20k")) {
+            val result = parser.parse(clause)
+            assertEquals(clause, PAYMENT_CLAIM, result.lines.single().role)
+            assertEquals(clause, 0L, result.totalObligationsVnd)
+        }
+    }
+
+    @Test fun unsavedLowercaseNameIsNotGivenToPreviousPerson() {
+        val (first, second) = parser.parse("Minh 45k, lan 50k").lines
+        assertEquals("Minh", first.personName)
+        assertNull(second.personName)
+        assertTrue(second.needsReview)
+        val items = parser.parse("Minh cơm 45k, trà sữa 30k").lines
+        assertTrue(items.all { it.personName == "Minh" && !it.needsReview })
+    }
+
     @Test fun versionGuard() {
         val row = parser.parse("Huy 50k").lines.single()
         val guard = DraftVersionGuard(listOf(row))

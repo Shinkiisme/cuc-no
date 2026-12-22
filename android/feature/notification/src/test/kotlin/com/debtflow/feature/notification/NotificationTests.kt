@@ -107,6 +107,34 @@ class ParserTest {
             .forEach { assertTrue(it, parse("com.VCB", it) is NotificationParseOutcome.IgnoredDebit) }
     }
 
+    @Test fun outgoingMoneyIsNeverACredit() {
+        listOf(
+            "Chuyển tiền thành công 120.000đ. Người nhận: NGUYEN VAN A",
+            "Thanh toán thành công. Tổng cộng 120.000 VND",
+            "Quý khách đã chuyển 500.000 VND đến người nhận B",
+            "Chuyen tien thanh cong 120.000d. Nguoi nhan: NGUYEN VAN A",
+            "Thanh toan thanh cong. Tong cong 120.000 VND",
+            "Quy khach da chuyen 500.000 VND den nguoi nhan B"
+        ).forEach { text ->
+            all.forEach { pkg -> assertFalse("$pkg $text", parse(pkg, text) is NotificationParseOutcome.ParsedCredit) }
+        }
+    }
+
+    @Test fun balanceIsNeverTheCredit() {
+        listOf(
+            "Số dư TK 0123456742: 1.250.000 VND. Nhận 50.000 VND",
+            "So du TK 0123456742: 1.250.000 VND. Nhan 50.000 VND",
+            "GD: +50,000 luc 10:00. Số dư hiện tại 1.250.000 VND",
+            "GD: +50,000 luc 10:00. So du hien tai 1.250.000 VND"
+        ).forEach { assertEquals(it, 50_000L, credit(parse("com.VCB", it)).amountVnd) }
+        listOf(
+            "Nhận 50,000. Số dư của quý khách là 1.250.000 VND",
+            "Nhan 50,000. So du cua quy khach la 1.250.000 VND",
+            "Còn lại 1.250.000 VND. Nhận 50.000 VND",
+            "Con lai 1.250.000 VND. Nhan 50.000 VND"
+        ).forEach { assertTrue(it, parse("com.VCB", it) is NotificationParseOutcome.IgnoredMaskedOrUnknown) }
+    }
+
     @Test fun rejectsOtpAndPromo() {
         listOf("Mã OTP xác thực giao dịch là 123456", "Mã xác thực 50.000 VND", "Your verification code 482913", "Mã bảo mật của bạn",
             "Ưu đãi hoàn tiền lên đến 50.000 VND", "Voucher giảm giá 50.000 VND", "Thông báo tổng hợp: nhận 50.000 VND", "Khuyến mãi nhận 50.000 VND")

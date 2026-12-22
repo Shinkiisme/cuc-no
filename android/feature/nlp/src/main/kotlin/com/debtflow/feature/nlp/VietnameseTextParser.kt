@@ -5,14 +5,14 @@ import com.debtflow.core.domain.model.TextLineRole.*
 import java.util.UUID
 
 internal val moneyToken = Regex(
-    """(?<![\p{L}\d.,+-])(\d+(?:[.,]\d+)*)\s*(triệu|tr|k|đ|vnd)?(?![\p{L}\d])""",
+    """(?<![\p{L}\d.,+-])(\d+(?:[.,]\d+)*)\s*(triệu|tr|nghìn|ngàn|nghin|ngan|k|đ|vnd)?(?![\p{L}\d])""",
     RegexOption.IGNORE_CASE
 )
 
 internal fun amount(token: MatchResult): Long? {
     val digits = token.groupValues[1]
     val zeros = when (token.groupValues[2].lowercase()) {
-        "k" -> 3
+        "k", "nghìn", "ngàn", "nghin", "ngan" -> 3
         "tr", "triệu" -> 6
         else -> 0
     }
@@ -24,18 +24,26 @@ internal fun amount(token: MatchResult): Long? {
         zeros == 0 && parts.drop(1).all { it.length == 3 } -> parts.joinToString("")
         else -> return null
     }
-    return vnd.toLongOrNull()?.takeIf { it > 0 }
+    // A unitless number under 1000 ("Huy 50") almost surely means thousands: don't guess.
+    return vnd.toLongOrNull()?.takeIf { it >= 1000 || (it > 0 && token.groupValues[2].isNotEmpty()) }
 }
 
 class VietnameseTextParser {
     private val separator = Regex("""[;\n!?]|(?<!\d)[.,]|[.,](?!\d)""")
     private val relation = Regex("""(?<![\p{L}\d])(giống|như|bằng)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
-    private val claim = Regex("""(?<![\p{L}\d])(đã\s+)?(gửi|chuyển|trả)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+    // Unaccented "tra"/"gui"/"chuyen" also mean tea, parking, trip: they need "da" or an amount after.
+    private val claim = Regex("""(?<![\p{L}\d])(gửi|chuyển|trả|ck|(đã|da)\s+(gui|chuyen|tra|ck)|(gui|chuyen)(?=\s+(khoan(?![\p{L}\d])|\d)))(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val check = Regex("""(?<![\p{L}\d])còn(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val quantity = Regex("""(?<![\p{L}\d])(\d+)\s*(ly|cái|suất)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val multiplier = Regex("""[x×]\s*(\d+)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val unit = Regex("""/\s*(ly|cái|suất)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val capitalized = Regex("""^\p{Lu}\p{L}*(?:\s+\p{Lu}\p{L}*)*""")
+
+    // Lowercase first words that continue the previous person's clause; any other may be an unsaved name.
+    private val continuation = ("trà cơm ăn uống nước cà cafe bánh phở bún mì vé thêm tiền phí ship " +
+        "tra com an uong nuoc ca banh pho bun mi ve them tien phi " +
+        "đã da gửi gui chuyển chuyen trả ck còn con giống như bằng x").split(" ").toSet()
+    private val firstWord = Regex("""^\p{L}+""")
 
     /** discrepancyVnd is computed obligations minus claims minus the stated remainder, per person. */
     fun parse(text: String, savedPeople: List<Person> = emptyList()): TextParseResult {
@@ -51,9 +59,11 @@ class VietnameseTextParser {
             }?.first
             val name = known ?: capitalized.find(raw)?.value?.takeUnless {
                 claim.containsMatchIn(it) || check.containsMatchIn(it) || it.lowercase() in
-                    listOf("trà", "cơm", "ăn", "thêm", "đã", "vé")
+                    listOf("trà", "cơm", "ăn", "thêm", "đã", "da", "vé")
             }
-            if (name != null) currentName = name
+            val unknownStart = name == null && currentName != null &&
+                firstWord.find(raw)?.value?.let { it.lowercase() !in continuation } == true
+            if (name != null) currentName = name else if (unknownStart) currentName = null
             val ids = names.filter { it.first.equals(currentName, true) }.map { it.second }.distinct()
             val who = ids.singleOrNull() ?: currentName?.lowercase()
             val body = raw.drop(name?.length ?: 0).trim()
@@ -117,7 +127,7 @@ class VietnameseTextParser {
                 value = null
             }
             if (ids.size > 1) reason = "Trùng tên, cần chọn người"
-            if (currentName == null && reason == null) reason = "Cần chọn người"
+            if (currentName == null && (reason == null || unknownStart)) reason = "Cần chọn người"
             val description = token?.let { body.removeRange(it.range).trim() }.orEmpty().removePrefix("thêm ").trim()
             ParsedDraftLine(UUID.randomUUID().toString(), rawClause = raw, personName = currentName,
                 matchedPersonId = ids.singleOrNull(), ambiguousPersonIds = ids.filter { ids.size > 1 },
