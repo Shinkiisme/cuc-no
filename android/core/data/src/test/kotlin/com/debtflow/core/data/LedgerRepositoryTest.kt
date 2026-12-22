@@ -188,4 +188,38 @@ class LedgerRepositoryTest {
         assertEquals(0L,summary().overpaymentSurplusVnd)
         assertEquals(60000L,summary().groupRemainingVnd)
     }
+
+    @Test fun manualEntryAndBankNotificationAreOneTransfer() = runBlocking {
+        assertEquals("T3", repo.createManualOrPastedPayment("S1",50000,txnCode = "a81").id)
+        val manual = repo.createManualOrPastedPayment("S1",20000,txnCode = "X1",senderName = "An")
+        assertEquals(manual.id, repo.ingestNotificationCredit(credit("x1","X1",20000,"An")).linkedPaymentId)
+        val other = repo.ingestNotificationCredit(credit("x1b","X1",20000,"Nguyễn An"))
+        assertEquals(DedupStatus.SUSPECT_DUPLICATE, other.dedupStatus)
+        assertTrue(repo.resolveSuspectDuplicate(other.id,null,"S1") is ValidationError)
+        assertTrue(repo.resolveSuspectDuplicate(other.id,manual.id) is Success)
+        repo.createManualOrPastedPayment("S1",33000,receivedAtMillis = session.createdAtMillis)
+        assertEquals(DedupStatus.SUSPECT_DUPLICATE, repo.ingestNotificationCredit(credit("no-code","Z9",33000)).dedupStatus)
+        assertEquals(5, db.ledgerDao().payments("S1").size)
+    }
+
+    @Test fun reusedNotificationKeyKeepsEveryTransfer() = runBlocking {
+        val first = repo.ingestNotificationCredit(credit("same","B1"))
+        val second = repo.ingestNotificationCredit(credit("same","B2"))
+        assertNotEquals(first.id, second.id)
+        assertEquals(second, repo.ingestNotificationCredit(credit("same","B2")))
+        val plain = credit("plain",null,12000)
+        val a = repo.ingestNotificationCredit(plain)
+        assertEquals(a, repo.ingestNotificationCredit(plain.copy(receivedAtMillis = plain.receivedAtMillis + 1000)))
+        assertNotEquals(a.id, repo.ingestNotificationCredit(plain.copy(receivedAtMillis = plain.receivedAtMillis + 3_600_000)).id)
+        assertEquals(4, repo.observePendingNotificationDrafts().first().size)
+    }
+
+    @Test fun surplusAndOutOfScopeCanBeReverted() = runBlocking {
+        val surplus = repo.verifyPaymentInScope("S1","T3",session.revision,"a",true) as Success
+        val back = repo.verifyPaymentInScope("S1","T3",surplus.newRevision,"b") as Success
+        val out = repo.markPaymentOutOfScope("S1","T3",back.newRevision,"c") as Success
+        assertTrue(repo.verifyPaymentInScope("S1","T3",out.newRevision,"d") is Success)
+        assertEquals(60000L, summary().groupRemainingVnd)
+        assertEquals(50000L, summary().pendingScopeUnallocatedVnd)
+    }
 }

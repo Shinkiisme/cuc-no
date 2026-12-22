@@ -6,8 +6,12 @@ import com.debtflow.core.domain.model.Allocation
 import com.debtflow.core.domain.model.AllocationAssignment
 import com.debtflow.core.domain.model.AllocationStatus
 import com.debtflow.core.domain.model.CollectionSession
+import com.debtflow.core.domain.model.DedupStatus
+import com.debtflow.core.domain.model.DraftStatus
 import com.debtflow.core.domain.model.NormalizedRect
+import com.debtflow.core.domain.model.NotificationDraft
 import com.debtflow.core.domain.model.Obligation
+import com.debtflow.core.domain.model.ParsedDraftLine
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentSource
 import com.debtflow.core.domain.model.PaymentVerificationStatus
@@ -15,6 +19,7 @@ import com.debtflow.core.domain.model.Person
 import com.debtflow.core.domain.model.SessionLedgerSummary
 import com.debtflow.core.domain.model.SplitComputationResult
 import com.debtflow.core.domain.model.SplitMode
+import com.debtflow.core.domain.model.TextLineRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -129,5 +134,29 @@ class MainUiFormattingTest {
         val frame = ImageGeometry.fit(1000f, 500f, 4000f, 1000f) // letterboxed vertically
         assertEquals(ImageFrame(0f, 125f, 1000f, 250f), frame)
         assertEquals(ImageFrame(500f, 187.5f, 250f, 125f), ImageGeometry.map(NormalizedRect(0.5f, 0.25f, 0.75f, 0.75f), frame))
+    }
+
+    @Test fun mergeTargetNeedsSameCodeOrCloseTime() {
+        val draft = NotificationDraft("d", "k", "bank", "••1", null, 50_000, "An", null, null, 1_000_000,
+            DedupStatus.SUSPECT_DUPLICATE, null, DraftStatus.PENDING)
+        fun manual(id: String, time: Long, sender: String? = "An", code: String? = null) =
+            Payment(id, "S1", 50_000, PaymentSource.MANUAL, txnCode = code, senderName = sender, receivedAtMillis = time,
+                verificationStatus = PaymentVerificationStatus.VERIFIED_IN_SCOPE)
+        assertNull(MainUiFormatting.mergeTarget(draft, listOf(manual("old", 0))))
+        assertEquals("near", MainUiFormatting.mergeTarget(draft, listOf(manual("far", 500_000), manual("near", 900_000)))?.id)
+        val coded = draft.copy(txnCode = "X1")
+        assertEquals("code", MainUiFormatting.mergeTarget(coded, listOf(manual("near", 900_000), manual("code", 0, "Khác", "x1")))?.id)
+        assertNull(MainUiFormatting.mergeTarget(coded, listOf(manual("other", 1_000_000, code = "Y2"))))
+    }
+
+    @Test fun onlySettledLinesAreReadyAndChosenPersonIsKept() {
+        val line = ParsedDraftLine("l", rawClause = "Minh 45k", personName = "Minh", description = "Cơm", amountVnd = 45_000,
+            role = TextLineRole.OBLIGATION, needsReview = false)
+        assertTrue(MainUiFormatting.isReady(line))
+        assertTrue(listOf(line.copy(needsReview = true), line.copy(ambiguousPersonIds = listOf("P01", "P09")), line.copy(amountVnd = null))
+            .none(MainUiFormatting::isReady))
+        val draft = SplitDraft(rows = listOf(SplitRow(personName = "Minh", amountText = "45000", personId = "P09")), expectedTotalText = "45000")
+        val r = computeSplit(draft, people) as SplitComputationResult.Valid
+        assertEquals("P09", r.collectibleLines.single().personId)
     }
 }

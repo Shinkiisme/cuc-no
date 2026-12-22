@@ -91,7 +91,9 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
             PaymentVerificationStatus.VERIFIED_IN_SCOPE -> when {
                 payment.isOverpaymentSurplus -> item {
                     Callout(Tone.Pending, "Đang giữ là tiền trả dư",
-                        body = "Khoản này không bù cho nợ của người khác. Hoàn tác nếu ghi nhầm không áp dụng cho tiền dư.")
+                        body = "Khoản này không bù cho nợ của người khác.") {
+                        OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Bỏ đánh dấu trả dư") }
+                    }
                 }
                 own.isEmpty() -> confirmSection(this, vm, d, payment, busy, nav)
                 else -> {
@@ -108,7 +110,10 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
             }
             else -> item {
                 Callout(Tone.Neutral, MainUiFormatting.paymentStatus(payment, false).text,
-                    body = "Giao dịch này không tính vào đợt thu.")
+                    body = "Giao dịch này không tính vào đợt thu.") {
+                    if (payment.verificationStatus == PaymentVerificationStatus.OUT_OF_SCOPE)
+                        OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Đưa lại vào đợt thu") }
+                }
             }
         }
     }
@@ -143,6 +148,12 @@ private fun confirmSection(
         CandidateCard(c, d, "Xác nhận phân bổ", busy) { vm.confirmAllocations(d, payment, c.assignments) { nav.back() } }
     }
     item { ManualPicker(vm, d, payment, busy, nav) }
+    item {
+        FlowRow2 {
+            OutlinedButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Đánh dấu trả dư") }
+            TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Ngoài đợt thu", color = Terracotta) }
+        }
+    }
 }
 
 private fun reassignSection(

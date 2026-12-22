@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
+import kotlin.math.abs
 
 class LedgerRepositoryImpl(
     private val database: DebtFlowDatabase,
@@ -225,9 +226,15 @@ class LedgerRepositoryImpl(
         a.isNullOrBlank() || b.isNullOrBlank() || a.trim().equals(b.trim(), true)
 
     override suspend fun ingestNotificationCredit(credit: ParsedBankCredit) = database.withTransaction {
-        drafts.byKey(credit.notificationKey)?.let { return@withTransaction it.value }
         require(credit.amountVnd > 0)
         val code = credit.txnCode?.takeIf { it.isNotBlank() }
+        // The key identifies the notification, not the transfer: banks may reuse it for the next credit.
+        val sameKey = drafts.byKey(credit.notificationKey).map { it.value }
+        sameKey.find {
+            it.amountVnd == credit.amountVnd && it.txnCode == code && it.senderName == credit.senderName &&
+                it.note == credit.note && it.occurredAtMillis == credit.occurredAtMillis &&
+                (code != null || abs(it.receivedAtMillis - credit.receivedAtMillis) <= 600_000)
+        }?.let { return@withTransaction it }
         val payment = code?.let { drafts.payment(credit.bankPackage, credit.accountMask, it)?.value }
         val prior = code?.let { drafts.matching(credit.bankPackage, credit.accountMask, it)?.value }
         fun matches(amount: Long, sender: String?, note: String?, time: Long?) =
@@ -235,18 +242,22 @@ class LedgerRepositoryImpl(
                 (time == null || credit.occurredAtMillis == null || time == credit.occurredAtMillis)
         val status = when {
             payment != null -> if (matches(payment.amountVnd, payment.senderName, payment.note, payment.occurredAtMillis))
-                DedupStatus.LINKED_TO_PAYMENT else DedupStatus.CONFLICT
+                DedupStatus.LINKED_TO_PAYMENT
+                // Hand-typed sender/note rarely equals the bank's wording: let the user merge.
+                else if (payment.bankPackage == null && payment.amountVnd == credit.amountVnd) DedupStatus.SUSPECT_DUPLICATE
+                else DedupStatus.CONFLICT
             prior != null -> {
                 if (matches(prior.amountVnd, prior.senderName, prior.note, prior.occurredAtMillis))
                     return@withTransaction prior
                 DedupStatus.CONFLICT
             }
-            code == null && drafts.near(credit.amountVnd, credit.senderName, credit.occurredAtMillis ?: credit.receivedAtMillis) ->
+            drafts.near(credit.amountVnd, credit.senderName, credit.occurredAtMillis ?: credit.receivedAtMillis, code) ->
                 DedupStatus.SUSPECT_DUPLICATE
             else -> DedupStatus.UNIQUE
         }
         val linked = status == DedupStatus.LINKED_TO_PAYMENT
-        val row = NotificationDraft(id(), credit.notificationKey, credit.bankPackage, credit.accountMask,
+        val key = if (sameKey.isEmpty()) credit.notificationKey else "${credit.notificationKey}#${sameKey.size}"
+        val row = NotificationDraft(id(), key, credit.bankPackage, credit.accountMask,
             code, credit.amountVnd, credit.senderName, credit.note, credit.occurredAtMillis, credit.receivedAtMillis,
             status, if (linked) payment?.id else null, if (linked) DraftStatus.CONFIRMED else DraftStatus.PENDING)
         drafts.insert(NotificationDraftEntity(row))

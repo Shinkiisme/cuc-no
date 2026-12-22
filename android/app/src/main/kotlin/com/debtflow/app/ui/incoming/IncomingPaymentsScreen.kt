@@ -51,9 +51,12 @@ import com.debtflow.app.ui.theme.TabularNumbers
 import com.debtflow.core.domain.model.DedupStatus
 import com.debtflow.core.domain.model.ListenerConnectionState
 import com.debtflow.core.domain.model.ListenerHealthSnapshot
+import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.NotificationDraft
-import com.debtflow.core.domain.model.PaymentVerificationStatus
+import com.debtflow.core.domain.model.Payment
 import com.debtflow.feature.notification.NotificationSimulator
+import java.text.DateFormat
+import java.util.Date
 
 fun listenerStatus(snapshot: ListenerHealthSnapshot): Pair<String, Tone> = when (snapshot.state) {
     ListenerConnectionState.CONNECTED -> "Đang nhận" to Tone.Positive
@@ -98,10 +101,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         if (drafts.isEmpty()) item { EmptyState("Không có thông báo mới", "Tiền về từ ngân hàng đã bật sẽ chờ ở đây để bạn xác nhận.") }
         items(drafts, key = { it.id }) { draft ->
             DraftCard(draft, canAct = d != null,
-                mergeTarget = d?.payments?.firstOrNull {
-                    it.amountVnd == draft.amountVnd && it.verificationStatus != PaymentVerificationStatus.DUPLICATE_MERGED &&
-                        (it.senderName == null || draft.senderName == null || it.senderName.equals(draft.senderName, true))
-                }?.id,
+                mergeTarget = d?.let { MainUiFormatting.mergeTarget(draft, it.payments) },
                 onAccept = { d?.let { s -> vm.acceptDraft(draft, s.summary.session.id) { p -> nav.reconcile(p.sessionId, p.id) } } },
                 onMerge = { id -> vm.mergeDraft(draft, id) },
                 onDismiss = { vm.dismissDraft(draft) })
@@ -143,10 +143,12 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
 
 @Composable
 private fun DraftCard(
-    draft: NotificationDraft, canAct: Boolean, mergeTarget: String?,
+    draft: NotificationDraft, canAct: Boolean, mergeTarget: Payment?,
     onAccept: () -> Unit, onMerge: (String) -> Unit, onDismiss: () -> Unit
 ) {
-    val (label, tone) = when (draft.dedupStatus) {
+    // A payment entered after the notification arrived can still make a "new" draft a repeat.
+    val status = if (draft.dedupStatus == DedupStatus.UNIQUE && mergeTarget != null) DedupStatus.SUSPECT_DUPLICATE else draft.dedupStatus
+    val (label, tone) = when (status) {
         DedupStatus.UNIQUE -> "Mới" to Tone.Positive
         DedupStatus.SUSPECT_DUPLICATE -> "Nghi trùng" to Tone.Pending
         DedupStatus.CONFLICT -> "Mâu thuẫn mã GD" to Tone.Danger
@@ -161,10 +163,16 @@ private fun DraftCard(
             VndText(draft.amountVnd, prefix = "+", color = Emerald)
         }
         StatusChip(label, tone)
+        if (status == DedupStatus.SUSPECT_DUPLICATE) MutedText(
+            if (mergeTarget == null) "Có thể trùng một thông báo khác hoặc giao dịch ở đợt khác. Nếu trùng, chọn Bỏ qua."
+            else "Có thể trùng: " + listOfNotNull(mergeTarget.senderName ?: "Người gửi chưa rõ", MoneyVnd.formatVnd(mergeTarget.amountVnd),
+                mergeTarget.txnCode?.let { "Mã $it" },
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                    .format(Date(mergeTarget.occurredAtMillis ?: mergeTarget.receivedAtMillis))).joinToString(" · "))
         FlowRow2 {
-            when (draft.dedupStatus) {
+            when (status) {
                 DedupStatus.SUSPECT_DUPLICATE -> {
-                    Button(onClick = { mergeTarget?.let(onMerge) }, enabled = canAct && mergeTarget != null) { Text("Gộp giao dịch") }
+                    Button(onClick = { mergeTarget?.let { onMerge(it.id) } }, enabled = canAct && mergeTarget != null) { Text("Gộp giao dịch") }
                     OutlinedButton(onClick = onAccept, enabled = canAct) { Text("Tách riêng") }
                 }
                 DedupStatus.CONFLICT -> MutedText("Mã giao dịch trùng nhưng nội dung khác. Hãy kiểm tra trong app ngân hàng.")

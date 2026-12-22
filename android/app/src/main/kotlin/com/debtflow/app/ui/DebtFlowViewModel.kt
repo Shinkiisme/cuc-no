@@ -49,7 +49,9 @@ import com.debtflow.feature.notification.RawNotificationFields
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,7 +86,8 @@ data class SplitRow(
     val id: String = UUID.randomUUID().toString(),
     val personName: String = "",
     val description: String = "",
-    val amountText: String = ""
+    val amountText: String = "",
+    val personId: String? = null
 )
 
 data class SplitDraft(
@@ -148,7 +151,7 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
             val rows = draft.rows.filter { it.personName.isNotBlank() || it.amountText.isNotBlank() }
             if (rows.any { it.personName.isBlank() }) return SplitComputationResult.ValidationError("Nhập tên cho từng dòng")
             val items = rows.map {
-                SplitItemInput(it.id, resolver.id(it.personName), it.personName.trim(),
+                SplitItemInput(it.id, it.personId ?: resolver.id(it.personName), it.personName.trim(),
                     it.description.trim().ifEmpty { "Khoản phải thu" }, MainUiFormatting.parseVndInput(it.amountText) ?: 0L)
             }
             splitter.splitCustom(items, MainUiFormatting.parseVndInput(draft.expectedTotalText), resolver.id(payer))
@@ -287,11 +290,13 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
         sessionId: String, amountVnd: Long, sender: String, note: String, txnCode: String,
         verifyNow: Boolean, onCreated: (Payment) -> Unit
     ) = launchSafely {
+        val before = graph.ledgerDao.payments(sessionId).map { it.value.id }.toSet()
         val payment = repository.createManualOrPastedPayment(
             sessionId, amountVnd, PaymentSource.MANUAL, txnCode = txnCode.ifBlank { null },
             senderName = sender.ifBlank { null }, note = note.ifBlank { null }, verifyInScopeImmediately = verifyNow
         )
-        notify("Đã thêm giao dịch ${MoneyVnd.formatVnd(payment.amountVnd)}")
+        notify(if (payment.id in before) "Mã giao dịch này đã có trong sổ, không thêm lần nữa"
+            else "Đã thêm giao dịch ${MoneyVnd.formatVnd(payment.amountVnd)}")
         onCreated(payment)
     }
 
@@ -422,9 +427,14 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
                 val row = lines.firstOrNull {
                     it.role == TextLineRole.UNRESOLVED_RELATION && (it.matchedPersonId ?: it.personName?.lowercase()) == target
                 } ?: return@launch notify("Không tìm thấy dòng cần gợi ý")
+                val source = lines.first {
+                    it.role == TextLineRole.OBLIGATION && (it.matchedPersonId ?: it.personName) == sourceKey
+                }
+                if (activeGuard !== guard || activeGuard.snapshot().none { it.id == source.id && it.rowVersion == source.rowVersion })
+                    return@launch notify("Bỏ gợi ý vì nội dung đã được sửa trong lúc chờ")
                 val applied = activeGuard.applySuggestionIfFresh(row.id, row.rowVersion, amount,
                     "AI gợi ý: bằng khoản của $sourceName, cần bạn xác nhận")
-                if (activeGuard === guard) _draftLines.value = guard.snapshot()
+                _draftLines.value = guard.snapshot()
                 notify(if (applied) "Đã áp dụng gợi ý, hãy kiểm tra lại" else "Bỏ gợi ý vì dòng đã được sửa trong lúc chờ")
             } finally {
                 _aiBusy.value = false
@@ -434,13 +444,13 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun transferTextToSplit() {
         val known = people.value.associateBy { it.id }
-        val rows = _draftLines.value.filter { it.role == TextLineRole.OBLIGATION && (it.amountVnd ?: 0L) > 0L }.map {
+        val rows = _draftLines.value.filter(MainUiFormatting::isReady).map {
             SplitRow(personName = it.matchedPersonId?.let(known::get)?.displayName ?: it.personName ?: "",
-                description = it.description, amountText = it.amountVnd.toString())
+                description = it.description, amountText = it.amountVnd.toString(), personId = it.matchedPersonId)
         }
         if (rows.isEmpty()) return notify("Chưa có khoản nợ hợp lệ để chuyển")
-        val total = rows.sumOf { it.amountText.toLong() }
-        _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, expectedTotalText = total.toString()) }
+        _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, expectedTotalText = "") }
+        notify("Nhập tổng cần thu để đối chiếu trước khi lưu")
         _createTab.value = 2
     }
 
@@ -449,7 +459,9 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
     private val _photo = MutableStateFlow(PhotoState())
     val photo: StateFlow<PhotoState> = _photo.asStateFlow()
 
-    fun clearPhoto() { _photo.value = PhotoState() }
+    private var photoJob: Job? = null
+
+    fun clearPhoto() { photoJob?.cancel(); _photo.value = PhotoState() }
     fun assignFace(index: Int, name: String?) = _photo.update {
         it.copy(assignments = if (name.isNullOrBlank()) it.assignments - index else it.assignments + (index to name.trim()))
     }
@@ -459,8 +471,9 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onPhotoPicked(uri: Uri) {
+        photoJob?.cancel()
         _photo.value = PhotoState(uri = uri, loading = true)
-        viewModelScope.launch {
+        photoJob = viewModelScope.launch {
             val image = try {
                 withContext(Dispatchers.IO) { decodeForDisplay(uri) }.asImageBitmap()
             } catch (e: CancellationException) {
@@ -469,22 +482,23 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
                 null
             }
             if (image == null) {
-                _photo.value = PhotoState(error = "Không đọc được ảnh này. Hãy chọn ảnh khác.")
+                _photo.update { it.copy(uri = null, loading = false, error = "Không đọc được ảnh này. Hãy chọn ảnh khác.") }
                 return@launch
             }
             try {
                 val faces = graph.faceEngine.detectAndExtract(uri.toString())
                 val templates = repository.getAllFaceTemplates(ModelManifest.SFACE_VERSION)
                 val suggestions = FaceMatcher.match(faces, templates, people.value.associateBy { it.id })
-                _photo.value = PhotoState(uri, image, suggestions = suggestions,
+                _photo.update { it.copy(image = image, loading = false, suggestions = suggestions,
                     assignments = suggestions.mapNotNull { s -> s.suggestedPersonName?.let { s.faceIndex to it } }.toMap(),
-                    error = if (suggestions.isEmpty()) "Không thấy khuôn mặt nào. Bạn vẫn có thể thêm người thủ công." else null)
+                    error = if (suggestions.isEmpty()) "Không thấy khuôn mặt nào. Bạn vẫn có thể thêm người thủ công." else null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
                 // Missing native library, model or corrupt image: keep the photo, offer manual entry.
-                _photo.value = PhotoState(uri, image,
-                    error = "Không nhận diện được khuôn mặt trên thiết bị này. Hãy thêm người thủ công.")
+                ensureActive()
+                _photo.update { it.copy(image = image, loading = false,
+                    error = "Không nhận diện được khuôn mặt trên thiết bị này. Hãy thêm người thủ công.") }
             }
         }
     }

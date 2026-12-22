@@ -99,19 +99,27 @@ interface NotificationDao {
     @Update suspend fun update(row: NotificationDraftEntity)
     @Query("SELECT * FROM notification_drafts WHERE status='PENDING' ORDER BY receivedAtMillis DESC")
     fun pending(): Flow<List<NotificationDraftEntity>>
-    @Query("SELECT * FROM notification_drafts WHERE notificationKey=:key")
-    suspend fun byKey(key: String): NotificationDraftEntity?
+    /** Every draft from one Android notification key; reuses of the key are stored as "key#n". */
+    @Query("SELECT * FROM notification_drafts WHERE notificationKey=:key OR substr(notificationKey,1,length(:key)+1)=:key||'#'")
+    suspend fun byKey(key: String): List<NotificationDraftEntity>
     @Query("SELECT * FROM notification_drafts WHERE id=:id") suspend fun draft(id: String): NotificationDraftEntity?
-    @Query("SELECT * FROM payments WHERE bankPackage IS :bank AND accountMask IS :mask AND txnCode=:code")
+    /** A side without bank or account (manual entry) matches any; exact matches win. */
+    @Query("""SELECT * FROM payments WHERE txnCode=:code COLLATE NOCASE
+        AND (bankPackage IS :bank OR bankPackage IS NULL OR :bank IS NULL)
+        AND (accountMask IS :mask OR accountMask IS NULL OR :mask IS NULL)
+        ORDER BY (bankPackage IS :bank)+(accountMask IS :mask) DESC, rowid LIMIT 1""")
     suspend fun payment(bank: String?, mask: String?, code: String): PaymentEntity?
     @Query("SELECT * FROM notification_drafts WHERE bankPackage=:bank AND accountMask IS :mask AND txnCode=:code AND dedupStatus!='CONFLICT' ORDER BY rowid LIMIT 1")
     suspend fun matching(bank: String, mask: String?, code: String): NotificationDraftEntity?
+    /** With a [code], only rows lacking one can be the same transfer; coded rows are compared by code. */
     @Query("""SELECT EXISTS(
-        SELECT 1 FROM payments WHERE amountVnd=:amount AND senderName IS :sender COLLATE NOCASE
+        SELECT 1 FROM payments WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
+          AND (senderName IS NULL OR :sender IS NULL OR senderName=:sender COLLATE NOCASE)
           AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000
-        UNION ALL SELECT 1 FROM notification_drafts WHERE amountVnd=:amount AND senderName IS :sender COLLATE NOCASE
+        UNION ALL SELECT 1 FROM notification_drafts WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
+          AND (senderName IS NULL OR :sender IS NULL OR senderName=:sender COLLATE NOCASE)
           AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000)""")
-    suspend fun near(amount: Long, sender: String?, time: Long): Boolean
+    suspend fun near(amount: Long, sender: String?, time: Long, code: String?): Boolean
 }
 
 data class TemplateCount(val personId: String, val count: Int)

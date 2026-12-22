@@ -52,4 +52,29 @@ class LedgerCalculatorTest {
         assertEquals(AMBIGUOUS_PENDING, result.personSummaries.first().state)
         assertFalse(result.personSummaries.first().canRemindIndividually)
     }
+
+    @Test fun settledSendersExtraNeverOffsetsOthers() {
+        val result = summary(payments = transfers.take(2) + payment("Minh", 75000).copy(id = "again"))
+        assertEquals(110000L, result.groupRemainingVnd)
+        assertEquals(75000L, result.overpaymentSurplusVnd)
+        assertEquals(listOf("again"), result.unassignedInScopePayments.map { it.id })
+        assertFalse(result.personSummaries.single { it.person.id == "Huy" }.canRemindIndividually)
+    }
+
+    @Test fun unknownMoneyIsCappedByOpenDebt() {
+        val result = summary(payments = transfers.take(2) + payment("Lạ", 1000000))
+        assertEquals(0L, result.groupRemainingVnd)
+        assertEquals(110000L, result.pendingScopeUnallocatedVnd)
+        assertEquals(890000L, result.overpaymentSurplusVnd)
+        assertTrue(result.personSummaries.none { it.canRemindIndividually })
+    }
+
+    @Test fun leftoverStaysPendingWhileOwnerStillOwes() {
+        val result = LedgerCalculator().calculate(session, friends, food, transfers.take(2), links.filter { it.obligationId != "2" })
+        val minh = result.personSummaries.first()
+        assertEquals(30000L, minh.remainingVnd)
+        assertEquals(0L, minh.surplusVnd)
+        assertEquals(AMBIGUOUS_PENDING, minh.state)
+        assertEquals(110000L, result.groupRemainingVnd)
+    }
 }

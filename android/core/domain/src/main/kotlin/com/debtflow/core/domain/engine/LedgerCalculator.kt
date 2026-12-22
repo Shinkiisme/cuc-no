@@ -26,26 +26,34 @@ class LedgerCalculator {
         val surplus = mutableMapOf<String?, Long>()
         val capacity = open.toMutableMap()
         var awaiting = 0L
-        for (payment in verified.values) {
+        var unknownCredit = 0L
+        fun owner(payment: Payment) = byPayment[payment.id]?.firstOrNull()?.let { items.getValue(it.obligationId).personId }
+            ?: payment.assignedPersonId ?: people.singleOrNull { it.matchesSender(payment.senderName) }?.id
+        // Known owners claim their own debt first; unknown money can only cover what is still open after that.
+        for (payment in verified.values.sortedBy { owner(it) == null }) {
             val links = byPayment[payment.id].orEmpty()
             val rest = safeSubVnd(payment.amountVnd, safeSumVnd(links.map { it.amountVnd }))
             if (rest <= 0) continue
-            val owner = links.firstOrNull()?.let { items.getValue(it.obligationId).personId } ?: payment.assignedPersonId
-            // After confirmation, any leftover is held separately for the selected person.
+            val owner = owner(payment)
+            // Leftover beyond the owner's open debt is surplus and never offsets someone else's debt.
             val credit = when {
-                payment.isOverpaymentSurplus || links.isNotEmpty() -> 0L
-                owner == null -> rest
+                payment.isOverpaymentSurplus -> 0L
+                owner == null -> minOf(rest, safeSubVnd(safeSumVnd(capacity.values), unknownCredit))
                 else -> minOf(rest, capacity[owner] ?: 0)
             }
             surplus[owner] = safeAddVnd(surplus[owner] ?: 0, safeSubVnd(rest, credit))
-            if (credit == 0L) continue
+            val undecided = !payment.isOverpaymentSurplus && links.isEmpty() && payment.assignedPersonId == null
+            if (credit == 0L && !undecided) continue
             awaiting = safeAddVnd(awaiting, credit)
             pending += payment
-            if (owner != null) {
+            if (owner == null) unknownCredit = safeAddVnd(unknownCredit, credit)
+            else if (credit > 0) {
                 blocked += owner
                 capacity[owner] = safeSubVnd(capacity.getValue(owner), credit)
-            } else {
-                val possible = open.filterValues { it >= credit }.keys
+            }
+            // Until the user decides, this money may still be for anyone it could cover: do not remind them.
+            if (undecided) {
+                val possible = open.filterValues { it >= rest }.keys
                 blocked += possible.ifEmpty { open.filterValues { it > 0 }.keys }
                 blocked += people.filter { it.matchesSender(payment.senderName) }.map { it.id }
             }

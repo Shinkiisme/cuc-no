@@ -5,13 +5,17 @@ import com.debtflow.core.domain.model.AllocationAssignment
 import com.debtflow.core.domain.model.AllocationStatus
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.NormalizedRect
+import com.debtflow.core.domain.model.NotificationDraft
 import com.debtflow.core.domain.model.Obligation
 import com.debtflow.core.domain.model.ObligationBalance
+import com.debtflow.core.domain.model.ParsedDraftLine
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentVerificationStatus
 import com.debtflow.core.domain.model.PersonBalanceSummary
 import com.debtflow.core.domain.model.PersonLedgerState
 import com.debtflow.core.domain.model.SessionLedgerSummary
+import com.debtflow.core.domain.model.TextLineRole
+import kotlin.math.abs
 
 enum class Tone { Positive, Pending, Danger, Neutral }
 
@@ -36,6 +40,25 @@ object MainUiFormatting {
         PaymentVerificationStatus.DUPLICATE_MERGED -> StatusLabel("Đã gộp", Tone.Neutral)
         PaymentVerificationStatus.REVERSED -> StatusLabel("Đã hủy", Tone.Danger)
     }
+
+    /** The existing payment a notification draft probably repeats; without a shared code, only within 10 minutes. */
+    fun mergeTarget(draft: NotificationDraft, payments: List<Payment>): Payment? {
+        fun same(a: String?, b: String?) = a.isNullOrBlank() || b.isNullOrBlank() || a.trim().equals(b.trim(), true)
+        val time = draft.occurredAtMillis ?: draft.receivedAtMillis
+        val possible = payments.filter {
+            it.amountVnd == draft.amountVnd && it.verificationStatus != PaymentVerificationStatus.DUPLICATE_MERGED &&
+                it.verificationStatus != PaymentVerificationStatus.REVERSED && same(it.bankPackage, draft.bankPackage) &&
+                same(it.accountMask, draft.accountMask) && same(it.txnCode, draft.txnCode)
+        }
+        return possible.firstOrNull { !draft.txnCode.isNullOrBlank() && !it.txnCode.isNullOrBlank() }
+            ?: possible.filter { same(it.senderName, draft.senderName) }
+                .map { it to abs((it.occurredAtMillis ?: it.receivedAtMillis) - time) }
+                .filter { it.second <= 600_000 }.minByOrNull { it.second }?.first
+    }
+
+    /** Only lines the user (or an unambiguous parse) has settled may become debts. */
+    fun isReady(line: ParsedDraftLine) = line.role == TextLineRole.OBLIGATION && (line.amountVnd ?: 0L) > 0L &&
+        !line.needsReview && line.ambiguousPersonIds.isEmpty()
 
     /** Digits-only VND input ("50.000", "50000đ") -> 50000; null when empty, zero or overflowing. */
     fun parseVndInput(text: String): Long? =

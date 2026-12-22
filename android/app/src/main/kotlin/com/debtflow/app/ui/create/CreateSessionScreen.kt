@@ -297,7 +297,7 @@ private fun TextTab(vm: DebtFlowViewModel) {
     }
     lines.forEach { line -> DraftLineCard(line, people) { edit -> vm.editLine(line.id, edit) } }
     if (lines.isNotEmpty()) {
-        val ready = lines.filter { it.role == TextLineRole.OBLIGATION && (it.amountVnd ?: 0L) > 0L }
+        val ready = lines.filter(MainUiFormatting::isReady)
         LabeledAmount("Khoản nợ sẽ chuyển (${ready.size} dòng)", ready.sumOf { it.amountVnd ?: 0L })
         Button(onClick = vm::transferTextToSplit, enabled = ready.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Đưa sang Chia tiền") }
     }
@@ -339,6 +339,16 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )
+            if (line.ambiguousPersonIds.isNotEmpty()) FlowRow2 {
+                people.filter { it.id in line.ambiguousPersonIds }.forEach { p ->
+                    OutlinedButton(onClick = { onEdit { it.copy(matchedPersonId = p.id, ambiguousPersonIds = emptyList(),
+                        needsReview = it.amountVnd == null, reviewReason = null) } }) {
+                        Text((listOf(p.displayName) + p.aliases).joinToString(" · "))
+                    }
+                }
+            } else if (line.role == TextLineRole.OBLIGATION && line.needsReview && line.personName != null && line.amountVnd != null) {
+                OutlinedButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng, dùng dòng này") }
+            }
         } else line.amountVnd?.let { LabeledAmount(line.description, it) }
     }
 }
@@ -421,7 +431,7 @@ private fun SplitTab(vm: DebtFlowViewModel, onSaved: () -> Unit) {
 private fun SplitRowEditor(row: SplitRow, onChange: (SplitRow) -> Unit, onRemove: () -> Unit) {
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(row.personName, { onChange(row.copy(personName = it)) }, label = { Text("Người") }, singleLine = true,
+            OutlinedTextField(row.personName, { onChange(row.copy(personName = it, personId = null)) }, label = { Text("Người") }, singleLine = true,
                 modifier = Modifier.weight(1f))
             IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = "Xóa dòng", tint = Outline) }
         }
