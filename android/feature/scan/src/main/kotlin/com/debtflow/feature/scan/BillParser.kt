@@ -66,7 +66,7 @@ object BillParser {
     private val spacedThousands = Regex("(?<![\\d.,])(\\d{1,3}) (000|[05]00)(?!\\d)")
     private val looseSeparator = Regex("(?<=\\d) ?([.,]) ?(?=[\\dOoe]{3}(?![\\dOoe]))")
     private val times = Regex("(?i)(?<=\\d)\\s*[x×*]\\s*(?=[\\dOolI])")
-    private val numberLike = Regex("(?i)^[-−–+(]?₫?([\\dOoIl|S][\\dOoIl|Se.,]*?)(k|đ|d|₫|vnd|vnđ)?\\)?$")
+    private val numberLike = Regex("(?i)^[-−–+(]?₫?([\\dOoIl|S][\\dOoIl|Se.,]*?)(k|[đĐd₫]{1,2}|vnd|vnđ)?\\)?$") // The reader often sees one "đ" as "dđ".
     private val grouped = Regex("\\d{1,3}([.,]\\d{3})+([.,]00)?")
     private val percent = Regex("\\d+([.,]\\d+)?\\s*%")
 
@@ -366,7 +366,7 @@ object BillParser {
                 } else {
                     quantity = count?.value ?: 1
                     amount = column.value
-                    reason = "Số lượng × đơn giá không khớp"
+                    reason = "Số lượng và giá không khớp"
                 }
             }
         }

@@ -56,6 +56,11 @@ class BillParserTest {
         assertEquals(104000L, draft.statedTotalVnd)
     }
 
+    @Test fun aDoubledCurrencyMarkKeepsTheDish() {
+        val draft = BillParser.parse(bill("1x Trà sữa|45.000đ", "1x Bánh tráng trộn|25.000dđ", "Tổng cộng|70.000đ"))
+        assertEquals(listOf(Triple("Trà sữa", 1, 45000L), Triple("Bánh tráng trộn", 1, 25000L)), draft.short())
+    }
+
     @Test fun nothingReadable() {
         assertEquals(BillDraft(emptyList(), emptyList()), BillParser.parse(emptyList()))
         assertEquals(emptyList<Any>(), BillParser.parse(bill("@@@", "0901 234 567", "99999999999999999999")).items)
