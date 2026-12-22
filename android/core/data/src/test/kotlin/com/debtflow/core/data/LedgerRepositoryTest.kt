@@ -246,4 +246,141 @@ class LedgerRepositoryTest {
         assertEquals(PersonLedgerState.AMBIGUOUS_PENDING, states["P02"])
         assertEquals(60000L, summary().groupRemainingVnd)
     }
+
+    @Test fun foldedSenderIsASuspectDuplicate() = runBlocking {
+        repo.createManualOrPastedPayment("S1",33000,senderName = "Lê Văn Thanh",receivedAtMillis = session.createdAtMillis)
+        assertEquals(DedupStatus.SUSPECT_DUPLICATE,
+            repo.ingestNotificationCredit(credit("folded",null,33000,"LE VAN THANH")).dedupStatus)
+        assertEquals(DedupStatus.UNIQUE,
+            repo.ingestNotificationCredit(credit("other",null,33000,"TRAN AN")).dedupStatus)
+        repo.createManualOrPastedPayment("S1",34000,receivedAtMillis = session.createdAtMillis)
+        assertEquals(DedupStatus.SUSPECT_DUPLICATE,
+            repo.ingestNotificationCredit(credit("no-sender",null,34000)).dedupStatus)
+        assertEquals("T3", repo.ingestNotificationCredit(credit("t3",name = "LE VAN THANH")).linkedPaymentId)
+    }
+
+    private suspend fun secondSession() = repo.createSessionWithObligations("Xem phim", "Phúc",
+        listOf(SplitAllocationLine("P01","Minh",false,"Vé",90000), SplitAllocationLine("P09","An",false,"Vé",90000)))
+
+    private suspend fun rejects(block: suspend () -> Unit): String = try {
+        block()
+        throw AssertionError("expected rejection")
+    } catch (e: IllegalArgumentException) {
+        e.message!!
+    }
+
+    @Test fun renameSession() = runBlocking {
+        repo.generateReminderDraft("S1","P04")
+        rejects { repo.renameSession("S1","  ") }
+        repo.renameSession("S1","  Ăn tối ")
+        assertEquals("Ăn tối", summary().session.title)
+        assertEquals(session.revision + 1, summary().session.revision)
+        assertTrue(repo.observeReminderDrafts("S1").first().single().isInvalidated)
+    }
+
+    @Test fun deleteSessionKeepsTheRest() = runBlocking {
+        val other = secondSession()
+        repo.saveFaceTemplate("P01","m",floatArrayOf(1f))
+        repo.generateReminderDraft("S1","P04")
+        val note = repo.ingestNotificationCredit(credit("linked"))
+        val before = repo.observeSessionSummary(other.id).first()
+        repo.deleteSession("S1")
+        assertNull(repo.observeSessionSummary("S1").first())
+        assertEquals(before, repo.observeSessionSummary(other.id).first())
+        assertTrue(db.ledgerDao().payments("S1").isEmpty() && db.ledgerDao().items("S1").isEmpty())
+        assertTrue(repo.observeLedgerEvents("S1").first().isEmpty())
+        assertTrue(repo.observeReminderDrafts("S1").first().isEmpty())
+        assertEquals(5, repo.observePeople().first().size)
+        assertEquals(1, repo.getAllFaceTemplates("m").size)
+        // The same notification is not offered again, and the backup stays restorable.
+        assertEquals(note.copy(linkedPaymentId = null), repo.ingestNotificationCredit(credit("linked")))
+        assertTrue(repo.observePendingNotificationDrafts().first().isEmpty())
+        repo.restoreBackup(repo.exportBackup())
+    }
+
+    @Test fun renamePersonRules() = runBlocking {
+        for (taken in listOf("", " huy ", "trần thị vy")) rejects { repo.renamePerson("P01", taken) }
+        repo.renamePerson("P01", " Lân ")
+        assertEquals("Lân", summary().personSummaries.first().person.displayName)
+        repo.renamePerson("P01", "LÂN")
+        assertEquals("LÂN", db.ledgerDao().person("P01")!!.value.displayName)
+    }
+
+    @Test fun deletePersonRules() = runBlocking {
+        val item = secondSession()
+        rejects { repo.deletePerson("P09") }
+        val voided = db.ledgerDao().items(item.id).single { it.value.personId == "P09" }.value
+        repo.voidObligation(item.id, voided.id, item.revision, "v")
+        assertEquals("Người này còn trong một đợt thu nên chưa xóa được", rejects { repo.deletePerson("P09") })
+        repo.upsertPerson(Person("P10","Bo",createdAtMillis = 0))
+        val payment = repo.createManualOrPastedPayment("S1",1000)
+        repo.verifyPaymentInScope("S1",payment.id,summary().session.revision,"s",false,"P10")
+        rejects { repo.deletePerson("P10") }
+        repo.upsertPerson(Person("P11","Ti",createdAtMillis = 0))
+        repo.saveFaceTemplate("P11","m",floatArrayOf(1f))
+        repo.deletePerson("P11")
+        assertNull(db.ledgerDao().person("P11"))
+        assertTrue(repo.getAllFaceTemplates("m").isEmpty())
+    }
+
+    @Test fun backupRoundTrip() = runBlocking {
+        val other = secondSession()
+        val confirmed = repo.confirmAllocations("S1","T3",huy,session.revision,"a") as Success
+        repo.undoPaymentAllocations("S1","T3",confirmed.newRevision,"b")
+        val extra = repo.createManualOrPastedPayment(other.id,200000,senderName = "An")
+        repo.verifyPaymentInScope(other.id,extra.id,other.revision + 1,"c",true,"P09")
+        val pending = repo.ingestNotificationCredit(credit("new","A90"))
+        val ids = listOf("S1", other.id)
+        suspend fun state() = ids.map { repo.observeSessionSummary(it).first() to repo.observeLedgerEvents(it).first() } to
+            (repo.observePeople().first() to repo.observePendingNotificationDrafts().first())
+        val before = state()
+        val file = repo.exportBackup()
+
+        // Everything done after the export is replaced.
+        assertTrue(repo.resolveSuspectDuplicate(pending.id,null,"S1") is Success)
+        repo.deleteSession(other.id)
+        repo.createSessionWithObligations("Mới", "Phúc", listOf(SplitAllocationLine("new","Mới",false,"Vé",1)))
+        repo.restoreBackup(file.replaceFirst("{", "{\"extra\":1,"))
+        assertEquals(before, state())
+        assertEquals(2, repo.observeSessions().first().size)
+        assertNull(db.ledgerDao().person("new"))
+        assertTrue(repo.resolveSuspectDuplicate(pending.id,null,"S1") is Success)
+    }
+
+    @Test fun brokenBackupChangesNothing() = runBlocking {
+        repo.ingestNotificationCredit(credit("new","A90"))
+        val file = repo.exportBackup()
+        val before = summary()
+        fun broken(old: String, new: String) = file.replaceFirst(old, new).also { assertNotEquals(old, file, it) }
+        val files = listOf(
+            "", "[]", "{", file.dropLast(10),
+            broken("debtflow-backup", "something-else"),
+            broken("\"version\":1", "\"version\":2"),
+            broken("\"amountVnd\":45000", "\"amountVnd\":0"),
+            broken("\"amountVnd\":45000", "\"amountVnd\":44000"), // obligation below its allocation
+            broken("\"amountVnd\":75000", "\"amountVnd\":74000"), // payment below its allocations
+            broken("\"id\":\"O2\"", "\"id\":\"O1\""),
+            broken("\"personId\":\"P01\"", "\"personId\":\"nobody\""),
+            broken("\"obligationId\":\"O1\"", "\"obligationId\":\"nothing\""),
+            broken("\"people\":", "\"persons\":")
+        )
+        for (json in files) rejects { repo.restoreBackup(json) }
+        val other = secondSession()
+        val two = repo.exportBackup()
+        val item = db.ledgerDao().items(other.id).first().value.id
+        rejects { repo.restoreBackup(two.replaceFirst("\"obligationId\":\"O1\"", "\"obligationId\":\"$item\"")) }
+        assertEquals(before, summary())
+        assertEquals(2, repo.observeSessions().first().size)
+        assertEquals(1, repo.observePendingNotificationDrafts().first().size)
+    }
+
+    @Test fun restoreKeepsFacesOfPeopleInTheBackup() = runBlocking {
+        val file = repo.exportBackup()
+        repo.saveFaceTemplate("P01","m",floatArrayOf(1f))
+        repo.upsertPerson(Person("P10","Bo",createdAtMillis = 0))
+        repo.saveFaceTemplate("P10","m",floatArrayOf(2f))
+        repo.restoreBackup(file)
+        assertEquals("P01", repo.getAllFaceTemplates("m").single().personId)
+        assertNull(db.ledgerDao().person("P10"))
+    }
 }

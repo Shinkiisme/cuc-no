@@ -3,10 +3,9 @@ package com.debtflow.core.domain.engine
 import com.debtflow.core.domain.model.*
 import com.debtflow.core.domain.model.MoneyVnd.safeSubVnd
 import com.debtflow.core.domain.model.MoneyVnd.safeSumVnd
-import java.text.Normalizer
 
 internal fun Person.matchesSender(name: String?): Boolean =
-    !name.isNullOrBlank() && (aliases + displayName).any { it.trim().equals(name.trim(), ignoreCase = true) }
+    (aliases + displayName).any { sameName(it, name) }
 
 internal fun balances(obligations: List<Obligation>, allocations: List<Allocation>): List<ObligationBalance> {
     val byItem = allocations.groupBy { it.obligationId }
@@ -62,8 +61,11 @@ class ReconciliationEngine {
                 ((it.sender && !top.sender) || (it.specific && !top.specific && it.candidate.isExactMatch))
             tied || conflict
         }
-        val ambiguous = choices.size > 1 || (!payment.senderName.isNullOrBlank() && !top.sender && !top.specific)
-        val names = choices.map { it.candidate.personName }.distinct()
+        // Several people fit the sender's name: ask, even when only one of them has a matching debt.
+        val namesakes = if (owners.isNotEmpty() || payment.assignedPersonId != null) emptyList()
+            else people.distinctBy { it.id }.filter { it.matchesSender(payment.senderName) }.map { it.displayName }
+        val ambiguous = choices.size > 1 || namesakes.size > 1 || (!payment.senderName.isNullOrBlank() && !top.sender && !top.specific)
+        val names = (choices.map { it.candidate.personName } + namesakes.takeIf { it.size > 1 }.orEmpty()).distinct()
         val labels = choices.map { it.label }.distinct()
         val amount = MoneyVnd.formatVnd(budget)
         val question = when {
@@ -132,7 +134,6 @@ class ReconciliationEngine {
             rows.first().obligation.createdAtMillis, label, sender, reference || matches.isNotEmpty())
     }
 
-    private fun words(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "").replace('đ', 'd')
+    private fun words(s: String) = foldName(s)
         .split(Regex("[^a-z0-9]+")).toSet() - setOf("", "va", "tien", "cho")
 }

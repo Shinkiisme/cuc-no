@@ -1,5 +1,8 @@
 package com.debtflow.core.domain.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Person(
     val id: String,
     val displayName: String,
@@ -7,6 +10,7 @@ data class Person(
     val createdAtMillis: Long
 )
 
+@Serializable
 data class CollectionSession(
     val id: String,
     val title: String,
@@ -15,6 +19,7 @@ data class CollectionSession(
     val revision: Long = 0L
 )
 
+@Serializable
 data class Obligation(
     val id: String,
     val sessionId: String,
@@ -39,6 +44,7 @@ enum class PaymentVerificationStatus {
     REVERSED
 }
 
+@Serializable
 data class Payment(
     val id: String,
     val sessionId: String,
@@ -61,6 +67,7 @@ enum class AllocationStatus {
     REVERSED
 }
 
+@Serializable
 data class Allocation(
     val id: String,
     val paymentId: String,
@@ -73,6 +80,7 @@ data class Allocation(
     val replacesAllocationId: String? = null
 )
 
+@Serializable
 data class LedgerEvent(
     val id: String,
     val sessionId: String,
@@ -105,6 +113,7 @@ enum class DraftStatus {
     DISMISSED
 }
 
+@Serializable
 data class NotificationDraft(
     val id: String,
     val notificationKey: String,
