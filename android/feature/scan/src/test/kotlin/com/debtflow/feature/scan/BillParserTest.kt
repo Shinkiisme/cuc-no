@@ -61,6 +61,27 @@ class BillParserTest {
         assertEquals(listOf(Triple("Trà sữa", 1, 45000L), Triple("Bánh tráng trộn", 1, 25000L)), draft.short())
     }
 
+    @Test fun headingsAndAccentsDoNotEndTheList() {
+        val draft = BillParser.parse(bill(
+            "Phiếu thanh toán", "Nấm tổng hợp", "2,00 x 45,000.00|90,000.00", "Bò nhúng giấm|1|195.000|195.000",
+            "Cam vắt|2 @ 20,000|40,000 VND", "Tổng cộng|||325.000"
+        ))
+        assertEquals(listOf(Triple("Nấm tổng hợp", 2, 90000L), Triple("Bò nhúng giấm", 1, 195000L), Triple("Cam vắt", 2, 40000L)), draft.short())
+        assertEquals(emptyList<Long>(), draft.charges.map { it.amountVnd })
+    }
+
+    @Test fun pricesInThousands() {
+        val draft = BillParser.parse(bill("Bún đậu|3|55|165", "Nước mơ|1|15|15", "Tổng cộng|||180"))
+        assertEquals(listOf(Triple("Bún đậu", 3, 165000L), Triple("Nước mơ", 1, 15000L)), draft.short())
+        assertEquals(180000L, draft.statedTotalVnd)
+    }
+
+    @Test fun aLonePriceIsEachOnlyWhenThatAddsUp() {
+        val rows = arrayOf("Trà vải x2", "Size L", "|30.000đ", "Bánh flan x3", "|15.000đ")
+        assertEquals(listOf(60000L, 45000L), BillParser.parse(bill(*rows, "Tổng cộng|105.000đ")).items.map { it.amountVnd })
+        assertEquals(listOf(30000L, 15000L), BillParser.parse(bill(*rows, "Tổng cộng|45.000đ")).items.map { it.amountVnd })
+    }
+
     @Test fun nothingReadable() {
         assertEquals(BillDraft(emptyList(), emptyList()), BillParser.parse(emptyList()))
         assertEquals(emptyList<Any>(), BillParser.parse(bill("@@@", "0901 234 567", "99999999999999999999")).items)

@@ -59,8 +59,11 @@ object BillParser {
 
     private class Row(val name: String, val nums: List<Num>, val text: String, val height: Double) {
         val folded = foldName(text)
-        val label = foldName(name)
+        val label = foldName(name.lowercase().replace(lookalike, " "))
         val moneys = nums.filter { it.money }
+        /** Quantity × unit price = amount: certainly something that was bought, whatever its name says. */
+        val bought = nums.filter { !it.money && it.value in 1..99 }
+            .any { q -> moneys.any { a -> moneys.any { u -> u !== a && u.value * q.value == a.value } } }
     }
 
     private val spacedThousands = Regex("(?<![\\d.,])(\\d{1,3}) (000|[05]00)(?!\\d)")
@@ -69,6 +72,14 @@ object BillParser {
     private val numberLike = Regex("(?i)^[-−–+(]?₫?([\\dOoIl|S][\\dOoIl|Se.,]*?)(k|[đĐd₫]{1,2}|vnd|vnđ)?\\)?$") // The reader often sees one "đ" as "dđ".
     private val grouped = Regex("\\d{1,3}([.,]\\d{3})+([.,]00)?")
     private val percent = Regex("\\d+([.,]\\d+)?\\s*%")
+    private val wholeQuantity = Regex("(?<![\\d.,])(\\d{1,2})[.,]0{1,2}(?=\\s*[x×@])")
+    private val at = Regex("(?<=\\d)\\s*@\\s*(?=\\d)")
+    private val quantityWord = Regex("(?i)\\b(sl|số lượng)\\b\\s*[:.]?\\s*(?=\\d)")
+    // Struck-through prices come out as "35-000đ" or "40.0006ể".
+    private val struckDash = Regex("(?<=\\d)-(?=000[đd₫])")
+    private val struckTail = Regex("(?<=\\d[.,]000)\\d\\p{L}{1,2}(?=\\s|$)")
+    // Dishes that look like money words once the accents are gone.
+    private val lookalike = Regex("giấm|vắt|tổng hợp")
 
     private fun row(cells: List<Cell>): Row {
         val words = mutableListOf<Pair<Int, String>>()
@@ -76,6 +87,11 @@ object BillParser {
         var position = 0
         cells.forEach { cell ->
             val text = cell.line.text.replace(percent, " ")
+                .replace(wholeQuantity, "$1")
+                .replace(at, " x ")
+                .replace(quantityWord, "x ")
+                .replace(struckDash, ".")
+                .replace(struckTail, "")
                 .replace(looseSeparator, "$1")
                 .replace(spacedThousands, "$1$2")
                 .replace(Regex(" x[lI]$"), " x 1")
@@ -83,7 +99,6 @@ object BillParser {
                 // "2x Trà sữa", "x2" and "SL:2" are quantities.
                 .replace(Regex("(?i)(?<![\\p{L}\\d])(\\d{1,2})\\s*[x×](?=\\s|$|\\p{Lu})"), "$1 x ")
                 .replace(Regex("(?i)(?<![\\p{L}\\d])[x×]\\s*(\\d{1,2})(?![\\p{L}\\d.,])"), "x $1")
-                .replace(Regex("(?i)\\b(sl|số lượng)\\s*:\\s*"), "x ")
             val tokens = text.split(Regex("[\\s:=]+")).filter { it.isNotEmpty() }
             tokens.forEachIndexed { i, token ->
                 val alone = tokens.size == 1 && token in listOf("l", "I", "|")
@@ -92,7 +107,7 @@ object BillParser {
                 )
                 when {
                     number != null -> found += position to number
-                    token.lowercase() !in listOf("x", "×", "đ", "₫", "vnd", "vnđ", "-", "|", ".", "·", "•") -> words += position to token
+                    token.lowercase() !in listOf("x", "×", "đg", "dg", "đ", "₫", "vnd", "vnđ", "-", "|", ".", "·", "•") -> words += position to token
                 }
                 position++
             }
@@ -145,7 +160,7 @@ object BillParser {
     private fun words(pattern: String) = Regex("\\b($pattern)\\b")
 
     private val ignored = words("tien mat|khach dua|khach tra|tien thua|tra lai|tien thoi|thoi lai|tong so|so luong mon|tong mon|diem tich|tich diem|tiet kiem")
-    private val subtotal = words("tam tinh|cong tien hang|tien hang|tong tien mon|tong gia mon|gia mon|tien mon|subtotal|sub total|cong tien mon")
+    private val subtotal = words("^cong$|tam tinh|cong tien hang|tien hang|tong tien mon|tong gia mon|gia mon|tien mon|subtotal|sub total|cong tien mon")
     private val finalTotal = words("thanh toan|phai tra|phai thu|grand total")
     private val total = words("tong cong|tong tien|total|tong hoa don|tong don")
     private val weakTotal = words("thanh tien|tong")
@@ -162,14 +177,30 @@ object BillParser {
             "thu ngan|nhan vien|phuc vu boi|cam on|hen gap|quy khach|wifi|pass|password|mat khau|quet ma|qr|website|www|" +
             "khach hang|don hang|ma don|don nhom|dat nhom|chi tiet|phuong|quan \\d+|tp|thanh pho|stk|ngan hang)\\b|" +
             "\\.(com|vn)\\b|^(ban|table)\\b\\s*(so)?\\s*[:#.]?\\s*\\w{0,4}$|^ban\\b.*\\d|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|" +
-            "\\d{1,2}:\\d{2}|^\\d+\\S*\\s.*,|\\b[qp]\\.\\s?\\d"
+            "\\d{1,2}:\\d{2}|^\\d+\\S*\\s.*[a-z]{2}.*,(?!\\d)|\\b[qp]\\.\\s?\\d|\\b(receipt|store \\d+|pos \\d+)\\b"
     )
     private val itemCount = Regex("[(·•-]?\\s*\\d+\\s*(món|mon|phần|phan)\\b\\s*\\)?", RegexOption.IGNORE_CASE)
     private val option = words("size|da|duong|topping|them|it|nhieu|khong|vua|ghi chu|note|mon|shop|quan")
     private val grouping = words("don nhom|dat nhom|group order|nhom")
+    private val inThousands = Regex("\\b(nghin|ngan) dong\\b|\\bdon vi( tinh)?\\s*:?\\s*1[.,]000\\b")
+
+    /** "45" meaning 45.000: said on the bill, or no number on it is large enough to be money. */
+    private fun thousands(rows: List<Row>): List<Row> {
+        val meant = rows.any { inThousands.containsMatchIn(it.folded) } || rows.none { it.moneys.isNotEmpty() } &&
+            rows.any { (total.containsMatchIn(it.label) || weakTotal.containsMatchIn(it.label)) && it.nums.isNotEmpty() }
+        if (!meant) return rows
+        return rows.map { row ->
+            // The first of several numbers is the quantity.
+            val nums = row.nums.mapIndexed { i, n ->
+                if (n.times || i == 0 && row.nums.size > 1 || n.value !in 1..999_999) n
+                else Num(n.value * 1000, true, n.x, n.negative, false)
+            }
+            Row(row.name, nums, row.text, row.height)
+        }
+    }
 
     private fun read(cells: List<List<Cell>>, people: List<Person>): BillDraft {
-        val rows = cells.map(::row)
+        val rows = thousands(cells.map(::row))
         val items = mutableListOf<BillItem>()
         val charges = mutableListOf<BillCharge>()
         val totals = mutableListOf<Pair<Int, Long>>()
@@ -183,6 +214,10 @@ object BillParser {
         var closed = false
         var waiting: ((Long) -> Unit)? = null
         val pending = mutableListOf<String>()
+        // "x2" printed beside a name whose price is on a later row.
+        var pendingQuantity: Long? = null
+        // Items with several of them but one price: that price may be for one.
+        val unitPriced = mutableSetOf<String>()
 
         val counted = rows.any { itemCount.containsMatchIn(it.text) && !total.containsMatchIn(it.label) && it.label.length > 6 }
         val group = counted || rows.any { grouping.containsMatchIn(it.folded) }
@@ -219,6 +254,13 @@ object BillParser {
                 items += last.copy(name = "${last.name} $tail")
             }
             pending.clear()
+            pendingQuantity = null
+        }
+
+        fun requantify(quantity: Long) {
+            val last = items.removeAt(items.lastIndex)
+            items += last.copy(quantity = quantity.toInt())
+            unitPriced += last.id
         }
 
         fun charge(label: String, amount: Long) {
@@ -244,12 +286,13 @@ object BillParser {
                 if (fee.containsMatchIn(row.folded)) vatIncluded = true
                 if (!total.containsMatchIn(label) && !finalTotal.containsMatchIn(label)) return@forEachIndexed
             }
-            if (ignored.containsMatchIn(label)) {
+            if (ignored.containsMatchIn(label) && !row.bought) {
                 pending.clear()
                 return@forEachIndexed
             }
 
             val rank = when {
+                row.bought -> null
                 subtotal.containsMatchIn(label) -> 0
                 label.startsWith("phi ") || discount.containsMatchIn(label) && !finalTotal.containsMatchIn(label) &&
                     !total.containsMatchIn(label) -> null
@@ -259,7 +302,8 @@ object BillParser {
                 else -> null
             }
             if (rank != null) {
-                closed = true
+                // "Phiếu thanh toán" above the list is its heading, not its end.
+                closed = items.isNotEmpty()
                 person = null
                 finishName()
                 val take = { value: Long -> if (rank == 0) subtotalVnd = value else totals += rank to value }
@@ -268,7 +312,7 @@ object BillParser {
             }
 
             val isDiscount = discount.containsMatchIn(label)
-            if (isDiscount || fee.containsMatchIn(label)) {
+            if (!row.bought && (isDiscount || fee.containsMatchIn(label))) {
                 finishName()
                 person = null
                 val name = row.name.trim(' ', ':', '(', ')').ifEmpty { if (isDiscount) "Giảm giá" else "Phụ thu" }
@@ -279,7 +323,7 @@ object BillParser {
                 return@forEachIndexed
             }
 
-            if (noise.containsMatchIn(row.folded)) {
+            if (noise.containsMatchIn(row.folded) && !row.bought) {
                 pending.clear()
                 return@forEachIndexed
             }
@@ -290,38 +334,68 @@ object BillParser {
             }
 
             val letters = row.name.count { it.isLetter() }
+            val marked = row.nums.firstOrNull { it.times }?.value
             if (row.moneys.isEmpty()) {
+                // "Size M • SL 2" under a dish already priced.
+                if (marked != null && option.containsMatchIn(label) && pending.isEmpty() && items.lastOrNull()?.quantity == 1) {
+                    requantify(marked)
+                    return@forEachIndexed
+                }
                 // Text only: a title, the first half of a wrapped name, or an option under an item.
                 if (letters >= 2 && !closed && !row.name.startsWith("-") && !row.name.startsWith("+")) {
                     if (title == null && items.isEmpty() && !hasHeader && index < 4 && row.nums.isEmpty()) title = row
                     pending += row.name
+                    if (marked != null) pendingQuantity = marked
                 }
                 return@forEachIndexed
             }
-            if (closed) return@forEachIndexed
+            if (closed && !row.bought) return@forEachIndexed
 
             val continues = row.name.firstOrNull()?.isLowerCase() == true
+            // Under "Cá viên x2", "Cay vừa 30.000" is how it was ordered, not another dish.
+            val under = pendingQuantity != null && pending.isNotEmpty() && (letters < 2 || option.containsMatchIn(label))
             val held = when {
                 pending.isEmpty() -> ""
+                under -> pending.joinToString(" ")
                 letters < 2 -> if (hasHeader || items.isNotEmpty() || pending.last().first().isLowerCase())
                     pending.takeLast(2).joinToString(" ") else pending.last()
                 continues -> pending.last()
                 else -> ""
             }
             // "đường đen" under the previous item, not the start of this one.
-            if (letters >= 2 && !continues) finishName() else pending.clear()
-            val name = listOf(held, if (letters >= 1) row.name else "").filter { it.isNotEmpty() }.joinToString(" ")
-            if (name.count { it.isLetter() } < 2) return@forEachIndexed
+            val above = pendingQuantity
+            if (letters >= 2 && !continues && !under) finishName() else pending.clear()
+            pendingQuantity = null
+            val name = listOf(held, if (letters >= 1 && !under) row.name else "").filter { it.isNotEmpty() }.joinToString(" ")
+            if (name.count { it.isLetter() } < 2) {
+                // "SL 2 ĐG 55.000" under a dish that already got its 110.000.
+                val last = items.lastOrNull()
+                if (marked != null && last?.quantity == 1 && row.moneys.any { it.value * marked == last.amountVnd }) {
+                    items[items.lastIndex] = last.copy(quantity = marked.toInt())
+                }
+                return@forEachIndexed
+            }
             if (title?.name?.let { it in name } == true) title = null
 
-            item(row, name, numbered, amountColumn)?.let {
-                items += it.copy(id = "item-${items.size + 1}", personName = person)
+            item(row, name, numbered, amountColumn, above)?.let { (item, unit) ->
+                val id = "item-${items.size + 1}"
+                items += item.copy(id = id, personName = person, reviewReason = item.reviewReason ?: "Xem lại giá".takeIf { closed })
+                if (unit) unitPriced += id
             }
         }
 
         val stated = totals.maxOfOrNull { it.first }?.let { best -> totals.last { it.first == best }.second }
             ?: subtotalVnd.takeIf { charges.isEmpty() }
-        val sum = items.sumOf { it.amountVnd } + charges.sumOf { it.amountVnd }
+        var sum = items.sumOf { it.amountVnd } + charges.sumOf { it.amountVnd }
+        if (stated != null && stated != sum) {
+            // Take those prices as each only when that alone makes the bill add up to what was paid.
+            val doubtful = items.filter { it.id in unitPriced && it.quantity > 1 }
+            fun more(item: BillItem) = item.amountVnd * (item.quantity - 1)
+            val fit = doubtful.singleOrNull { sum + more(it) == stated }?.let(::listOf)
+                ?: doubtful.takeIf { sum + it.sumOf(::more) == stated }.orEmpty()
+            fit.forEach { items[items.indexOf(it)] = it.copy(amountVnd = it.amountVnd * it.quantity, reviewReason = null) }
+            sum += fit.sumOf(::more)
+        }
         // Printed VAT that the total already contains must not be added a second time.
         val tax = charges.filter { words("vat|thue|gtgt").containsMatchIn(foldName(it.label)) }
         if (tax.isNotEmpty() && (stated != null && stated != sum && stated == sum - tax.sumOf { it.amountVnd } ||
@@ -330,7 +404,8 @@ object BillParser {
         return BillDraft(items, charges, stated, title?.name?.let(::calm))
     }
 
-    private fun item(row: Row, name: String, numbered: Boolean, amountColumn: Double?): BillItem? {
+    /** The item, and whether its only price might be for one of several. */
+    private fun item(row: Row, name: String, numbered: Boolean, amountColumn: Double?, above: Long?): Pair<BillItem, Boolean>? {
         val moneys = row.moneys.filter { it.value > 0 }
         if (moneys.isEmpty()) return null
         var small = row.nums.filter { !it.money && it.value in 1..99 }
@@ -338,6 +413,7 @@ object BillParser {
         var reason: String? = null
         var quantity = 1L
         var amount: Long? = null
+        var unit = false
 
         // Quantity × unit price = amount picks the right numbers whatever the column order.
         for (q in small.sortedByDescending { it.times }) {
@@ -350,27 +426,31 @@ object BillParser {
         }
         if (amount == null) {
             val marked = small.firstOrNull { it.times }
-            val count = marked ?: small.lastOrNull()
+            val count = marked?.value ?: above ?: small.lastOrNull()?.value
             val column = amountColumn?.let { x -> moneys.minBy { abs(it.x - x) } } ?: moneys.last()
             if (moneys.size == 1) {
-                quantity = count?.value ?: 1
+                quantity = count ?: 1
                 // "2 x 45.000" with no line total printed: the only price is the unit price.
-                amount = if (marked != null && row.text.contains(Regex("(?i)\\d\\s*[x×]\\s*\\d{1,3}[.,k ]")))
-                    moneys[0].value * quantity else moneys[0].value
+                val each = marked != null && row.text.contains(Regex("(?i)\\d\\s*[x×@]\\s*\\d{1,3}[.,k ]"))
+                amount = if (each) moneys[0].value * quantity else moneys[0].value
+                unit = !each
             } else {
                 val low = moneys.minOf { it.value }
                 val high = moneys.maxOf { it.value }
-                if (count == null && high % low == 0L && high / low <= 50) {
+                // Equal unit price and total mean one. A lone number on a numbered list may be the row number.
+                if (high == low || (count == null || numbered && small.size == 1) && high % low == 0L && high / low <= 50) {
                     quantity = high / low
                     amount = high
                 } else {
-                    quantity = count?.value ?: 1
+                    quantity = count ?: 1
                     amount = column.value
                     reason = "Số lượng và giá không khớp"
+                    // "x2" above a struck-through price and the real one: still the price of one.
+                    unit = above != null
                 }
             }
         }
-        return BillItem("", name, quantity.toInt(), amount, reviewReason = reason)
+        return BillItem("", name, quantity.toInt(), amount, reviewReason = reason) to unit
     }
 
     /** Shop names are printed in capitals, which is also where the recogniser drops marks as loose rings. */
