@@ -952,3 +952,382 @@
 > Hiền: 45k
 > Trâm: đã ck 30k
 = Hiền 45000 | Trâm 30000 paid
+
+# ---- thêm: nhiều món sau dấu hai chấm, danh sách người tham gia, giá mỗi suất, giảm giá, biệt danh chưa lưu ----
+# saved: Nam, Hà, Dũng, Trang
+> Nam ăn 2 bát phở 90k
+= Nam 90000
+
+> Hà uống 1 trà đào 35k, Trang uống 1 bạc xỉu 29k
+= Hà 35000 | Trang 29000
+
+> Dũng gọi thêm khoai 20k nha
+= Dũng 20000
+
+> Nam ăn 1 tô bún 45k
+> Hà ăn 2 cái bánh bao 30k
+= Nam 45000 | Hà 30000
+
+> Trang gọi 2 ly nước mía 24k
+= Trang 24000
+
+> Nam: cơm 45k, canh 10k, trà đá 3k
+= Nam 45000 | Nam 10000 | Nam 3000
+
+> Hà: bún đậu 40k, nem 15k
+> Dũng: cơm rang 35k, nước 10k
+= Hà 40000 | Hà 15000 | Dũng 35000 | Dũng 10000
+
+> Thuê sân 600k. Đi: Nam, Hà, Dũng, Trang
+= total 600000 | Nam 150000 | Hà 150000 | Dũng 150000 | Trang 150000
+
+> tiền phòng 3tr6
+> 3 người Nam Hà Dũng
+= total 3600000 | Nam 1200000 | Hà 1200000 | Dũng 1200000
+
+> Nam với Hà chung nhau 1 lẩu 260k
+= total 260000 | Nam 130000 | Hà 130000
+
+> 3 suất cơm 35k/suất: Nam, Hà, Dũng
+= Nam 35000 | Hà 35000 | Dũng 35000
+
+> Trang 99k giảm 20k còn 79k
+= Trang 79000
+
+> tổng 512k giảm 12k còn 500k, Nam Hà Dũng Trang chia 4
+= total 500000 | Nam 125000 | Hà 125000 | Dũng 125000 | Trang 125000
+
+> bchau 40k, tuannn 35k
+= bchau 40000 | tuannn 35000
+
+> chị Ba 40k, em út 30k
+= Ba 40000 | út 30000
+
+> Hội trưởng 50k, Nam 50k
+= Hội trưởng 50000 | Nam 50000
+
+> Mua bánh 200k chia Nam Hà
+= total 200000 | Nam 100000 | Hà 100000
+
+> Đặt bàn 500k
+= total 500000
+
+> à nhầm, Nam 50k chứ không phải 45k
+= Nam 50000
+
+> Hát karaoke 400k chia đều Nam, Hà, Dũng, Trang trừ Trang
+= total 400000 | Nam 133334 | Hà 133333 | Dũng 133333
+
+> Tiền điện 300k, Nam Hà Dũng chia, Trang không ở nên thôi
+= total 300000 | Nam 100000 | Hà 100000 | Dũng 100000
+
+> nam 45k ha 30k dung 25k nha mng
+= Nam 45000 | Hà 30000 | Dũng 25000
+
+> mn ck cho t nhé: nam 55k, trang 40k 🥲🥲
+= Nam 55000 | Trang 40000
+
+> @Trang cậu nợ tớ 70k nhaaa 😘
+= Trang 70000
+
+> Nam 60k, Hà 60k. ck vào 0987654321 MB nha
+= Nam 60000 | Hà 60000
+
+> Momo 0912345678: Dũng 25k
+= Dũng 25000
+
+> Bill ngày 20/12 lúc 19h: Nam 120k, Trang 80k
+= Nam 120000 | Trang 80000
+
+> [ ] Nam 30k
+> [x] Hà 30k
+= Nam 30000 | Hà 30000 | Hà 30000 paid
+
+> Dũng bốn mươi lăm nghìn
+= Dũng 45000
+
+> Nam một trăm rưỡi, Hà hai trăm hai
+= Nam 150000 | Hà 220000
+
+> Trang ba mươi lăm k
+= Trang 35000
+
+> Nam 30k tiền gửi xe với 50k tiền xăng
+= Nam 30000 | Nam 50000
+
+> Hà 2 khoản: 45k và 20k
+= Hà 45000 | Hà 20000
+
+> Nam trả rồi, Hà còn 40k
+= Hà 40000 left | ask
+
+> Nam 50k (trả rồi)
+= Nam 50000 | Nam 50000 paid
+
+> Dũng đưa tiền mặt 100k rồi
+= Dũng 100000 paid
+
+> t ứng 320k tiền nướng, chia đều Nam Hà Dũng với t
+= total 320000 | Nam 80000 | Hà 80000 | Dũng 80000
+
+> Nam bao cả nhà, khỏi trả nhé
+= none
+
+> tối nay ai đi ăn không
+= none
+
+> quán ở số 15 ngõ 82, 7h30 nhé
+= none
+
+> ship 30k chia 3 Nam Hà Dũng
+= total 30000 | Nam 10000 | Hà 10000 | Dũng 10000
+
+> mỗi đứa 45k nhé: Nam + Hà + Trang
+= Nam 45000 | Hà 45000 | Trang 45000
+
+> Nam Hà Dũng mỗi người 2 lon bia 15k/lon
+= Nam 30000 | Hà 30000 | Dũng 30000
+
+# saved: Quân, Thảo, Bình, Ngọc Anh
+> Quân ăn bánh mì 25k uống cafe 20k
+= Quân 25000 | Quân 20000
+
+> Thảo lấy 3 hộp sữa chua 36k
+= Thảo 36000
+
+> Bình mua 5 vé 450k
+= Bình 450000
+
+> quân 1 suất 55k thảo 2 suất 110k
+= Quân 55000 | Thảo 110000
+
+> Ngọc Anh: trà sữa 45k; bánh flan 12k
+= Ngọc Anh 45000 | Ngọc Anh 12000
+
+> Quân:
+> - lẩu 150k
+> - nước 30k
+> Thảo:
+> - lẩu 150k
+= Quân 150000 | Quân 30000 | Thảo 150000
+
+> Tiền net 90k
+> Đi gồm Quân, Thảo, Bình
+= total 90000 | Quân 30000 | Thảo 30000 | Bình 30000
+
+> Sinh nhật hết 1tr2, chia đều: Quân, Thảo, Bình, Ngọc Anh
+= total 1200000 | Quân 300000 | Thảo 300000 | Bình 300000 | Ngọc Anh 300000
+
+> buffet 4 người 1tr1: Quân Thảo Bình Ngọc Anh
+= total 1100000 | Quân 275000 | Thảo 275000 | Bình 275000 | Ngọc Anh 275000
+
+> 4 vé xem phim 90k/vé: Quân, Thảo, Bình, Ngọc Anh
+= Quân 90000 | Thảo 90000 | Bình 90000 | Ngọc Anh 90000
+
+> Quân 120k giảm 10% còn 108k
+= Quân 108000
+
+> bill 300k voucher 50k còn 250k, Quân với Thảo chia đôi
+= total 250000 | Quân 125000 | Thảo 125000
+
+> cu Tí 20k, bé Na 15k
+= Tí 20000 | Na 15000
+
+> thầy Hùng 100k
+= Hùng 100000
+
+> Gọi đồ ăn hết 230k
+= total 230000
+
+> Đổ xăng 100k, Quân Bình chia đôi
+= total 100000 | Quân 50000 | Bình 50000
+
+> Quán Ốc Cô Ba hết 450k, Quân Thảo Bình chia
+= total 450000 | Quân 150000 | Thảo 150000 | Bình 150000
+
+> sửa lại: Bình 65k nha, ko phải 56k
+= Bình 65000
+
+> Quân 40k, Thảo 40k, Bình ko ăn nên ko tính
+= Quân 40000 | Thảo 40000
+
+> qanh 30k thui, thao 45k
+= qanh 30000 | Thảo 45000
+
+> binh ck t 50k r nha
+= Bình 50000 paid
+
+> quân nợ t 200k từ hôm 3/12
+= Quân 200000
+
+> Thảo còn thiếu 15k hôm trước + 40k hôm nay
+= Thảo 15000 left | Thảo 40000 left
+
+> Ngọc Anh 2 cốc trà chanh 30k
+= ask
+
+> Bình 3 que kem 10k/que
+= Bình 30000
+
+> Quân và Thảo, mỗi người 1 phần cơm 40k
+= Quân 40000 | Thảo 40000
+
+> Quân 35k 🍜
+> Thảo 30k 🧋
+= Quân 35000 | Thảo 30000
+
+> quân hai lăm cành, thảo ba chục cành
+= Quân 25000 | Thảo 30000
+
+> Bình 1 xị rưỡi
+= Bình 150000
+
+> Quân 5 lít, Thảo 2 lít rưỡi
+= ask
+
+> nước 10k/chai, Quân 2 chai, Bình 3 chai
+= Quân 20000 | Bình 30000
+
+> Tất cả 280k, Quân trả 100k rồi còn lại Thảo
+= total 280000 | Quân 100000 paid | ask
+
+> Góp quỹ mỗi người 200k nha Quân Thảo Bình
+= Quân 200000 | Thảo 200000 | Bình 200000
+
+> Anh em đóng 100k/người tiền sân nhé
+= ask
+
+> Vé gửi xe 5k x 4 = 20k
+= total 20000 | ask
+
+> Quân 50k (cơm 35k + nước 15k)
+= Quân 50000
+
+> Thảo: 45.000 ₫, Bình: 1.200k
+= Thảo 45000 | Bình 1200000
+
+> chốt sổ: quân -30k, thảo -45k
+= Quân 30000 | Thảo 45000
+
+# saved: Sơn, Mai, Phát, Linh
+> Sơn ăn 2 đĩa cơm tấm 80k
+= Sơn 80000
+
+> Mai uống 1 sinh tố bơ 40k, Phát uống 1 nâu đá 22k
+= Mai 40000 | Phát 22000
+
+> Linh: bánh canh 38k, chả thêm 8k, trà tắc 12k
+= Linh 38000 | Linh 8000 | Linh 12000
+
+> Sơn: lẩu 200k, bia 60k
+> Mai: lẩu 200k
+= Sơn 200000 | Sơn 60000 | Mai 200000
+
+> Thuê xe 800k. Đi gồm: Sơn, Mai, Phát, Linh
+= total 800000 | Sơn 200000 | Mai 200000 | Phát 200000 | Linh 200000
+
+> Vé vào cổng 450k, 3 người: Sơn Mai Phát
+= total 450000 | Sơn 150000 | Mai 150000 | Phát 150000
+
+> Sơn với Linh ăn chung 1 nồi lẩu 320k
+= total 320000 | Sơn 160000 | Linh 160000
+
+> 3 phần gà 45k/phần: Mai, Phát, Linh
+= Mai 45000 | Phát 45000 | Linh 45000
+
+> Phát 150k giảm 30k còn 120k nha
+= Phát 120000
+
+> hết 650k được giảm 50k còn 600k, Sơn Mai Phát Linh chia đều
+= total 600000 | Sơn 150000 | Mai 150000 | Phát 150000 | Linh 150000
+
+> hzung 45k, mnhu 30k
+= hzung 45000 | mnhu 30000
+
+> chị Tư 25k, em Bin 40k
+= Tư 25000 | Bin 40000
+
+> Tổ trưởng 100k, Sơn 100k
+= Tổ trưởng 100000 | Sơn 100000
+
+> Đặt sân 500k chia Sơn Mai Phát Linh
+= total 500000 | Sơn 125000 | Mai 125000 | Phát 125000 | Linh 125000
+
+> nhầm, Mai 70k chứ ko phải 75k
+= Mai 70000
+
+> Tiền bánh sinh nhật 360k chia đều Sơn, Mai, Phát, Linh, trừ Linh
+= total 360000 | Sơn 120000 | Mai 120000 | Phát 120000
+
+> son 35k mai 40k phat 45k 😅
+= Sơn 35000 | Mai 40000 | Phát 45000
+
+> @Linh còn nợ mình 90k đó nha
+= Linh 90000 left
+
+> Gửi vào 0901234567 giúp t: Sơn 65k, Mai 55k
+= Sơn 65000 | Mai 55000
+
+> Ngày 15/1: Phát 2 cốc bia 30k
+= ask
+
+> Linh sáu mươi nghìn, Mai tám chục
+= Linh 60000 | Mai 80000
+
+> Sơn hai trăm rưỡi
+= Sơn 250000
+
+> Phát chuyển rồi nha, 100k
+= Phát 100000 paid
+
+> Mai đưa t 50k rồi
+= Mai 50000 paid
+
+> Sơn 40k đã trả, Linh 40k chưa trả
+= Sơn 40000 | Sơn 40000 paid | Linh 40000
+
+> Phát: 30k + 25k
+= Phát 30000 | Phát 25000
+
+> Linh mua 3 ly chè 45k
+= Linh 45000
+
+> Mai ăn 3 suất bún 50k
+= ask
+
+> mỗi đứa góp 150k: Sơn Mai Phát
+= Sơn 150000 | Mai 150000 | Phát 150000
+
+> Cả lũ ăn hết 900k
+= total 900000
+
+> nước ngọt 8k/lon, Sơn 3 lon, Mai 2 lon
+= Sơn 24000 | Mai 16000
+
+> [v] Sơn 20k
+> [ ] Mai 20k
+= Sơn 20000 | Sơn 20000 paid | Mai 20000
+
+> Linh 75k (phở 60k + quẩy 15k)
+= Linh 75000
+
+> Sơn 1.500k tiền phòng
+= Sơn 1500000
+
+> đổ xăng 150k, Phát với Sơn cưa đôi
+= total 150000 | Phát 75000 | Sơn 75000
+
+> Mai 2 lít
+= ask
+
+> tối mai 8h ở quán cũ nhé
+= none
+
+> Sơn bao bữa này nha
+= none
+
+> Linh không đi nên thôi, Mai 60k
+= Mai 60000
+
+> Phát 45k nha, ck Vietcombank 1234567890
+= Phát 45000

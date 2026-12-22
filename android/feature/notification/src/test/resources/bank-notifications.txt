@@ -1,0 +1,392 @@
+# Thông báo ngân hàng kèm đáp án. "@ tên ngân hàng | tiêu đề" mở một mẫu, "> " là nội dung.
+# "= số tiền | người gửi | nội dung phải còn | mã giao dịch | đuôi tài khoản" ("-" là không có, "?" là không xét)
+# hoặc "= ignore": không được tính là tiền về.
+# Mẫu viết theo cách ghi công khai của từng ngân hàng; tên, số tài khoản, số tiền đều bịa.
+
+@ Vietcombank | Thông báo VCB
+> Số dư TK VCB 0011001234567 +50,000 VND lúc 12-12-2026 09:15:02. Số dư 1,250,000 VND. Ref MBVCB.8123456789.HUY TRA TIEN TRA SUA.CT tu 0123456789 NGUYEN VAN HUY toi 0011001234567 TRAN THI B.
+= 50000 | NGUYEN VAN HUY | HUY TRA TIEN TRA SUA | MBVCB.8123456789 | 4567
+
+@ Vietcombank | VCB
+> SD TK 0071xxxx123 +1.250.000VND luc 02-10-2026 19:42. SD 8.430.500VND. Ref MBVCB.123456.NGUYEN VAN AN chuyen tien.CT tu 9704 NGUYEN VAN AN toi 0071 LE B
+= 1250000 | NGUYEN VAN AN | chuyen tien | MBVCB.123456 | x123
+
+@ Vietcombank | Biến động số dư
+> Số dư TK VCB 1017654321 +35,000 VND lúc 01-12-2026 12:00:00. Số dư 500,000 VND. Ref 020097040512011200002026ab12.IBFT MINH com trua
+= 35000 | MINH | com trua | ? | 4321
+
+@ Techcombank | Thông báo biến động số dư
+> Tài khoản: 19031234567890
+> Số tiền GD: +200,000
+> Số dư: 3,450,000
+> Nội dung GD: PHAM THI LAN chuyen tien
+= 200000 | PHAM THI LAN | chuyen tien | - | 7890
+
+@ Techcombank | + VND 120,000
+> Tài khoản thanh toán 1903xxxx7890. Số dư VND 2,000,000. LE VAN DUNG ck tien lau FT26345123456789
+= 120000 | LE VAN DUNG | tien lau | FT26345123456789 | 7890
+
+@ Techcombank | Biến động số dư
+> TK 19031234567890 So tien GD:+55,000 So du:1,055,000 ND:HUY CK TIEN COM FT26350998877665
+= 55000 | HUY | TIEN COM | FT26350998877665 | 7890
+
+@ MB Bank | Thông báo biến động số dư
+> TK 09xxx789|GD: +100,000VND 20/12/26 19:05|SD: 1,200,000VND|TU: NGUYEN THI MAI - 0123456789|ND: tien com trua
+= 100000 | NGUYEN THI MAI | tien com trua | - | x789
+
+@ MB Bank | MB Bank
+> GD: +45,000VND 21/12/26 08:00 | SD: 945,000VND | TK: 0987xxx321 | ND: TRAN VAN BINH chuyen tien- Ma GD ACSP/ ab123456
+= 45000 | TRAN VAN BINH | chuyen tien | ? | 321
+
+@ MB Bank | Thông báo biến động số dư
+> TK 0123xxx456|GD: +2,500,000VND 05/12/26 10:11|SD: 3,000,000VND|ND: CN7K2P-FT26339012345678
+= 2500000 | - | CN7K2P | FT26339012345678 | x456
+
+@ BIDV | BIDV SmartBanking
+> Thời gian giao dịch: 12:30 20/12/2026
+> Tài khoản thanh toán: 2151xxxx999
+> Số tiền GD: +75,000 VND
+> Số dư cuối: 1,075,000 VND
+> Nội dung giao dịch: DO THI HOA chuyen khoan
+= 75000 | DO THI HOA | chuyen khoan | - | x999
+
+@ BIDV | BIDV
+> TK2151xxx999 tai BIDV +500,000VND vao 09:00 01/12/2026. So du:2,500,000VND. ND: TKThe :0123456789, tai VCB. VU MINH TUAN chuyen tien -CTLNHIDI000012345
+= 500000 | VU MINH TUAN | chuyen tien | ? | x999
+
+@ BIDV | Thông báo BIDV
+> TK 215xx888 +30,000 VND. ND: REM Tfr Ac:0071000123 O@L_020097_HA tra tien nuoc.CN7K2P.
+= 30000 | - | CN7K2P | ? | x888
+
+@ ACB | ACB ONE
+> ACB: TK 6529871(VND) + 2,000 luc 22:19 01/12/2026. So du 74,611. GD: 159677377228-NGUYEN DUY KHOA chuyen tien
+= 2000 | NGUYEN DUY KHOA | chuyen tien | ? | 9871
+
+@ ACB | ACB
+> ACB: TK 123456789(VND) + 150,000 luc 08:05 02/12/2026. So du 1,150,000. GD: HOANG THI YEN CHUYEN KHOAN-021222-08:05:11 456789
+= 150000 | HOANG THI YEN | CHUYEN KHOAN | ? | 6789
+
+@ ACB | ACB ONE
+> Tài khoản 123456789 vừa tăng 90,000 VND vào 02/12/2026. Số dư mới nhất là 1,240,000 VND. Nội dung GD: BUI QUANG VINH tra no
+= 90000 | BUI QUANG VINH | tra no | - | 6789
+
+@ VPBank | VPBank NEO
+> Tài khoản 123456789 vừa tăng 250,000 VND. Số dư hiện tại: 1,000,000 VND. Nội dung: DANG VAN LONG chuyen tien FT26351123456789
+= 250000 | DANG VAN LONG | chuyen tien | FT26351123456789 | 6789
+
+@ VPBank | VPBank
+> TK 1234xxxx|PS: +60,000VND|SD: 660,000VND|20/12/26 21:00|ND: LY THI NA ck tien tra sua
+= 60000 | LY THI NA | tien tra sua | - | ?
+
+@ VietinBank | VietinBank iPay
+> Thời gian: 11/11/2026 14:00
+> Tài khoản: 108866661048
+> Giao dịch: +2,000 VND
+> Số dư hiện tại: 1,693,173 VND
+> Nội dung: CT DEN:612345678901 NGUYEN VAN HUY chuyen tien
+= 2000 | NGUYEN VAN HUY | chuyen tien | ? | 1048
+
+@ VietinBank | Biến động số dư
+> Tin biến động số dư VietinBank:11/11/2026 14:00 TK:1048 GD:+85,000 VND SDC:1,693,173 VND ND:CT DEN:612345 MAI ANH TUAN tra tien; tai iPay
+= 85000 | MAI ANH TUAN | tra tien | ? | 1048
+
+@ Agribank | Agribank
+> Agribank: 10:30 15/12 TK 3200205123456: +300,000 VND (TRAN THI THU chuyen tien). SD: 1,300,000 VND.
+= 300000 | TRAN THI THU | chuyen tien | - | 3456
+
+@ Agribank | Thông báo
+> Agribank: 18:00 16/12 TK 3200205123456: +20,000 VND (SHGD:10000123.DD:261216.BO:LE VAN TAM.RemitDetails:tien gui xe). SD: 320,000 VND.
+= 20000 | LE VAN TAM | tien gui xe | ? | 3456
+
+@ TPBank | TPBank Mobile
+> (TPBank): 21/12/26;11:45
+> TK: xxxx1234
+> PS:+120.000VND
+> SD: 2.120.000VND
+> SD KHA DUNG: 2.120.000VND
+> ND: PHAN VAN DUC chuyen tien an trua
+= 120000 | PHAN VAN DUC | chuyen tien an trua | - | 1234
+
+@ TPBank | TPBank
+> TK xxxx5678 PS: +40,000 VND luc 07:30 SD: 540,000 VND ND: 0987654321 Toan tra tien ca phe CN7K2P
+= 40000 | Toan | tra tien ca phe CN7K2P | - | 5678
+
+@ VIB | MyVIB
+> Giao dịch: +175,000 VND
+> Tài khoản: xxx4567
+> Số dư: 900,000 VND
+> Nội dung: TRINH VAN KHAI chuyen tien
+= 175000 | TRINH VAN KHAI | chuyen tien | - | 4567
+
+@ VIB | VIB
+> TK xxx4567 vua tang 80,000 VND luc 12:12. So du 980,000 VND. ND: tien xem phim
+= 80000 | - | tien xem phim | - | 4567
+
+@ Sacombank | Sacombank Pay
+> Sacombank 20/12/2026 13:00
+> TK: 0601xxxx5555
+> PS: +220,000 VND
+> So du kha dung: 1,220,000 VND
+> LH: HO THI KIM chuyen khoan
+= 220000 | HO THI KIM | chuyen khoan | - | 5555
+
+@ Sacombank | Thông báo giao dịch
+> TK 060123455555 PS:+95,000VND luc 14:00 So du kha dung: 1,315,000VND. ND: IBFT CAO VAN SON tra tien banh
+= 95000 | CAO VAN SON | tra tien banh | - | 5555
+
+@ MSB | MSB mBank
+> TK: 0312xxxx678 | GD: +66,000 VND | SD: 766,000 VND | ND: LUU THI HA chuyen tien
+= 66000 | LUU THI HA | chuyen tien | - | x678
+
+@ MSB | Biến động số dư
+> Tai khoan 03121234678 ghi co 110,000 VND. So du 876,000 VND. Noi dung: HUY CK TIEN COM
+= 110000 | HUY | TIEN COM | - | 4678
+
+@ SHB | SHB SAHA
+> SHB: TK 1001234567 +48,000 VND luc 16:20 20/12. SD 548,000 VND. ND: NGO VAN PHU thanh toan
+= 48000 | NGO VAN PHU | thanh toan | - | 4567
+
+@ HDBank | HDBank
+> Biến động số dư: TK 0689xxxx2345 +130,000VND. Số dư: 1,130,000VND. Nội dung: DINH THI NGOC chuyen khoan tien phong
+= 130000 | DINH THI NGOC | tien phong | - | 2345
+
+@ OCB | OCB OMNI
+> Tài khoản 0041xxxx6789 đã nhận +57,000 VND. Số dư khả dụng 157,000 VND. Nội dung: TA VAN HAI ck
+= 57000 | TA VAN HAI | ? | - | 6789
+
+@ SeABank | SeAMobile
+> TK 000012345678 (+) 72,000 VND luc 10:00 21/12. So du 172,000 VND. ND: LAM THI OANH chuyen tien
+= 72000 | LAM THI OANH | chuyen tien | - | 5678
+
+@ Eximbank | Eximbank EDigi
+> Tài khoản 1000xxxx4321 ghi có +310,000 VND lúc 09:09. Số dư 410,000 VND. Diễn giải: KIEU VAN MANH tra tien san
+= 310000 | KIEU VAN MANH | tra tien san | - | 4321
+
+@ LPBank | LPBank
+> TK xxx2468 +26,000VND, SD 526,000VND. Noi dung: MAC THI THUY chuyen tien
+= 26000 | MAC THI THUY | chuyen tien | - | 2468
+
+@ Nam A Bank | Open Banking
+> Tai khoan 7001xxxx1357 (VND) +44,000. So du 144,000. ND: QUACH VAN NAM gui tien
+= 44000 | QUACH VAN NAM | gui tien | - | 1357
+
+@ Cake | Cake by VPBank
+> Tài khoản thanh toán của bạn vừa nhận +99,000đ từ NGUYEN THI HANG. Lời nhắn: tien bun dau
+= 99000 | NGUYEN THI HANG | tien bun dau | - | -
+
+@ Timo | Timo Digital Bank
+> Tài khoản Spend Account vừa tăng 140,000 VND vào 20/12/2026 15:00. Số dư hiện tại: 640,000 VND. Mô tả: VO VAN KIET chuyen tien.
+= 140000 | VO VAN KIET | chuyen tien | - | -
+
+@ MoMo | Nhận tiền thành công
+> Bạn vừa nhận được 50.000đ từ Nguyễn Văn An. Lời nhắn: tiền trà sữa
+= 50000 | Nguyễn Văn An | tiền trà sữa | - | -
+
+@ MoMo | Bạn đã nhận 1.250.000đ từ NGUYEN VAN A
+> Lời nhắn: tra no. Số dư ví: 2.000.000đ
+= 1250000 | NGUYEN VAN A | tra no | - | -
+
+@ Zalopay | Nhận tiền thành công
+> Bạn đã nhận 35.000đ từ Trần Thị Bé qua Zalopay. Lời nhắn: ck com
+= 35000 | Trần Thị Bé | ck com | - | -
+
+@ Viettel Money | Viettel Money
+> Quý khách đã nhận 500,000 VND từ thuê bao 0987654321 (LE VAN CUONG). Nội dung: tra tien. Mã GD: 123456789. Số dư: 700,000 VND
+= 500000 | LE VAN CUONG | tra tien | 123456789 | -
+
+@ ShopeePay | Ví ShopeePay
+> Bạn nhận được ₫25.000 từ Hoàng Mai. Lời nhắn: tiền kem
+= 25000 | Hoàng Mai | tiền kem | - | -
+
+# ---- không được tính là tiền về ----
+
+@ Vietcombank | Thông báo VCB
+> Số dư TK VCB 0011001234567 -120,000 VND lúc 12-12-2026 09:15:02. Số dư 1,130,000 VND. Ref MBVCB.1.TRAN THI B chuyen tien
+= ignore
+
+@ Vietcombank | VCB Digibank
+> Quý khách đang chuyển +500,000 VND. Mã OTP là 123456. Tuyệt đối không chia sẻ.
+= ignore
+
+@ Techcombank | Techcombank
+> Tài khoản: 19031234567890 Số tiền GD: -200,000 Số dư: 3,250,000 Nội dung GD: nhan tien ho
+= ignore
+
+@ Techcombank | Ưu đãi
+> Nhận ngay 100,000 VND khi mở thẻ tín dụng hôm nay.
+= ignore
+
+@ MB Bank | Thông báo
+> Số dư tài khoản 0123xxx456 lúc 08:00 là 1,200,000 VND.
+= ignore
+
+@ MB Bank | Thông báo biến động số dư
+> TK 09xxx789|GD: -100,000VND 20/12/26 19:05|SD: 1,100,000VND|ND: nhan tien com
+= ignore
+
+@ BIDV | BIDV
+> Giao dịch chuyển tiền 500,000 VND đến TK 0123 KHÔNG thành công. Quý khách vui lòng thử lại.
+= ignore
+
+@ BIDV | BIDV
+> Lệnh chuyển tiền định kỳ 1,000,000 VND sẽ được thực hiện vào ngày 25/12.
+= ignore
+
+@ ACB | ACB
+> ACB: TK 123456789(VND) - 150,000 luc 08:05 02/12/2026. So du 1,000,000. GD: nhan hang
+= ignore
+
+@ VPBank | VPBank
+> Khoản vay 20,000,000 VND đã được phê duyệt cho bạn. Nhận tiền ngay trong 5 phút!
+= ignore
+
+@ VPBank | Thẻ tín dụng
+> Thẻ 4221xx1234 vừa thanh toán 350,000 VND tại SHOPEE. Hạn mức còn lại 9,650,000 VND.
+= ignore
+
+@ VietinBank | VietinBank
+> Thẻ tín dụng của quý khách đã đến hạn. Dư nợ 3,400,000 VND, thanh toán tối thiểu 170,000 VND trước 25/12.
+= ignore
+
+@ Agribank | Agribank
+> Agribank: 10:30 15/12 TK 3200205123456: -11,000 VND (Phi SMS thang 12). SD: 1,289,000 VND.
+= ignore
+
+@ TPBank | TPBank
+> TPBank: The TD 4512****1234 Du no: 3,400,000 VND. Ngay den han TT: 25/12/2026
+= ignore
+
+@ TPBank | TPBank
+> Hoàn tiền đến 500.000đ khi thanh toán bằng thẻ TPBank cuối tuần này.
+= ignore
+
+@ VIB | VIB
+> Mã xác thực giao dịch 2,000,000 VND của quý khách: 998877.
+= ignore
+
+@ Sacombank | Sacombank
+> Lãi suất tiết kiệm lên đến 6%/năm. Gửi từ 1,000,000 VND nhận quà.
+= ignore
+
+@ MSB | MSB
+> Yêu cầu hoàn tiền 200,000 VND của quý khách đang được xử lý.
+= ignore
+
+@ HDBank | HDBank
+> Khoản vay đến hạn: số tiền cần trả 1,200,000 VND vào 28/12. Vui lòng nộp tiền vào tài khoản.
+= ignore
+
+@ Cake | Cake
+> Chúc mừng! Bạn có cơ hội nhận 1.000.000đ khi giới thiệu bạn bè.
+= ignore
+
+@ Timo | Timo
+> Tài khoản Spend Account vừa giảm 140,000 VND vào 20/12/2026. Số dư hiện tại: 500,000 VND. Mô tả: nhan tien thue.
+= ignore
+
+@ MoMo | Thanh toán thành công
+> Thanh toán thành công 89.000đ cho Highlands Coffee. Số dư ví: 100.000đ
+= ignore
+
+@ MoMo | Chuyển tiền thành công
+> Bạn đã chuyển 55.000đ đến TRAN B. Lời nhắn: tien tra
+= ignore
+
+@ MoMo | Nhắc chuyển tiền
+> Nguyễn Văn An nhắc bạn chuyển 50.000đ. Lời nhắn: tiền trà sữa
+= ignore
+
+@ MoMo | Ví Trả Sau
+> Bạn được cấp hạn mức 5.000.000đ. Kích hoạt để nhận ngay.
+= ignore
+
+@ Zalopay | Nạp tiền
+> Nạp tiền thất bại. 100.000đ chưa được cộng vào ví.
+= ignore
+
+@ Zalopay | Quà tặng
+> Bạn nhận được voucher 50.000đ cho đơn từ 100.000đ.
+= ignore
+
+@ Viettel Money | Viettel Money
+> Quý khách đã nạp 50,000 VND cho thuê bao 0987654321. Số dư: 650,000 VND
+= ignore
+
+@ ShopeePay | Ví ShopeePay
+> Bạn đã rút ₫200.000 về ngân hàng thành công.
+= ignore
+
+@ SHB | SHB
+> SHB: Quy khach dang ky thanh cong dich vu. Phi 8,800 VND/thang.
+= ignore
+
+@ Vietcombank | Thông báo VCB
+> Số dư TK VCB 1023456789 +68,000 VND lúc 20-01-2027 18:05:00. Số dư 912,000 VND. Ref MBVCB.99887766.PHUNG VAN KHOA chuyen tien.CT tu 0451000 PHUNG VAN KHOA toi 1023456789 DO B
+= 68000 | PHUNG VAN KHOA | chuyen tien | MBVCB.99887766 | 6789
+
+@ Techcombank | + VND 45,000
+> Tài khoản thanh toán 1903xxxx1111. Số dư VND 845,000. DOAN THI NHI chuyen tien FT27020111222333
+= 45000 | DOAN THI NHI | chuyen tien | FT27020111222333 | 1111
+
+@ MB Bank | Thông báo biến động số dư
+> TK 03xxx222|GD: +132,000VND 20/01/27 12:00|SD: 2,132,000VND|TU: CHU VAN BAC - 9704111122223333|ND: tien lau hom qua K9P4MX
+= 132000 | CHU VAN BAC | K9P4MX | - | x222
+
+@ BIDV | BIDV SmartBanking
+> Tài khoản: 2601xxxx333
+> Số tiền: +90,000 VND
+> Số dư: 190,000 VND
+> Nội dung: GIANG THI MY tra tien do an
+= 90000 | GIANG THI MY | tra tien do an | - | x333
+
+@ ACB | ACB ONE
+> ACB: TK 55667788(VND) + 36,000 luc 09:00 20/01/2027. So du 236,000. GD: TRIEU VAN LOC chuyen khoan tien nuoc
+= 36000 | TRIEU VAN LOC | tien nuoc | - | 7788
+
+@ VPBank | VPBank NEO
+> Tài khoản 99887744 vừa tăng 210,000 VND. Nội dung: Nguyễn Thị Hà gửi tiền phòng. Số dư hiện tại: 310,000 VND
+= 210000 | Nguyễn Thị Hà | tiền phòng | - | 7744
+
+@ VietinBank | VietinBank iPay
+> Thời gian: 20/01/2027 08:00
+> Tài khoản: 101010102020
+> Giao dịch: +15,000 VND
+> Số dư hiện tại: 115,000 VND
+> Nội dung: ZW3K8Q
+= 15000 | - | ZW3K8Q | - | 2020
+
+@ MoMo | Nhận tiền
+> Ví của bạn vừa nhận 27.000đ từ Lý Minh Tú với lời nhắn "tiền bánh mì"
+= 27000 | Lý Minh Tú | tiền bánh mì | - | -
+
+@ Timo | Timo
+> Bạn vừa nhận được 300,000 VND từ TRUONG VAN PHAT vào tài khoản Spend Account.
+= 300000 | TRUONG VAN PHAT | ? | - | -
+
+@ Vietcombank | VCB
+> Số dư TK VCB 1023456789 -68,000 VND lúc 20-01-2027. Số dư 844,000 VND. Ref MBVCB.1.nhan giup
+= ignore
+
+@ Techcombank | Ưu đãi riêng
+> Quý khách được hoàn 50,000 VND khi thanh toán hoá đơn điện.
+= ignore
+
+@ MB Bank | MB Bank
+> Giao dịch nạp 100,000 VND không thành công. Tiền chưa bị trừ.
+= ignore
+
+@ ACB | ACB
+> Mở sổ tiết kiệm online từ 1,000,000 VND, cộng thêm 0.5% lãi.
+= ignore
+
+@ MoMo | Hoá đơn đến hạn
+> Hoá đơn điện 450.000đ của bạn sắp đến hạn. Thanh toán ngay để nhận quà.
+= ignore
+
+@ VPBank | VPBank
+> Số tiền 2,000,000 VND sẽ tự động trích từ tài khoản để trả nợ thẻ vào ngày 25/01.
+= ignore
+
+@ BIDV | BIDV
+> Quý khách nhận được lời mời vay đến 100,000,000 VND. Xem ngay.
+= ignore

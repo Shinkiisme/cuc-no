@@ -55,7 +55,7 @@ private val dongWords = words("đ ₫ vnd vnđ đồng")
 private val halfWords = words("rưỡi ruoi")
 
 internal val countedNouns = words("ly cái suất phần tô bát chén ổ lon chai vé cốc hộp người đứa bạn ng nguoi dua cai suat phan " +
-    "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem")
+    "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem que cây miếng chiếc")
 private val notMoneyBefore = words("stk sdt sđt tk vcb tcb acb vietcombank techcombank mbbank momo " +
     "mã số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm")
 
@@ -143,10 +143,12 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
         val parts = first.text.split('.', ',')
         val next = t.getOrNull(i + 1)?.w
         val scaled = next != null && (next in thousandWords || next in millionWords)
+        // "1.200k" groups thousands; "1.250tr" is a decimal.
+        val grouped = parts.drop(1).all { it.length == 3 } && next !in millionWords
         val text = when {
             parts.size == 1 -> first.text
+            grouped -> parts.joinToString("")
             scaled && parts.size == 2 && parts[1].length <= 3 -> "${parts[0]}.${parts[1]}"
-            parts.drop(1).all { it.length == 3 } -> parts.joinToString("")
             else -> return null
         }
         if (text.length > 15) return Amount(i, i + 1, null)
@@ -168,9 +170,19 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
         if (t.getOrNull(end)?.w in halfWords) { number += 50.toBigDecimal(); end++ }
     }
     unit = t.getOrNull(end)?.w
+    // "1 xị" is 100k. "lít" is the same slang but also a litre, so a bare one is asked about.
+    if (unit == "lít") {
+        val after = if (t.getOrNull(end + 1)?.w in halfWords) end + 2 else end + 1
+        if (t.getOrNull(after)?.kind != Kind.WORD) return Amount(i, after, null)
+    }
     var extra = 0L
     when {
         unit == null -> Unit
+        unit == "xị" -> {
+            scale = 100_000
+            end++
+            if (t.getOrNull(end)?.w in halfWords) { extra = 50_000; end++ }
+        }
         unit in thousandWords -> {
             scale = 1_000
             end++
