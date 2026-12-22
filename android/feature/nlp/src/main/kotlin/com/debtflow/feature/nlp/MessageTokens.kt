@@ -55,9 +55,9 @@ private val dongWords = words("đ ₫ vnd vnđ đồng")
 private val halfWords = words("rưỡi ruoi")
 
 internal val countedNouns = words("ly cái suất phần tô bát chén ổ lon chai vé cốc hộp người đứa bạn ng nguoi dua cai suat phan " +
-    "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem que cây miếng chiếc")
+    "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem que cây miếng chiếc combo")
 private val notMoneyBefore = words("stk sdt sđt tk vcb tcb acb vietcombank techcombank mbbank momo " +
-    "mã số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm kỳ ky ca")
+    "mã số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm kỳ ky ca wifi khẩu khau pass")
 
 internal fun amounts(t: List<Token>): List<Amount> {
     val found = ArrayList<Amount>()
