@@ -1620,3 +1620,239 @@
 
 > 20h thứ 7 sân số 4, ai đi điểm danh
 = none
+
+# ---- vòng 3: chi tiết sau số tiền, tổng rồi danh sách người, người không ăn chen giữa, người trả cho cả bàn, giảm giá ----
+# saved: Trang, Hà, Tùng, Quân, Sơn
+> Trang 35k size L, Hà 30k size M
+= Trang 35000 | Hà 30000
+
+> Quân 40k nha, ship 5k mình lo
+= Quân 40000
+
+> Quân 95k (đã trừ 10k voucher)
+= Quân 95000
+
+> 2 vé xem phim 180k Trang với Tùng
+= total 180000 | Trang 90000 | Tùng 90000
+
+> Đặt phòng Đà Lạt 2tr4: Quân Trang Hà Tùng
+= total 2400000 | Quân 600000 | Trang 600000 | Hà 600000 | Tùng 600000
+
+> mua quà sinh nhật Trang hết 600k, chia cho Quân Hà Tùng Sơn
+= total 600000 | Quân 150000 | Hà 150000 | Tùng 150000 | Sơn 150000
+
+> Quân 45k Trang 45k Hà không ăn Tùng 50k
+= Quân 45000 | Trang 45000 | Tùng 50000
+
+> Sơn trả cho cả bàn 720k, Quân 180k, Hà 180k, Tùng 180k
+= payer Sơn | total 720000 | Quân 180000 | Hà 180000 | Tùng 180000
+
+> Sơn trả cho cả nhóm 500k
+= payer Sơn | total 500000
+
+> lẩu thái 850k / 5
+= total 850000 | ask
+
+> bill 455k, giảm giá 55k, còn 400k chia Quân Trang Hà Tùng
+= total 400000 | Quân 100000 | Trang 100000 | Hà 100000 | Tùng 100000
+
+> Hà 2 phần gà rán 98k
+= Hà 98000
+
+> Tùng 2 combo 150k
+= Tùng 150000
+
+> Quân con thieu 50k
+= Quân 50000 left
+
+> Trang con no 30k
+= Trang 30000 left
+
+# ---- vòng 3: nhiều giọng nhắn khác nhau ----
+# saved: Bách, Diễm, Kha, Nguyên, Thư
+> ê tụi bây, cơm trưa nay Bách 35k Kha 40k Diễm 30k nha
+= Bách 35000 | Kha 40000 | Diễm 30000
+
+> tiền photo tài liệu 60k chia 3: Bách Kha Thư
+= total 60000 | Bách 20000 | Kha 20000 | Thư 20000
+
+> hôm qua tao bao trà sữa, khỏi trả
+= none
+
+> Kha nợ tao 25k tiền gửi xe nha mày
+= Kha 25000
+
+> Thư ơi trả t 15k bánh tráng hqua
+= Thư 15000
+
+> đóng quỹ lớp 100k/bạn: Bách, Diễm, Kha, Nguyên, Thư
+= Bách 100000 | Diễm 100000 | Kha 100000 | Nguyên 100000 | Thư 100000
+
+> Nguyên ck r nha 40k
+= Nguyên 40000 paid
+
+> mì cay 2 tô 90k, Kha với Diễm
+= total 90000 | Kha 45000 | Diễm 45000
+
+> net 3 tiếng 45k Bách Kha Nguyên
+= total 45000 | Bách 15000 | Kha 15000 | Nguyên 15000
+
+> Em gửi mọi người tiền cơm trưa thứ 6 ạ: chị Diễm 45k, anh Bách 50k, anh Kha 45k. Mọi người chuyển khoản giúp em nhé.
+= Diễm 45000 | Bách 50000 | Kha 45000
+
+> Chị Thư ơi, chị còn thiếu em 70k tiền bánh sinh nhật hôm trước ạ
+= Thư 70000 left
+
+> Team mình đặt cà phê hết 215k, mình ứng trước. Bách 45k, Diễm 55k, Thư 60k, còn lại là của mình.
+= total 215000 | Bách 45000 | Diễm 55000 | Thư 60000
+
+> Sinh nhật sếp: tổng 2tr, chia đều 5 người gồm Bách, Diễm, Kha, Nguyên, Thư
+= total 2000000 | Bách 400000 | Diễm 400000 | Kha 400000 | Nguyên 400000 | Thư 400000
+
+> Anh Nguyên đã thanh toán toàn bộ 900k tiền tiếp khách, anh Kha gửi lại 450k
+= payer Nguyên | total 900000 | Kha 450000
+
+> Phí gửi xe tháng 6: mỗi người 120k (Bách, Kha, Thư)
+= Bách 120000 | Kha 120000 | Thư 120000
+
+> Đơn trà chiều:
+> 1. Diễm - trà vải - 39k
+> 2. Thư - matcha - 45k
+> 3. Kha - đen đá - 25k
+> Ship 15k chia đều
+= Diễm 39000 | Thư 45000 | Kha 25000 | Diễm 5000 | Thư 5000 | Kha 5000
+
+> Bách: cơm sườn 45k + canh 10k
+= Bách 45000 | Bách 10000
+
+> Mẹ Diễm ơi, tiền học thêm tháng này của hai cháu là 800k, chị chuyển em 400k nhé
+= ask
+
+> Phụ huynh đóng quỹ: Kha 200k (đã đóng), Thư 200k (chưa)
+= Kha 200000 | Kha 200000 paid | Thư 200000
+
+> Anh Bách gửi em tiền đồng phục cho cháu 250k
+= Bách 250000
+
+> Tiền xe đưa đón 1tr2, nhà Kha, nhà Thư, nhà Diễm chia 3
+= total 1200000 | Kha 400000 | Thư 400000 | Diễm 400000
+
+> cô Thư thu tiền dã ngoại 150k một bé: bé Kha, bé Nguyên
+= Kha 150000 | Nguyên 150000
+
+> bach 35k, diem 40k, kha 25k
+= Bách 35000 | Diễm 40000 | Kha 25000
+
+> nguyen oi chuyen minh 90k tien lau toi qua nha
+= Nguyên 90000
+
+> thu con no minh 20k
+= Thư 20000 left
+
+> kha da ck 50k
+= Kha 50000 paid
+
+> tong 300k chia deu bach diem kha
+= total 300000 | Bách 100000 | Diễm 100000 | Kha 100000
+
+> moi nguoi 45k nhe: bach, thu, nguyen
+= Bách 45000 | Thư 45000 | Nguyên 45000
+
+> diem tra ho minh 60k roi, minh no diem
+= ask
+
+> 2 ve xem phim 160k bach voi thu
+= total 160000 | Bách 80000 | Thư 80000
+
+> com ga 3 suat 105k: bach kha thu
+= total 105000 | Bách 35000 | Kha 35000 | Thư 35000
+
+> bach tra het 500k, kha 100k, diem 100k, thu 100k
+= payer Bách | total 500000 | Kha 100000 | Diễm 100000 | Thư 100000
+
+> Chào cả nhà, cuối tuần rồi mình đi Vũng Tàu vui quá. Tiền khách sạn hết 3tr, mình đã trả trước cho cả nhóm rồi, chia đều 6 người gồm Bách, Diễm, Kha, Nguyên, Thư và mình nhé, ai rảnh thì chuyển mình sớm.
+= total 3000000 | Bách 500000 | Diễm 500000 | Kha 500000 | Nguyên 500000 | Thư 500000
+
+> Hôm qua ăn ốc hết 480k, Kha về sớm nên chỉ tính Bách, Diễm, Thư thôi nha
+= total 480000 | Bách 160000 | Diễm 160000 | Thư 160000
+
+> Mọi người ơi, Nguyên bảo là Nguyên chuyển 200k rồi, còn Kha thì chưa thấy gì, Kha còn 150k nhé
+= Nguyên 200000 paid | Kha 150000 left
+
+> Tổng bill 1tr050, Bách gọi nhiều nhất 450k, Diễm 300k, Thư 300k
+= total 1050000 | Bách 450000 | Diễm 300000 | Thư 300000
+
+> Tiền điện 640k, tiền nước 160k, chia đôi Bách với Kha
+= Bách 400000 | Kha 400000 | ask
+
+> Bách 2 áo 300k, Thư 1 áo 150k
+= Bách 300000 | Thư 150000
+
+> Kha 3 phần cơm 105k
+= Kha 105000
+
+> Diễm 2 ly 50k
+= Diễm 50000
+
+> 45k/người nha Bách Diễm Kha
+= Bách 45000 | Diễm 45000 | Kha 45000
+
+> Bách 100k bớt 20k
+= ask
+
+> Thư 85k sau khi giảm còn 70k
+= Thư 70000
+
+> Nguyên 120k, giảm 10% còn 108k
+= Nguyên 108000
+
+> Kha 30k, à mà 35k mới đúng
+= Kha 35000
+
+> Diễm 40k. Quên, Diễm thêm trân châu 7k
+= Diễm 40000 | Diễm 7000
+
+> Bách 50k Diễm không tính Kha 60k
+= Bách 50000 | Kha 60000
+
+> Mình trả hết rồi nha: Bách 120k, Thư 80k
+= Bách 120000 | Thư 80000
+
+> Thư đãi cả nhóm chè nhé, khỏi chia
+= none
+
+> Kha mua hộ Diễm cái bánh 55k
+= ask
+
+> quà cưới cho Diễm 1tr, Bách Kha Nguyên Thư góp đều
+= total 1000000 | Bách 250000 | Kha 250000 | Nguyên 250000 | Thư 250000
+
+> hoa 8/3 tặng Diễm với Thư 350k, Bách lo
+= ask
+
+> Bách ứng 600k đặt sân, Kha Nguyên mỗi người gửi lại 200k
+= payer Bách | total 600000 | Kha 200000 | Nguyên 200000
+
+> Diễm đưa trước 100k, còn lại 45k
+= Diễm 100000 paid | Diễm 45000 left
+
+> Nguyên 65k ✅ Kha 65k ❌
+= Nguyên 65000 | Nguyên 65000 paid | Kha 65000
+
+> ai chưa đóng 50k thì đóng nha
+= ask
+
+> mật khẩu wifi 12345678, phòng 1204
+= none
+
+> Mai 7h tập trung cổng số 3 nha mấy đứa
+= none
+
+> Bách ơi còn tiền không cho mượn 500k
+= ask
+
+> Kha 1 cà phê 25k, 2 bánh 30k
+= Kha 25000 | Kha 30000
+
+> lẩu 750k/5 người nha
+= total 750000 | ask
