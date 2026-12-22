@@ -1,16 +1,10 @@
 package com.debtflow.feature.voice
 
 import com.debtflow.core.domain.model.foldName
+import com.debtflow.core.domain.model.givenNames
 
 // Words that belong to amounts: "năm" sounds like "Nam", and swapping it would change the money.
 private val numberWords = words("không một mốt hai ba bốn tư năm lăm nhăm sáu bảy bẩy tám chín mười mươi chục trăm nghìn ngàn triệu tỷ củ rưỡi linh lẻ đồng k ca")
-
-// Given names common enough to be capitalised before anybody is saved. Names that are also food or numbers ("Đào", "Tư") are left out.
-private val givenNames = words("an ân anh bách bảo bình châu chi chiến công cúc cường diễm diệp diệu dung dũng duy duyên dương đan đạt đăng định đông đức " +
-    "gia giang hà hải hạnh hân hằng hậu hiền hiếu hiệp hoa hoàng hòa hùng huy huyền hưng hương hường khang khánh khoa khôi kiên kiệt kim lâm lan liên linh loan " +
-    "long lộc lợi luân ly mai mạnh mi minh my na nam nga ngân nghĩa ngọc nguyên nguyệt nhàn nhân nhật nhi nhung như oanh phát phong phú phúc phương phước " +
-    "phượng quang quân quốc quý quyên quyền quỳnh sang sơn tài tâm tân thái thanh thành thảo thắng thiện thịnh thơ thu thùy thủy thúy thư thương tiên tiến " +
-    "tín toàn trang trâm trân trí trinh trọng trung trường tú tuấn tuệ tùng tuyết uyên vân vi việt vinh vũ vương vy xuân yên yến")
 
 // Everyday words of an order, never to be taken for a name that is merely close.
 private val notAName = words("tổng cộng chia đều mỗi người đứa cho còn đã chưa gửi trả chuyển ăn uống tiền phòng phí ship vé anh chị em bé cô chú bạn ờ à ừ và với thì là mình " +
