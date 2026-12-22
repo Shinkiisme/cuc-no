@@ -250,3 +250,478 @@
 
 > bao chau 60k, thanh nga 75k
 = Bảo Châu 60000 | Thanh Nga 75000
+
+# saved: Minh, Huy, Lan, Vy
+> 1) Minh - 45
+> 2) Huy - 50
+= Minh 45000 | Huy 50000
+
+> Tiền nước: Minh: 25k; Huy: 30k
+= Minh 25000 | Huy 30000
+
+> * Lan: trà đào 35.000 vnđ
+= Lan 35000
+
+> 35k Vy 40k Lan
+= Vy 35000 | Lan 40000
+
+> Huy 45k5
+= Huy 45500
+
+> Minh 2 củ, Huy 1 triệu 200k
+= Minh 2000000 | Huy 1200000
+
+> Lan 2.1tr, Vy 1tr250
+= Lan 2100000 | Vy 1250000
+
+> Minh ba trăm rưỡi
+= Minh 350000
+
+> huy muoi lam nghin, lan hai chuc
+= Huy 15000 | Lan 20000
+
+> vy hai lăm, minh trăm hai
+= Vy 25000 | Minh 120000
+
+> 2 triệu rưỡi của Huy
+= Huy 2500000
+
+> Huy với Lan 40k mỗi bạn nha
+= Huy 40000 | Lan 40000
+
+> 65k/người: Minh, Vy
+= Minh 65000 | Vy 65000
+
+> Huy và Lan 100k
+= ask
+
+> Tổng 100k chia đều Minh, Huy, và mình
+= total 100000 | Minh 33334 | Huy 33333
+
+> 200k chia 4: Minh, Huy, Lan
+= total 200000 | ask
+
+> Minh 45k, Huy 50k. Mỗi người thêm 5k ship
+= Minh 45000 | Huy 50000 | Minh 5000 | Huy 5000
+
+> Minh 45k, Huy 50k, ship mỗi người 5k
+= Minh 45000 | Huy 50000 | Minh 5000 | Huy 5000
+
+> Mình trả 150k, Minh 75k, Huy 75k
+= total 150000 | Minh 75000 | Huy 75000
+
+> Huy 45k (đã ck)
+= Huy 45000 | Huy 45000 paid
+
+> Lan 50k ck rồi ✔
+= Lan 50000 | Lan 50000 paid
+
+> Vy cọc 100k
+= Vy 100000 paid
+
+> Minh còn nợ 50k
+= Minh 50000 left
+
+> Số tài khoản 190345678 Vietcombank, sđt 0912 345 678
+= none
+
+> Hẹn 7h tối ngày 24/12 nhé cả nhà
+= none
+
+> Hùng nghỉ, mình bao
+= none
+
+> Lan 50k, Huy cũng thế
+= Lan 50000 | Huy 50000 | ask
+
+> chú Minh ăn 3 tô 40k
+= ask
+
+> Vy 4 lon bia 15k/lon
+= Vy 60000
+
+# saved: Tư, Ba, Bảy
+> Tư 45k, Ba năm chục, Bảy bảy lăm
+= Tư 45000 | Ba 50000 | Bảy 75000
+
+# saved: Khoa, Ngọc, Đạt, Quỳnh, Hải
+> Danh sách trà sữa:
+> Khoa - matcha - 42k
+> Ngọc - hồng trà - 35k
+= Khoa 42000 | Ngọc 35000
+
+> khoa 30 ngọc 25 dat 40
+= Khoa 30000 | Ngọc 25000 | Đạt 40000
+
+> Khoa, Ngọc, Đạt mỗi người 25
+= Khoa 25000 | Ngọc 25000 | Đạt 25000
+
+> 70k Quỳnh
+> 55k Hải
+= Quỳnh 70000 | Hải 55000
+
+> em Quỳnh ơi 65 nhé
+= Quỳnh 65000
+
+> Bữa này hết 500k, chia 5 cho Khoa, Ngọc, Đạt, Quỳnh, Hải
+= total 500000 | Khoa 100000 | Ngọc 100000 | Đạt 100000 | Quỳnh 100000 | Hải 100000
+
+> Tổng bill 350k. Khoa 150k, Ngọc 200k
+= total 350000 | Khoa 150000 | Ngọc 200000
+
+> Hải ứng 300k tiền sân, chia đều Khoa, Ngọc, Đạt
+= payer Hải | total 300000 | Khoa 100000 | Ngọc 100000 | Đạt 100000
+
+> Mọi người chuyển giúp mình vào số tài khoản 0071000123456 nha
+= none
+
+> Khoa gửi rồi nha
+= ask
+
+> Đạt 60k, Đạt đã chuyển 60k
+= Đạt 60000 | Đạt 60000 paid
+
+> Khoa 45k chưa chuyển
+= Khoa 45000
+
+> Ngọc 80k bớt 10k
+= ask
+
+> Quỳnh tám mươi lăm ngàn, Hải một trăm linh năm nghìn
+= Quỳnh 85000 | Hải 105000
+
+> Khoa 1 triệu rưỡi, Đạt ba củ
+= Khoa 1500000 | Đạt 3000000
+
+> Khoa nghỉ, Ngọc mời
+= none
+
+> Khoa và Ngọc 120k
+= ask
+
+> Khoa 2 ly 25k
+= ask
+
+> Hải 45k, Đạt giống Hải
+= Hải 45000 | Đạt 45000 | ask
+
+> Gửi xe 5k mỗi người: Khoa, Đạt
+= Khoa 5000 | Đạt 5000
+
+> Phòng 302 lúc 19:00, Khoa nhớ tới sớm
+= none
+
+# saved: Khoa, Ngọc, Đạt, Quỳnh, Hải
+
+> Bữa trưa hôm nay: Khoa 40k, Ngọc 35k
+= Khoa 40000 | Ngọc 35000
+
+> Tính tiền nè: Khoa 40, Ngọc 35
+= Khoa 40000 | Ngọc 35000
+
+> Khoa: bún chả 40k
+> Ngọc: cơm tấm 35k + trà đá 5k
+= Khoa 40000 | Ngọc 35000 | Ngọc 5000
+
+> + Khoa 40k
+> + Ngọc 35k
+= Khoa 40000 | Ngọc 35000
+
+> KHOA 40K, NGỌC 35K
+= Khoa 40000 | Ngọc 35000
+
+> Khoa 40k nha, còn Ngọc 35k
+= Khoa 40000 | Ngọc 35000
+
+> Khoa thì 40k, Ngọc thì 35k
+= Khoa 40000 | Ngọc 35000
+
+> Của Khoa 40k, của Ngọc 35k
+= Khoa 40000 | Ngọc 35000
+
+> Khoa hết 40k, Ngọc hết 35k
+= Khoa 40000 | Ngọc 35000
+
+> Tiền của Khoa là 40k
+= Khoa 40000
+
+> Khoa 40k Ngọc 35k Đạt 50k, ck cho mình trước thứ 6 nha
+= Khoa 40000 | Ngọc 35000 | Đạt 50000
+
+> Mỗi đứa 70k nha: Khoa Ngọc Đạt
+= Khoa 70000 | Ngọc 70000 | Đạt 70000
+
+> Khoa, Ngọc, Đạt: 70k/người
+= Khoa 70000 | Ngọc 70000 | Đạt 70000
+
+> Chia đều 300k cho 3 người: Khoa, Ngọc, Đạt
+= total 300000 | Khoa 100000 | Ngọc 100000 | Đạt 100000
+
+> Tổng 300k, chia đều cho Khoa, Ngọc và Đạt
+= total 300000 | Khoa 100000 | Ngọc 100000 | Đạt 100000
+
+> 300k chia đôi Khoa với Ngọc
+= total 300000 | Khoa 150000 | Ngọc 150000
+
+> Mình ứng trước 300k, Khoa 150k Ngọc 150k
+= total 300000 | Khoa 150000 | Ngọc 150000
+
+> Khoa 40k, Ngọc 35k, phí ship 15k chia đều
+= Khoa 40000 | Ngọc 35000 | Khoa 7500 | Ngọc 7500
+
+> Khoa 40k đã trả
+= Khoa 40000 | Khoa 40000 paid
+
+> Khoa 40k (ck rồi), Ngọc 35k (chưa)
+= Khoa 40000 | Khoa 40000 paid | Ngọc 35000
+
+> Khoa 40k ✔️
+= Khoa 40000 | Khoa 40000 paid
+
+> Khoa chuyển khoản 40k rồi
+= Khoa 40000 paid
+
+> Khoa còn thiếu 20k
+= Khoa 20000 left
+
+> Ngọc như trên
+= ask
+
+> Khoa 3 cốc 20k/cốc
+= Khoa 60000
+
+> Khoa 20k x 3
+= Khoa 60000
+
+> Sđt mình 0987654321, stk 123456789012 MB bank
+= none
+
+> Mai 8h tập trung ở số 12 Nguyễn Trãi nhé
+= none
+
+> Chúc mọi người ngủ ngon
+= none
+
+> Ok để mình tính rồi gửi sau
+= none
+
+> Đi 2 ngày 1 đêm, 10 người
+= none
+
+> Khoa bốn chục, Ngọc ba lăm nghìn
+= Khoa 40000 | Ngọc 35000
+
+> Khoa một trăm, Ngọc hai trăm rưỡi
+= Khoa 100000 | Ngọc 250000
+
+> Khoa 1tr rưỡi
+= Khoa 1500000
+
+> Khoa 1,2tr
+= Khoa 1200000
+
+> Khoa 40.000 đồng
+= Khoa 40000
+
+> Khoa 40 cành
+= Khoa 40000
+
+> Khoa 40 ngàn đồng
+= Khoa 40000
+
+> Tùng ơi 40k nhé
+> Linh ơi 35k nha
+= Tùng 40000 | Linh 35000
+
+> Sơn 40k, Trang 35k, Phong 100k
+= Sơn 40000 | Trang 35000 | Phong 100000
+
+> Khoa 40k giảm 50%
+= ask
+
+# saved: Thảo, Duy, Ngân, Bảo, Tâm
+
+> Note tiền cafe: Thảo 29k, Duy 35k
+= Thảo 29000 | Duy 35000
+
+> Thảo oi 45k nha
+= Thảo 45000
+
+> 🍜 Thảo 45k 🍜 Duy 50k
+= Thảo 45000 | Duy 50000
+
+> Thảo - 45
+> Duy - 50
+> Tổng: 95
+= Thảo 45000 | Duy 50000 | total 95000
+
+> Thảo: 45k ✅
+> Duy: 50k ❌
+= Thảo 45000 | Thảo 45000 paid | Duy 50000
+
+> Thảo nợ mình 45k
+= Thảo 45000
+
+> Duy còn nợ mình 100k
+= Duy 100000 left
+
+> Thảo cho mình xin 45k tiền bánh
+= Thảo 45000
+
+> tiền của Thảo là 45 nghìn, của Duy là 50 nghìn
+= Thảo 45000 | Duy 50000
+
+> Thảo 45k, Duy 50k, Ngân 60k. Tổng cộng: 155k
+= Thảo 45000 | Duy 50000 | Ngân 60000 | total 155000
+
+> Tổng hết 600k nha. Chia đều Thảo Duy Ngân
+= total 600000 | Thảo 200000 | Duy 200000 | Ngân 200000
+
+> Thảo, Duy, Ngân chia đều 600k
+= total 600000 | Thảo 200000 | Duy 200000 | Ngân 200000
+
+> Chia 600k cho Thảo, Duy
+= total 600000 | Thảo 300000 | Duy 300000
+
+> Phí ship 30k chia đều cho Thảo, Duy, Ngân
+= total 30000 | Thảo 10000 | Duy 10000 | Ngân 10000
+
+> Thảo, Duy mỗi người 40k, ship mỗi người 5k
+= Thảo 40000 | Duy 40000 | Thảo 5000 | Duy 5000
+
+> Mỗi người 50k nha cả nhà
+= ask
+
+> Thảo 1 ly 30k
+= Thảo 30000
+
+> Thảo 2 phần x 35k
+= Thảo 70000
+
+> Thảo hai ly 30k
+= ask
+
+> Thảo 45k, Duy free
+= Thảo 45000
+
+> Thảo 45k, Duy chưa đóng
+= Thảo 45000
+
+> Thảo đóng 45k rồi
+= Thảo 45000 paid
+
+> Thảo đặt cọc 200k
+= Thảo 200000 paid
+
+> Duy gửi mình 50k rồi
+= Duy 50000 paid
+
+> đã nhận 50k của Duy
+= Duy 50000 paid
+
+> Bảo 45k, Tâm 50k
+= Bảo 45000 | Tâm 50000
+
+> bao 45k, tam 50k
+= Bảo 45000 | Tâm 50000
+
+> Mình bao Duy ly trà
+= none
+
+> Duy bao nhé
+= none
+
+> Lịch: 15/8, 18h30. Mã đơn 123456789
+= none
+
+> Gọi 0912.345.678 để đặt bàn 5 người
+= none
+
+# saved: Hương, Việt, Kiên, Ly, Na
+
+> Hương 55k; Việt 60k; Kiên 45k
+= Hương 55000 | Việt 60000 | Kiên 45000
+
+> Hương 55k / Việt 60k
+= Hương 55000 | Việt 60000
+
+> Hương 55k và Việt 60k
+= Hương 55000 | Việt 60000
+
+> Hương 55k, còn Việt thì 60k
+= Hương 55000 | Việt 60000
+
+> Ly 45k, Na 30k
+= Ly 45000 | Na 30000
+
+> ly 45k na 30k
+= Ly 45000 | Na 30000
+
+> Ly 2 ly 30k/ly
+= Ly 60000
+
+> Hương=55k
+= Hương 55000
+
+> Hương (55k)
+= Hương 55000
+
+> [Hương] 55k
+= Hương 55000
+
+> Hương trà sữa full topping 55k, Việt cf đen 25k
+= Hương 55000 | Việt 25000
+
+> Trà sữa 55k - Hương
+> Cf đen 25k - Việt
+= Hương 55000 | Việt 25000
+
+> Hương mượn 500k
+= Hương 500000
+
+> cho Hương vay 2tr
+= Hương 2000000
+
+> Hương, Việt, Kiên mỗi người đóng 100k tiền quỹ
+= Hương 100000 | Việt 100000 | Kiên 100000
+
+> Mỗi bạn góp 200k nhé: Hương, Việt
+= Hương 200000 | Việt 200000
+
+> Hương: 55k
+> Việt: 60k
+> Ai ck rồi thì báo mình
+= Hương 55000 | Việt 60000
+
+> Hương 55k. Ck MB 0123456789 Nguyen Van A
+= Hương 55000
+
+> Momo mình: 0987.654.321. Hương 55k
+= Hương 55000
+
+> Hương hai mươi lăm ngàn, Việt mười lăm nghìn, Kiên chín chục
+= Hương 25000 | Việt 15000 | Kiên 90000
+
+> Hương một triệu hai trăm năm mươi nghìn
+= Hương 1250000
+
+> Hương 1.5 củ
+= Hương 1500000
+
+> Hương 250k (trừ 50k cọc)
+= ask
+
+> Hương + Việt + Kiên: 50k/ng
+= Hương 50000 | Việt 50000 | Kiên 50000
+
+> Hương & Việt 100k
+= ask
+
+> Hương đã gửi đủ
+= ask
+
+> Hương ko đi
+= none
+
+> Hương vắng nên không tính
+= none

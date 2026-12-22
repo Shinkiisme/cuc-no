@@ -62,7 +62,7 @@ class VietnameseTextParserTest {
 
     @Test fun unclearRelationIsLeftToTheUser() {
         for (text in listOf("Lan 50k, Lan trà 30k, Huy giống Lan", "Huy giống Lan", "Huy giống Huy", "Lan 2 ly 30k, Huy giống Lan",
-            "Lan đã gửi 50k, Huy giống Lan", "Lan 50k, Huy giống Nam", "Lan 50, Huy giống Lan", "Lan 50k, Huy giống Lan thêm trà 20k")) {
+            "Lan đã gửi 50k, Huy giống Lan", "Lan 50k, Huy giống Nam", "Lan 5, Huy giống Lan", "Lan 50k, Huy giống Lan thêm trà 20k")) {
             val row = parser.parse(text).lines.last()
             assertNull(text, row.amountVnd)
             assertEquals(text, UNRESOLVED_RELATION, row.role)
@@ -91,8 +91,8 @@ class VietnameseTextParserTest {
         for (clause in listOf("Minh 50 nghìn", "Minh 50 ngàn", "Minh 50 nghin", "Minh 50 ngan"))
             assertEquals(clause, 50000L, parser.parse(clause).lines.single().amountVnd)
         val bare = parser.parse("Huy 50").lines.single()
-        assertNull(bare.amountVnd)
-        assertTrue(bare.needsReview)
+        assertEquals(50000L, bare.amountVnd)
+        assertFalse(bare.needsReview)
     }
 
     @Test fun paymentClaimsAreNotDebts() {
@@ -110,5 +110,24 @@ class VietnameseTextParserTest {
         assertTrue(second.needsReview)
         val items = parser.parse("Minh cơm 45k, trà sữa 30k").lines
         assertTrue(items.all { it.personName == "Minh" && !it.needsReview })
+    }
+
+    @Test(timeout = 5000) fun longHostileTextFinishesQuickly() {
+        val people = List(50) { Person("$it", "N$it", createdAtMillis = 0) }
+        val pieces = listOf("Minh ", "1.", "1,", "9", "một trăm ", "mỗi người 5k ship, ", "N1, ", "N2 45k ", "giống N1, ", "chia đều ", "(", "a ")
+        for (piece in pieces) parser.parse(piece.repeat(20000 / piece.length), people)
+        parser.parse((0..49).joinToString { "N$it 1k" } + ", mỗi người thêm 1k".repeat(1000), people)
+    }
+
+    @Test fun randomTextNeverThrows() {
+        val pieces = "Minh|và|45|k|tr|triệu|trăm|chục|rưỡi|mỗi|người|chia|đều|trả|đã|ck|còn|giống|trừ|tổng|x|ly|/|+|=|.|,|:|(|)|✅|\n| |0|999999999999999999|ơi|@|của|STK|h|ă".split("|")
+        val random = java.util.Random(1)
+        val people = listOf(Person("1", "Minh Anh", createdAtMillis = 0))
+        repeat(5000) {
+            val text = List(random.nextInt(30)) { pieces[random.nextInt(pieces.size)] + if (random.nextBoolean()) " " else "" }.joinToString("")
+            val lines = parser.parse(text, people).lines
+            assertEquals(text, lines.size, lines.map { it.id }.distinct().size)
+            assertTrue(text, lines.all { it.rawClause in text })
+        }
     }
 }
