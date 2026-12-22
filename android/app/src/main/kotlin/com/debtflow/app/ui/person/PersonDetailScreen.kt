@@ -11,9 +11,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.ui.DebtFlowViewModel
@@ -35,27 +44,29 @@ import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.BackButton
 import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.Callout
+import com.debtflow.app.ui.components.CloseUp
 import com.debtflow.app.ui.components.ConfirmDialog
+import com.debtflow.app.ui.components.Crowd
 import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.Field
 import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.ListCard
-import com.debtflow.app.ui.components.LocalBowlMotion
+import com.debtflow.app.ui.components.LocalLooks
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.NameDialog
-import com.debtflow.app.ui.components.PersonBowl
 import com.debtflow.app.ui.components.RemovableChip
+import com.debtflow.app.ui.components.Seat
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.SheetScreen
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.Wrap
+import com.debtflow.app.ui.components.anotherLook
 import com.debtflow.app.ui.components.cta
-import com.debtflow.app.ui.components.rememberLevel
+import com.debtflow.app.ui.components.toEdges
 import com.debtflow.app.ui.ledger.ObligationDialog
-import com.debtflow.app.ui.ledger.shareOwed
 import com.debtflow.app.ui.theme.ChiliInk
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.LeafInk
@@ -84,25 +95,52 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
     var deleting by remember { mutableStateOf(false) }
     var alias by remember { mutableStateOf("") }
 
+    val crowd = remember { Crowd(closeUp = true) }
+    val looks = LocalLooks.current
+
     SheetScreen(header = {
-        BackButton(onBack)
+        val look = looks[personId]
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(person?.displayName ?: "Không tìm thấy người", style = MaterialTheme.typography.headlineMedium, color = Ink, modifier = Modifier.semantics { heading() })
+            BackButton(onBack)
+            Spacer(Modifier.weight(1f))
+            if (look != null) FilledTonalButton(onClick = { vm.settings.saveLooks(looks + (personId to anotherLook(look, looks.values))) }) {
+                Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+                Text("Đổi dạng")
+            }
+        }
+        // The remark has its own line above the head, so it never moves the body.
+        Text(crowd.line, style = MaterialTheme.typography.titleSmall, color = Muted, textAlign = TextAlign.Center, maxLines = 2,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 44.dp).clearAndSetSemantics {})
+        if (look != null && person != null) CloseUp(crowd, Seat(personId, person.displayName, look, ps?.remainingVnd ?: 0, MoneyVnd.formatVnd(ps?.remainingVnd ?: 0), paid = ps != null && ps.remainingVnd <= 0),
+            Modifier.height(224.dp).toEdges())
+    }) {
+        item {
+            Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(person?.displayName ?: "Không tìm thấy người", style = MaterialTheme.typography.headlineMedium, color = Ink, modifier = Modifier.weight(1f).semantics { heading() })
+                    if (person != null) TextButton(onClick = { renaming = true }) { Text("Đổi tên") }
+                }
                 if (ps != null) {
                     if (ps.remainingVnd > 0) {
                         Text("Còn phải trả", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                        MoneyFigure(ps.remainingVnd, style = MaterialTheme.typography.displayMedium, color = ChiliInk)
+                        MoneyFigure(ps.remainingVnd, style = MaterialTheme.typography.displayMedium)
                     }
                     val s = MainUiFormatting.personStatus(ps)
                     if (s.tone != Tone.Danger) StatusChip(s.text, s.tone, Modifier.padding(top = 4.dp)) // "Còn …" would repeat the figure above
                 }
-                if (person != null) TextButton(onClick = { renaming = true }, contentPadding = PaddingValues(0.dp)) { Text("Đổi tên") }
             }
-            PersonBowl(person?.displayName, personId, 184.dp, LocalBowlMotion.current(personId), level = rememberLevel(ps?.shareOwed ?: 1f))
         }
-    }) {
         if (ps != null) {
+            item { SectionHeader("Nhắc riêng") }
+            item {
+                AppCard {
+                    MutedText("Chỉ tạo nháp để bạn tự gửi. Ứng dụng không bao giờ tự gửi tin.")
+                    Button(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy,
+                        modifier = Modifier.cta()) { Text("Tạo nháp nhắc riêng") }
+                    if (!ps.canRemindIndividually) ps.blockRemindReason?.let { MutedText(it) }
+                }
+            }
+            items(reminders, key = { it.id }) { ReminderCard(it) }
             item {
                 AppCard {
                     LabeledAmount("Phải trả", ps.totalOwedVnd)
@@ -114,9 +152,9 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
             item { SectionHeader("Các khoản") }
             item {
                 if (ps.obligations.isEmpty()) EmptyState("Chưa có khoản nào", "Thêm khoản ở Sổ thu.")
-                else ListCard(ps.obligations, dividerInset = 18.dp) { ob ->
-                    Column(Modifier.padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 2.dp)) {
-                        LabeledAmount(ob.obligation.description, ob.obligation.amountVnd, Modifier.padding(end = 10.dp), labelColor = Ink)
+                else ListCard(ps.obligations, dividerInset = 4.dp) { ob ->
+                    Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
+                        LabeledAmount(ob.obligation.description, ob.obligation.amountVnd, Modifier.padding(end = 4.dp), labelColor = Ink)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             MutedText(if (ob.remainingVnd > 0) "Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}" else "Đã trả đủ", Modifier.weight(1f))
                             TextButton(onClick = { editing = ob.obligation }, enabled = !busy) { Text("Sửa", style = MaterialTheme.typography.titleSmall) }
@@ -127,18 +165,6 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                     }
                 }
             }
-            item {
-                SectionHeader("Nhắc riêng")
-            }
-            item {
-                AppCard {
-                    MutedText("Chỉ tạo nháp để bạn tự gửi. Ứng dụng không bao giờ tự gửi tin.")
-                    Button(onClick = { vm.generateReminder(sessionId, personId) }, enabled = ps.canRemindIndividually && !busy,
-                        modifier = Modifier.cta()) { Text("Tạo nháp nhắc riêng") }
-                    if (!ps.canRemindIndividually) ps.blockRemindReason?.let { MutedText(it) }
-                }
-            }
-            items(reminders, key = { it.id }) { ReminderCard(it) }
         }
         if (person != null) item { SectionHeader("Tên người gửi đã nhớ") }
         if (person != null) item {

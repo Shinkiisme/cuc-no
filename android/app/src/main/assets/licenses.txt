@@ -1,13 +1,12 @@
 DebtFlow dùng các thành phần nguồn mở sau. Cảm ơn các tác giả.
 
-- Phudu, Be Vietnam Pro (phông chữ): SIL Open Font License 1.1
+- Bricolage Grotesque (phông chữ): SIL Open Font License 1.1
 - YuNet (tìm khuôn mặt): MIT License
 - SFace (so khuôn mặt), OpenCV, AndroidX, Jetpack Compose, Kotlin, kotlinx: Apache License 2.0
 
-======== Phudu, Be Vietnam Pro ========
+======== Bricolage Grotesque ========
 
-Copyright 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro),
-Copyright 2022 The Phudu Project Authors (https://github.com/duongtrtype/DTPhudu)
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

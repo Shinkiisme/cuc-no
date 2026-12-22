@@ -7,15 +7,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
@@ -25,10 +31,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,9 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -51,40 +61,44 @@ import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.SessionData
 import com.debtflow.app.ui.Tone
-import com.debtflow.app.ui.components.AddButton
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Button
 import com.debtflow.app.ui.components.Callout
+import com.debtflow.app.ui.components.CloseUp
 import com.debtflow.app.ui.components.ConfirmDialog
+import com.debtflow.app.ui.components.Crowd
 import com.debtflow.app.ui.components.EmptyState
-import com.debtflow.app.ui.components.LazySusan
+import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
-import com.debtflow.app.ui.components.LocalBowlMotion
+import com.debtflow.app.ui.components.LocalBottomInset
+import com.debtflow.app.ui.components.LocalLooks
+import com.debtflow.app.ui.components.LooseMoney
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.NameDialog
-import com.debtflow.app.ui.components.PersonBowl
+import com.debtflow.app.ui.components.PersonBuddy
 import com.debtflow.app.ui.components.RollingMoney
 import com.debtflow.app.ui.components.Seat
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
+import com.debtflow.app.ui.components.Stage
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.components.TableTitle
 import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
-import com.debtflow.app.ui.components.memberDish
-import com.debtflow.app.ui.components.rememberLevel
+import com.debtflow.app.ui.components.rememberCrowd
+import com.debtflow.app.ui.components.toEdges
 import com.debtflow.app.ui.components.toneColors
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.CardShape
 import com.debtflow.app.ui.theme.ChiliInk
 import com.debtflow.app.ui.theme.FieldShape
-import com.debtflow.app.ui.theme.GlazeInk
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.LeafInk
+import com.debtflow.app.ui.theme.Mist
 import com.debtflow.app.ui.theme.Muted
 import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.SunWash
@@ -122,20 +136,22 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         vm.addObligation(current, person, name, description, amount)
     }
 
-    // Another order starts at its top, with its tray laid anew.
+    val crowd = rememberCrowd(session?.id)
+    // Another order starts at its top, and its people walk in.
     key(session?.id) { SheetScreen(header = {
-        if (current != null) TrayHeader(current, sessions, onSelect = vm::selectSession, onRename = { renaming = true }, onDelete = { deleting = true }) { nav.person(current.summary.session.id, it) }
+        if (current != null) OrderHeader(current, sessions, crowd, onSelect = vm::selectSession, onRename = { renaming = true }, onDelete = { deleting = true },
+            onMoney = { nav.reconcile(it.sessionId, it.id) }) { nav.person(current.summary.session.id, it) }
         else {
-            TableTitle("Sổ thu", subtitle = "Ai còn nợ bao nhiêu, nhìn mâm là biết.")
-            LazySusan(EmptySeats, Modifier.padding(top = 16.dp))
+            TableTitle("Sổ thu", subtitle = "Ai còn nợ bao nhiêu, nhìn là biết.")
+            if (loaded && sessions.isEmpty()) Alone()
         }
     }) {
         val d = data
         if (d == null) {
             item {
                 if (loaded && sessions.isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionHeader("Mâm còn trống")
-                    Text("Bạn ứng tiền cho cả nhóm? Tạo đơn, mỗi người sẽ có một bát trên mâm. Ai trả xong thì bát sạch. Mọi dữ liệu chỉ nằm trên máy này.",
+                    Text("Chưa ai nợ ai", style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+                    Text("Bạn ứng tiền cho cả nhóm? Tạo đơn, mỗi người sẽ thành một món ăn hoặc một con vật. Ai nợ nhiều thì đứng trước và to hơn. Mọi dữ liệu chỉ nằm trên máy này.",
                         style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp))
                     Button(onClick = { nav.tab("create") }, modifier = Modifier.cta()) { Text("Tạo đơn đầu tiên") }
                     TextButton(onClick = vm::openExample, modifier = Modifier.cta()) { Text("Xem thử với ví dụ mẫu") }
@@ -144,7 +160,24 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             return@SheetScreen
         }
         val names = people.associateBy { it.id }
-        items(d.summary.unassignedInScopePayments, key = { "u-" + it.id }) { p ->
+        val rows = d.summary.personSummaries.sortedByDescending { it.remainingVnd }
+        val waiting = d.summary.unassignedInScopePayments
+        item {
+            val most = rows.firstOrNull { it.remainingVnd > 0 }
+            val first = waiting.firstOrNull()
+            Lead(
+                when {
+                    first != null -> "${first.senderName ?: "Ai đó"} gửi ${MoneyVnd.formatVnd(first.amountVnd)}"
+                    most != null -> "${most.person.displayName} còn nhiều nhất, ${MoneyVnd.formatVnd(most.remainingVnd)}"
+                    rows.isEmpty() -> "Chưa có khoản nào"
+                    else -> "Không ai còn nợ ai"
+                }, crowd,
+                when { first != null -> "Tính cho ai?"; most != null -> "Nhắc ${most.person.displayName}"; else -> null },
+                onAction = { if (first != null) nav.reconcile(first.sessionId, first.id) else if (most != null) nav.person(d.summary.session.id, most.person.id) },
+                onAdd = { adding = true }
+            )
+        }
+        items(waiting.drop(1), key = { "u-" + it.id }) { p ->
             WaitingMoney("${p.senderName ?: "Người gửi chưa rõ"} gửi ${MoneyVnd.formatVnd(p.amountVnd)}",
                 if (p.assignedPersonId != null) "Đã chọn ${names[p.assignedPersonId]?.displayName ?: "người"}, chờ chọn khoản" else "Chưa rõ trả hộ ai"
             ) { nav.reconcile(p.sessionId, p.id) }
@@ -153,14 +186,9 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             Callout(Tone.Pending, "${d.summary.pendingReviewPayments.size} giao dịch chờ kiểm tra",
                 body = "Xác nhận thuộc đợt thu này trước khi phân bổ. Xem mục Giao dịch bên dưới.")
         }
+        item { SectionHeader("Từng người") }
         item {
-            SectionHeader("Từng người") {
-                AddButton("Thêm khoản") { adding = true }
-            }
-        }
-        val rows = d.summary.personSummaries.sortedByDescending { it.remainingVnd }
-        item {
-            if (rows.isEmpty()) EmptyState("Chưa có khoản nào", "Bấm “Thêm khoản” để ghi ai nợ gì.")
+            if (rows.isEmpty()) EmptyState("Chưa có khoản nào", "Bấm dấu cộng ở trên để ghi ai nợ gì.")
             else ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } }
         }
         item { SectionHeader("Giao dịch") }
@@ -182,16 +210,21 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     } }
 }
 
-private val EmptySeats = List(5) { Seat("empty-$it", "", null, 0f) }
-
-/** Share of a person's own bill that is still open; it is the food left in the bowl. */
-val PersonBalanceSummary.shareOwed: Float get() = if (totalOwedVnd <= 0) 0f else remainingVnd.toFloat() / totalOwedVnd
+/** Nobody owes anything yet, so somebody stands around. */
+@Composable
+private fun Alone() {
+    val crowd = remember { Crowd(closeUp = true) }
+    Text(crowd.line, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(start = 4.dp).clearAndSetSemantics {})
+    CloseUp(crowd, Seat("nobody", "Bạn này", 9, 0, "", paid = false), Modifier.height(240.dp).toEdges())
+}
 
 @Composable
-private fun TrayHeader(
-    d: SessionData, orders: List<CollectionSession>, onSelect: (String) -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onPerson: (String) -> Unit
+private fun OrderHeader(
+    d: SessionData, orders: List<CollectionSession>, crowd: Crowd, onSelect: (String) -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
+    onMoney: (Payment) -> Unit, onPerson: (String) -> Unit
 ) {
     val s = d.summary
+    val extra = s.pendingScopeUnallocatedVnd > 0 || s.overpaymentSurplusVnd > 0
     Row(verticalAlignment = Alignment.Top) {
         OrderName(s.session, orders, onSelect, Modifier.weight(1f))
         var menu by remember { mutableStateOf(false) }
@@ -204,27 +237,52 @@ private fun TrayHeader(
         }
     }
     Column(Modifier.padding(horizontal = 4.dp)) {
-        Text("Còn phải thu cho ${s.session.payerName}, trên tổng ${MoneyVnd.formatVnd(s.totalObligationsVnd)}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers), color = Muted)
-        BoxWithConstraints { RollingMoney(s.groupRemainingVnd, MaterialTheme.typography.displayLarge, if (s.groupRemainingVnd > 0) GlazeInk else LeafInk, maxWidth) }
-        Wrap(gap = 18.dp) {
-            Figure("Đã phân bổ", s.allocatedTotalVnd)
-            // Bowls count only what has been given to somebody, so this is why they can add up to more than the total above.
+        val total = MoneyVnd.formatVnd(s.totalObligationsVnd)
+        BoxWithConstraints {
+            if (s.groupRemainingVnd > 0 || s.totalObligationsVnd == 0L) RollingMoney(s.groupRemainingVnd, MaterialTheme.typography.displayLarge, Ink, maxWidth, prefix = "Còn ") { crowd.say("Con số cũng nằm.") }
+            else Text("Đủ rồi", style = MaterialTheme.typography.displayLarge, color = Ink)
+        }
+        Text(if (s.groupRemainingVnd > 0 && s.allocatedTotalVnd > 0) "${s.session.payerName} ứng $total, đã phân bổ ${MoneyVnd.formatVnd(s.allocatedTotalVnd)}" else "${s.session.payerName} ứng $total",
+            style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers), color = Muted)
+        if (extra) Wrap(gap = 18.dp) {
+            // What each person owes counts only money already given to somebody, so this is why they can add up to more than the figure above.
             if (s.pendingScopeUnallocatedVnd > 0) Figure("Chờ gán", s.pendingScopeUnallocatedVnd)
             if (s.overpaymentSurplusVnd > 0) Figure("Trả dư", s.overpaymentSurplusVnd)
         }
     }
-    // The biggest open bowls come first, so the tray opens on the person who owes most.
-    val seats = s.personSummaries.filter { it.totalOwedVnd > 0 || it.surplusVnd > 0 }.sortedByDescending { it.remainingVnd }
-    key(s.session.id) {
-        val motion = LocalBowlMotion.current
-        LazySusan(
-            seats.map {
-                val status = MainUiFormatting.personStatus(it).text
-                Seat(it.person.id, it.person.displayName, memberDish(it.person.id, null), it.shareOwed, it.remainingVnd, status,
-                    "${it.person.displayName}, $status" + if (it.remainingVnd > 0 && !status.startsWith("Còn")) ", còn ${MoneyVnd.formatVnd(it.remainingVnd)}" else "")
-            },
-            Modifier.padding(top = 14.dp, bottom = 10.dp), onOpen = { onPerson(it.id) }, bowlModifier = { motion(it.id) }
-        )
+    val looks = LocalLooks.current
+    val seats = s.personSummaries.filter { it.totalOwedVnd > 0 || it.surplusVnd > 0 }.sortedByDescending { it.remainingVnd }.mapNotNull { ps ->
+        val status = MainUiFormatting.personStatus(ps).text
+        // Somebody just added has no look for one frame; then they drop in.
+        val look = looks[ps.person.id] ?: return@mapNotNull null
+        Seat(ps.person.id, ps.person.displayName, look, ps.remainingVnd, when {
+            ps.remainingVnd > 0 -> MainUiFormatting.shortVnd(ps.remainingVnd)
+            ps.state == PersonLedgerState.OVERPAID_SURPLUS -> "dư ${MainUiFormatting.shortVnd(ps.surplusVnd)}"
+            else -> "xong"
+        }, description = "${ps.person.displayName}, $status" + if (ps.remainingVnd > 0 && !status.startsWith("Còn")) ", còn ${MoneyVnd.formatVnd(ps.remainingVnd)}" else "")
+    }
+    val waiting = s.unassignedInScopePayments.firstOrNull()
+    // What is left of the screen after the figures above and the first lines of the sheet below.
+    val density = LocalDensity.current
+    val screen = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val taken = with(density) { WindowInsets.statusBars.getTop(this).toDp() + (if (extra) 162 else 139).sp.toDp() } + LocalBottomInset.current + 180.dp
+    if (seats.isNotEmpty()) Stage(crowd, seats, Modifier.height((screen - taken).coerceIn(if (seats.size > 6) 305.dp else 270.dp, 480.dp)).toEdges(),
+        waiting?.let { LooseMoney(it.id, MainUiFormatting.shortVnd(it.amountVnd)) }, onMoney = { waiting?.let(onMoney) }) { onPerson(it.id) }
+    else Spacer(Modifier.height(18.dp))
+}
+
+/** The first thing on the sheet: what to do next, and what the crowd is up to. */
+@Composable
+private fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> Unit, onAdd: () -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+        Text(crowd.line, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).clearAndSetSemantics {})
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (action != null) Button(onClick = onAction, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(action, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (action != null) Surface(onClick = onAdd, shape = CircleShape, color = Mist, contentColor = Ink, modifier = Modifier.size(56.dp).semantics { contentDescription = "Thêm khoản"; role = Role.Button }) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, contentDescription = null) }
+            } else FilledTonalButton(onClick = onAdd, modifier = Modifier.cta()) { Text("Thêm khoản") }
+        }
     }
 }
 
@@ -248,8 +306,8 @@ private fun OrderName(session: CollectionSession, orders: List<CollectionSession
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             orders.forEach { o ->
                 val on = o.id == session.id
-                DropdownMenuItem(text = { Text(o.title, color = if (on) GlazeInk else Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = if (on) ({ Icon(Icons.Outlined.Check, contentDescription = "Đang xem", tint = GlazeInk) }) else null,
+                DropdownMenuItem(text = { Text(o.title, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = if (on) ({ Icon(Icons.Outlined.Check, contentDescription = "Đang xem", tint = Ink) }) else null,
                     onClick = { open = false; onSelect(o.id) })
             }
         }
@@ -273,7 +331,7 @@ private fun WaitingMoney(title: String, body: String, onOpen: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = Ink)
             Text(body, style = MaterialTheme.typography.bodySmall, color = SunInk)
         }
-        Button(onClick = onOpen) { Text("Đối soát") }
+        Button(onClick = onOpen) { Text("Chọn người") }
     }
 }
 
@@ -286,7 +344,7 @@ private fun PersonRow(ps: PersonBalanceSummary, onClick: () -> Unit) {
     ListRow(
         ps.person.displayName, onClick = onClick,
         meta = items.takeIf { !unsure || partly },
-        leading = { PersonBowl(ps.person.displayName, ps.person.id, level = rememberLevel(ps.shareOwed)) },
+        leading = { PersonBuddy(ps.person.displayName, ps.person.id) },
         titleEnd = {
             Text(if (ps.remainingVnd > 0) "Còn ${MoneyVnd.formatVnd(ps.remainingVnd)}" else status.text, style = MaterialTheme.typography.titleSmall.merge(TabularNumbers),
                 color = if (ps.remainingVnd > 0) ChiliInk else toneColors(status.tone).second, maxLines = 1)

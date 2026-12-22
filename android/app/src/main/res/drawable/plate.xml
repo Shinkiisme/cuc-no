@@ -1,5 +1,0 @@
-<!-- Drawn by android/art/draw.py. Change it there. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="380dp" android:height="380dp" android:viewportWidth="200" android:viewportHeight="200">
-    <path android:pathData="M200,100C200,155.23 155.23,200 100,200C44.77,200 0,155.23 0,100C0,44.77 44.77,0 100,0C155.23,0 200,44.77 200,100Z"><aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="74.00" android:centerY="60.00" android:gradientRadius="170.00"><item android:offset="0" android:color="#FFFFFF"/><item android:offset="0.6" android:color="#FBFCFC"/><item android:offset="1" android:color="#DDE5EA"/></gradient></aapt:attr></path>
-</vector>

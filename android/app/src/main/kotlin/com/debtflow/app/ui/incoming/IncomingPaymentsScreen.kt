@@ -30,7 +30,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.BuildConfig
-import com.debtflow.app.R
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
@@ -88,7 +87,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     var showSim by remember { mutableStateOf(false) }
     val d = data
 
-    SheetScreen(header = { TableTitle("Tiền về", art = R.drawable.art_coins, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" } ?: "Chưa có đợt thu để nhận tiền.") }) {
+    SheetScreen(header = { TableTitle("Tiền về", look = 4, subtitle = d?.let { "Đưa vào: ${it.summary.session.title}" } ?: "Chưa có đợt thu để nhận tiền.") }) {
         item {
             val (label, tone) = listenerStatus(health)
             // Working is the normal state, so it takes one quiet row; anything else asks for attention.
@@ -137,7 +136,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
                     }
                 }
                 item {
-                    ListCard(NotificationSimulator.scenario(), dividerInset = 16.dp) { n ->
+                    ListCard(NotificationSimulator.scenario(), dividerInset = 4.dp) { n ->
                         ListRow(n.label, meta = n.bigText.replace('\n', ' '), onClick = { vm.simulate(n) },
                             below = simResults[n.key]?.let { r -> { StatusChip(r, if (r.startsWith("Đã bỏ qua")) Tone.Neutral else Tone.Positive) } })
                     }

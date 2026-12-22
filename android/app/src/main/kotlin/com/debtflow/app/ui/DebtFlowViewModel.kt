@@ -117,21 +117,21 @@ data class PhotoState(
         get() = (assignments.values + extras).map(String::trim).filter(String::isNotEmpty).distinctBy { it.lowercase() }
 }
 
-/** One person's bowl before and after a payment; both are shares of what they owed in full. */
-data class PaidBowl(val person: Person, val before: Float, val after: Float, val remainingVnd: Long)
-data class PaidMoment(val bowls: List<PaidBowl>, val amountVnd: Long, val allClear: Boolean)
+/** One person's debt before and after a payment; both are shares of what they owed in full. */
+data class PaidShare(val person: Person, val before: Float, val after: Float, val remainingVnd: Long)
+data class PaidMoment(val shares: List<PaidShare>, val amountVnd: Long, val allClear: Boolean)
 
 fun paidMoment(summary: SessionLedgerSummary, assignments: List<AllocationAssignment>): PaidMoment? {
     val paid = assignments.associate { it.obligationId to it.amountVnd }
-    val bowls = summary.personSummaries.mapNotNull { ps ->
+    val shares = summary.personSummaries.mapNotNull { ps ->
         val amount = ps.obligations.sumOf { paid[it.obligation.id] ?: 0L }
         if (amount <= 0 || ps.totalOwedVnd <= 0) return@mapNotNull null
         val left = (ps.remainingVnd - amount).coerceAtLeast(0)
-        PaidBowl(ps.person, ps.remainingVnd.toFloat() / ps.totalOwedVnd, left.toFloat() / ps.totalOwedVnd, left)
+        PaidShare(ps.person, ps.remainingVnd.toFloat() / ps.totalOwedVnd, left.toFloat() / ps.totalOwedVnd, left)
     }
-    if (bowls.isEmpty()) return null
+    if (shares.isEmpty()) return null
     val amount = paid.values.sum()
-    return PaidMoment(bowls, amount, allClear = summary.personSummaries.sumOf { it.remainingVnd } <= amount)
+    return PaidMoment(shares, amount, allClear = summary.personSummaries.sumOf { it.remainingVnd } <= amount)
 }
 
 /** Resolves typed names to saved people (name or alias); unknown names get one fresh id per call site. */

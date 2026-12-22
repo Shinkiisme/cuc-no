@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
@@ -86,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
+import com.debtflow.app.ui.theme.Action
 import com.debtflow.app.ui.theme.ButtonShape
 import com.debtflow.app.ui.theme.Card
 import com.debtflow.app.ui.theme.CardShape
@@ -94,25 +96,24 @@ import com.debtflow.app.ui.theme.ChiliSolid
 import com.debtflow.app.ui.theme.ChiliWash
 import com.debtflow.app.ui.theme.ChipShape
 import com.debtflow.app.ui.theme.FieldShape
-import com.debtflow.app.ui.theme.Glaze
-import com.debtflow.app.ui.theme.GlazeInk
-import com.debtflow.app.ui.theme.GlazeWash
 import com.debtflow.app.ui.theme.Hairline
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.LeafInk
 import com.debtflow.app.ui.theme.LeafWash
+import com.debtflow.app.ui.theme.Link
 import com.debtflow.app.ui.theme.Mist
 import com.debtflow.app.ui.theme.Muted
-import com.debtflow.app.ui.theme.OnGlaze
+import com.debtflow.app.ui.theme.OnAction
 import com.debtflow.app.ui.theme.Outline
 import com.debtflow.app.ui.theme.Plain
+import com.debtflow.app.ui.theme.Soft
 import com.debtflow.app.ui.theme.SunInk
 import com.debtflow.app.ui.theme.SunWash
 import com.debtflow.app.ui.theme.TabularNumbers
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.Person
 
-/** Everyone in the order they were added, so one person keeps one dish on every screen. */
+/** Everyone who has been saved, in the order they were added. */
 val LocalPeople = compositionLocalOf<List<Person>> { emptyList() }
 
 /** Height taken by the dock or the system bar; scrolling content must end above it. */
@@ -161,14 +162,13 @@ fun VndText(
 @Composable
 fun MoneyFigure(
     amountVnd: Long, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.displaySmall,
-    color: Color = GlazeInk, prefix: String = ""
+    color: Color = Ink, prefix: String = ""
 ) {
     Text(
         buildAnnotatedString {
-            // The plus sign and the đ of the signboard face do not sit well next to its digits.
-            if (prefix.isNotEmpty()) withStyle(SpanStyle(fontFamily = Plain, fontSize = 0.8.em)) { append(prefix) }
+            append(prefix)
             append(MoneyVnd.formatVnd(amountVnd).removeSuffix("đ"))
-            withStyle(SpanStyle(fontFamily = Plain, fontWeight = FontWeight.SemiBold, fontSize = 0.5.em)) { append("\u200Ađ") }
+            withStyle(SpanStyle(fontSize = 0.6.em)) { append("\u200Ađ") }
         },
         style = style.merge(TabularNumbers), color = color, maxLines = 1,
         // Read as one plain amount, without the hair space.
@@ -200,8 +200,8 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
 
 // ---------------- Surfaces ----------------
 
-/** White on the table, held by a hairline instead of a shadow: only porcelain casts shadows. */
-fun Modifier.surface() = clip(CardShape).background(Card).border(1.dp, Hairline, CardShape)
+/** A soft card on the white sheet. */
+fun Modifier.surface() = clip(CardShape).background(Mist)
 
 @Composable
 fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -209,12 +209,12 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
 }
 
 /**
- * Rows on one white surface, with hairlines that start at the text edge.
+ * Rows straight on the sheet, with hairlines that start at the text edge.
  * shortcut: rows are composed together, fine for a group's tens of rows; use per-item shapes in the LazyColumn past a few hundred.
  */
 @Composable
-fun <T> ListCard(items: List<T>, dividerInset: Dp = 76.dp, row: @Composable (T) -> Unit) {
-    Column(Modifier.fillMaxWidth().surface()) {
+fun <T> ListCard(items: List<T>, dividerInset: Dp = 64.dp, row: @Composable (T) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
         items.forEachIndexed { i, item ->
             if (i > 0) HorizontalDivider(Modifier.padding(start = dividerInset), color = Hairline)
             row(item)
@@ -229,8 +229,8 @@ fun ListRow(
     titleEnd: (@Composable () -> Unit)? = null, below: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
-        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 13.dp),
+        modifier.fillMaxWidth().clip(FieldShape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         leading?.invoke()
@@ -286,7 +286,7 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
 // ---------------- Controls ----------------
 
 /** Full-width main action. */
-fun Modifier.cta() = fillMaxWidth().heightIn(min = 54.dp)
+fun Modifier.cta() = fillMaxWidth().heightIn(min = 56.dp)
 
 @Composable
 fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) =
@@ -298,7 +298,7 @@ fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
 
 @Composable
 fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp), content: @Composable RowScope.() -> Unit) =
-    MaterialTextButton(onClick, modifier.heightIn(min = 48.dp), enabled, ButtonShape, colors = ButtonDefaults.textButtonColors(contentColor = GlazeInk), contentPadding = contentPadding, content = content)
+    MaterialTextButton(onClick, modifier.heightIn(min = 48.dp), enabled, ButtonShape, colors = ButtonDefaults.textButtonColors(contentColor = Link), contentPadding = contentPadding, content = content)
 
 /** A quiet action beside a heading. */
 @Composable
@@ -309,7 +309,7 @@ fun AddButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = Text
 
 @Composable
 fun DangerButton(text: String, onClick: () -> Unit) {
-    Button(onClick, colors = ButtonDefaults.buttonColors(containerColor = ChiliSolid)) { Text(text) }
+    Button(onClick, colors = ButtonDefaults.buttonColors(containerColor = ChiliSolid, contentColor = Color.White)) { Text(text) }
 }
 
 /** Stays between the status bar and the keyboard, so its buttons can always be reached; long content scrolls. */
@@ -343,11 +343,11 @@ fun NameDialog(title: String, label: String, initial: String, onDismiss: () -> U
 /** Two or three ways to do one thing. */
 @Composable
 fun Segmented(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    Row(modifier.background(Mist, FieldShape).padding(3.dp).selectableGroup()) {
+    Row(modifier.background(Mist, CircleShape).padding(4.dp).selectableGroup()) {
         labels.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.clip(ChipShape).then(if (on) Modifier.background(Card) else Modifier).selectable(on, role = Role.Tab) { onSelect(i) }.heightIn(min = 42.dp).padding(horizontal = 14.dp),
+                Modifier.clip(CircleShape).then(if (on) Modifier.background(Card) else Modifier).selectable(on, role = Role.Tab) { onSelect(i) }.heightIn(min = 42.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center
             ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Ink else Muted, maxLines = 1) }
         }
@@ -365,13 +365,13 @@ fun Tabs(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onS
     Row(modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup().drawBehind {
         val line = 1.dp.toPx(); val mark = 3.dp.toPx(); val pad = 4.dp.toPx()
         drawRect(Hairline, Offset(pad, size.height - line), Size(size.width - pad * 2, line))
-        drawRoundRect(GlazeInk, Offset(x + pad, size.height - mark), Size((w - pad * 2).coerceAtLeast(0f), mark), CornerRadius(mark))
+        drawRoundRect(Ink, Offset(x + pad, size.height - mark), Size((w - pad * 2).coerceAtLeast(0f), mark), CornerRadius(mark))
     }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         labels.forEachIndexed { i, label ->
             val on = i == selected
             Box(Modifier.onGloballyPositioned { spots[i] = it.positionInParent().x to it.size.width.toFloat() }.clip(ChipShape).selectable(on, role = Role.Tab) { onSelect(i) }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) GlazeInk else Muted, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) Ink else Muted, maxLines = 1)
             }
         }
     }
@@ -383,8 +383,8 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected, onClick = onClick, shape = ChipShape, border = null,
         label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(vertical = 8.dp)) },
-        colors = FilterChipDefaults.filterChipColors(containerColor = GlazeWash, labelColor = GlazeInk,
-            selectedContainerColor = Glaze, selectedLabelColor = OnGlaze)
+        colors = FilterChipDefaults.filterChipColors(containerColor = Soft, labelColor = Ink,
+            selectedContainerColor = Action, selectedLabelColor = OnAction)
     )
 }
 
@@ -394,11 +394,11 @@ fun RemovableChip(name: String, onRemove: () -> Unit) {
         selected = true, onClick = onRemove, shape = ChipShape, border = null,
         label = { Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 8.dp)) },
         trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Bỏ $name", Modifier.size(18.dp)) },
-        colors = InputChipDefaults.inputChipColors(selectedContainerColor = GlazeWash, selectedLabelColor = GlazeInk, selectedTrailingIconColor = GlazeInk)
+        colors = InputChipDefaults.inputChipColors(selectedContainerColor = Soft, selectedLabelColor = Ink, selectedTrailingIconColor = Muted)
     )
 }
 
-/** White field with a thin outline that turns blue on focus; it reads on the table and inside a card. */
+/** White field with a thin outline that darkens on focus; it reads on the sheet and inside a card. */
 @Composable
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, support: String? = null,
@@ -417,9 +417,9 @@ fun Field(
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Card, unfocusedContainerColor = Card, disabledContainerColor = Mist,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-                focusedLabelColor = GlazeInk, cursorColor = GlazeInk
+                focusedLabelColor = Muted, cursorColor = Link
             ),
-            modifier = Modifier.fillMaxWidth().border(if (focused) 2.dp else 1.dp, if (focused) GlazeInk else Outline, FieldShape)
+            modifier = Modifier.fillMaxWidth().border(if (focused) 2.dp else 1.dp, if (focused) Ink else Outline, FieldShape)
         )
         if (support != null) MutedText(support, Modifier.padding(start = 16.dp, top = 4.dp))
     }

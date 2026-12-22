@@ -2,7 +2,9 @@ package com.debtflow.app
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.debtflow.core.data.DebtFlowDatabase
 import com.debtflow.core.data.KeystoreTemplateCipher
 import com.debtflow.core.data.LedgerDao
@@ -36,6 +38,24 @@ class AppSettingsStore(context: Context) {
             darkState.value = value
             prefs.edit().apply { if (value == null) remove("dark") else putBoolean("dark", value) }.apply()
         }
+
+    private val calmState = mutableStateOf(prefs.getBoolean("calm", false))
+
+    /** "Bớt vô tri": the people on screen stand still. */
+    var calm: Boolean
+        get() = calmState.value
+        set(value) { calmState.value = value; prefs.edit().putBoolean("calm", value).apply() }
+
+    private val lookPrefs = context.getSharedPreferences("debtflow_looks", Context.MODE_PRIVATE)
+
+    /** Which food or animal each person is, by person id. */
+    var looks by mutableStateOf(lookPrefs.all.mapNotNull { (id, look) -> (look as? Int)?.let { id to it } }.toMap())
+        private set
+
+    fun saveLooks(all: Map<String, Int>) {
+        looks = all
+        lookPrefs.edit().clear().apply { all.forEach { (id, look) -> putInt(id, look) } }.apply()
+    }
 }
 
 class AppGraph(

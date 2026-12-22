@@ -1,54 +1,31 @@
-# Men lam
+# DebtFlow: "vô tri"
 
-DebtFlow's look: a shared meal seen from above, on hand-painted blue and white porcelain (Bát Tràng). Group debts start at a table, so the ledger is that table.
+Everybody who owes money is a piece of food or an animal, standing around, looking at nothing. Money, buttons and reminder texts are plain and serious; the people are not.
 
-## Idea
+## Rules
 
-- **The tray is the ledger.** A porcelain tray carries one bowl per person. It turns under the finger and stops with one person in front.
-- **Food is debt.** The food left in a bowl is the share still owed. An empty bowl shows the lotus painted on its bottom: paid in full.
-- **One border per order.** Vine, waves, fret or lotus band, by the order's age, so two orders in a row never look the same.
-- **Everything else is quiet.** The tray is the only loud thing on a screen; the rest is white cards, hairlines and text.
+- **The people do not react.** Whatever is done to a body, the face stays the same: two dots and a small mouth. No smiles for a payment, no confetti, no outlines, no gradients on bodies, no accessories. The one thing a person may carry is a coin on the head: paid in full.
+- **Only food and animals**, 17 forms (`components/Forms.kt`). No objects. A look is stored per person by its place in that list, so new forms go at the end.
+- **Size is debt.** Who owes most is biggest and in the front row, `(debt / biggest debt) ^ 0.35`, never smaller than 44%. Whoever has paid stands at the back at 53%.
+- **Playing never touches the ledger.** The crowd (`components/Crowd.kt`) knows amounts only to draw them. A tap opens a person; dropping the coin on somebody only opens the page where the user decides.
+- **One dry remark at a time**, under the title of the sheet. It states what happened ("Huy nằm. Không rõ lý do."), never jokes about the debt itself, and is hidden from screen readers.
+- **Everything has a serious way too**: the list under the stage has everybody and every amount, each person on the stage is a button for TalkBack with the exact amount, and "Bớt vô tri" in Settings (or animations turned off on the phone) makes everybody stand still.
 
-## Color (`ui/theme/Theme.kt`)
+## Layout
 
-- Every color is a getter that reads `Night`, so composition and drawing follow the theme: the phone's, or light or dark as chosen in Settings.
-- `Glaze` / `GlazeInk` (painted blue): actions, links, the main amount. No second accent for actions.
-- `Table`, `Card`, `Mist`, `Hairline`, `Outline`: the surfaces. `Ink` and `Muted`: the text.
-- Leaf, Chili and Sun washes with their Ink text: fine, problem, waiting for you. Always with words.
-- Porcelain stays white at night, only dimmed. Text on it uses the fixed `Paint*` colors, never `Ink`.
+A pale floor (`Table` to `TableLow`) with the header and whoever stands on it; a white sheet (`Card`, 30 dp corners) with everything that is read, scrolling up over the floor. Soft cards (`Mist`) on the sheet, lists straight on it with hairlines. 20 dp at the sides, text 4 dp further in. No shadows except the soft spot under people.
+
+## Colour
+
+`theme/Theme.kt` is the only place with colours. Ink navy is the main action and all large figures; `Link` blue is text that can be tapped; red, green and yellow only mean owed, settled and waiting. At night the floor is darker than the sheet; bodies keep their pastel colours and faces stay dark.
 
 ## Type
 
-- **Phudu** (OFL, by a Vietnamese designer, after shop signs): order names and money only. It has capitals only.
-- **Be Vietnam Pro** (OFL): everything else.
-
-## Pictures
-
-- `art/draw.py` draws all of them, launcher icon included. Do not edit the vectors by hand. From `android/`:
-  `python3 -I art/draw.py app/src/main/res/drawable`, or `--svg FOLDER` for a preview.
-- `rememberPicture` turns each into a bitmap once and shares it; a vector this detailed is too slow to draw every frame.
-
-## Parts
-
-- `SheetScreen`: the only screen layout. `TableTitle` is its header, a footer can be pinned.
-- `LazySusan` + `Seat`: up to 4 people have name and amount under the bowl; 5 to 9 have names, with the front person's amount in the middle; more have no names. 18 bowls at most; the list below is always complete.
-- Names on a tray are short (`MainUiFormatting.trayNames`) and stop growing with the phone's text size before they touch. The list below has the full name at the full size.
-- `ServingTray`: the long tray while people are being added.
-- `PersonBowl` / `Bowl`: every person everywhere. The name is always next to it, so nobody is told apart by the dish alone. An unknown sender has an empty bowl.
-- `AlertDialog`, `Button`, `TextButton`: use the ones in `CommonComponents.kt`, not Material's. Ours keep dialogs clear of the keyboard and touch targets at 48 dp.
-
-## Space
-
-- Text never touches a rim, a bowl, a line or a button. Check 360 dp wide at text size 1.3, long names, and 4, 5, 7 and 12 people.
+Bricolage Grotesque (OFL, one variable file). `Big` is its 40-point cut for figures and titles, `Plain` its 15-point cut for reading. Amounts in text use tabular figures. "45k, 1tr840" only under people on the stage, where `1.840.000đ` does not fit; never rounded.
 
 ## Motion
 
-- Tray: laid once when a screen opens, follows the finger, settles by spring with a tick per person. A flick always reaches the next person.
-- Money digits roll; food level settles; a bowl on the tray flies to the person's page and back.
-- `PaidMomentOverlay` after an allocation: coin, food goes down, petals when a bowl is cleared. Under 4 seconds, any tap closes it.
-- Nothing loops. Durations follow the system animation setting.
-
-## Never
-
-- Cream paper, glass, glow, gradient text, emoji, icon tiles on rows, cards in cards, colored tables.
-- Rays behind the tray.
+- The soft body is a spring (stiffness 240, damping 8), so it overshoots; places are eased. All rates are per second, not per frame.
+- Pull more than 2.9 times the height, or 180 dp away, and the person comes off the floor. Six on one head fall down. Tilt counts from how the phone has been held for the last seconds.
+- When nobody moves, nothing is drawn except blinks, so the screen can stay open without draining the battery.
+- A dragged person keeps the gesture; the page scrolls from the sheet, or from the floor between people.

@@ -29,13 +29,24 @@ object MainUiFormatting {
     // Only family names that are rarely given names, so a nickname such as "Minh bạn Lan" is never cut.
     private val familyNames = setOf("nguyen", "tran", "le", "pham", "huynh", "phan", "vo", "dang", "bui", "do", "ho", "ngo", "ly")
 
-    /** Short names for under a bowl: "Nguyễn Hoàng Bảo Châu" is "Bảo Châu", unless that would name two people. */
+    /** Short names for under a person: "Nguyễn Hoàng Bảo Châu" is "Bảo Châu", unless that would name two people. */
     fun trayNames(names: List<String>): List<String> {
         val short = names.map { name ->
             val words = name.trim().split(' ').filter(String::isNotEmpty)
             if (words.size > 2 && foldName(words[0]) in familyNames) words.takeLast(2).joinToString(" ") else name
         }
         return names.mapIndexed { i, name -> if (short.count { sameName(it, short[i]) } > 1) name else short[i] }
+    }
+
+    /** An amount the way people say it, for places too small for "1.840.000đ": 45k, 1tr840, 2tr. Never rounded. */
+    fun shortVnd(amountVnd: Long): String {
+        val k = amountVnd / 1000
+        return when {
+            amountVnd % 1000 != 0L || k == 0L || k >= 1_000_000 -> MoneyVnd.formatVnd(amountVnd)
+            k < 1000 -> "${k}k"
+            k % 1000 == 0L -> "${k / 1000}tr"
+            else -> "${k / 1000}tr${(k % 1000).toString().padStart(3, '0')}"
+        }
     }
 
     fun personStatus(ps: PersonBalanceSummary): StatusLabel = when (ps.state) {

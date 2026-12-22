@@ -38,7 +38,7 @@ import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
-import com.debtflow.app.ui.components.PersonBowl
+import com.debtflow.app.ui.components.PersonBuddy
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.SenderPicture
 import com.debtflow.app.ui.components.SheetScreen
@@ -47,7 +47,6 @@ import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
-import com.debtflow.app.ui.ledger.shareOwed
 import com.debtflow.app.ui.ledger.sourceLabel
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.ChiliInk
@@ -140,7 +139,7 @@ private fun PaymentHeader(p: Payment, allocated: Boolean) {
         }
         SenderPicture(p.senderName, 116.dp)
     }
-    Column(Modifier.padding(start = 4.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (!p.note.isNullOrBlank()) Text("Nội dung: ${p.note}", style = MaterialTheme.typography.bodyMedium, color = Ink)
         MutedText(listOfNotNull(sourceLabel(p.source), p.txnCode?.let { "Mã GD $it" }, p.accountMask?.let { "TK $it" }).joinToString(" · "))
     }
@@ -231,7 +230,7 @@ private fun CandidateCard(c: ReconciliationCandidate, d: SessionData, actionLabe
     val desc = d.summary.personSummaries.flatMap { it.obligations }.associate { it.obligation.id to it.obligation.description }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PersonBowl(c.personName, c.personId, 56.dp, level = { d.summary.personSummaries.firstOrNull { it.person.id == c.personId }?.shareOwed ?: 1f })
+            PersonBuddy(c.personName, c.personId, 56.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(c.personName, style = MaterialTheme.typography.titleMedium, color = Ink)
                 c.assignments.singleOrNull()?.let { MutedText(desc[it.obligationId] ?: "Khoản") }

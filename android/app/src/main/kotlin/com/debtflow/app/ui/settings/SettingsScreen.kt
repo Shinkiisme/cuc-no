@@ -26,7 +26,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debtflow.app.BuildConfig
-import com.debtflow.app.R
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AlertDialog
@@ -38,7 +37,7 @@ import com.debtflow.app.ui.components.FilledTonalButton
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.ListRow
 import com.debtflow.app.ui.components.MutedText
-import com.debtflow.app.ui.components.PersonBowl
+import com.debtflow.app.ui.components.PersonBuddy
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.Segmented
 import com.debtflow.app.ui.components.SheetScreen
@@ -69,12 +68,16 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
-    SheetScreen(header = { TableTitle("Cài đặt", art = R.drawable.art_teapot, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
+    SheetScreen(header = { TableTitle("Cài đặt", look = 9, subtitle = "Miễn phí, chỉ chạy trên máy này.") }) {
         item {
             val modes = listOf(null to "Theo máy", false to "Sáng", true to "Tối")
             SectionHeader("Giao diện") {
                 Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == vm.settings.dark }) { vm.settings.dark = modes[it].first }
             }
+        }
+        item {
+            ListRow("Bớt vô tri", Modifier.toggleable(vm.settings.calm, role = Role.Switch) { vm.settings.calm = it }, meta = "Mọi người đứng yên. Chạm vào ai thì mở người đó.",
+                trailing = { Switch(checked = vm.settings.calm, onCheckedChange = null) })
         }
         item { SectionHeader("Đọc thông báo ngân hàng") }
         item {
@@ -97,7 +100,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         }
         item { SectionHeader("Ngân hàng được đọc") }
         item {
-            ListCard(vm.allowlist.banks, dividerInset = 16.dp) { bank ->
+            ListCard(vm.allowlist.banks, dividerInset = 4.dp) { bank ->
                 val on = bank.packageName in enabled
                 ListRow(bank.displayName, Modifier.toggleable(on, role = Role.Switch) { vm.allowlist.setEnabled(bank.packageName, it) },
                     trailing = { Switch(checked = on, onCheckedChange = null) })
@@ -108,7 +111,7 @@ fun SettingsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         else item {
             ListCard(people) { p ->
                 val n = counts[p.id] ?: 0
-                ListRow(p.displayName, onClick = { nav.person(sessionId ?: "none", p.id) }, leading = { PersonBowl(p.displayName, p.id) },
+                ListRow(p.displayName, onClick = { nav.person(sessionId ?: "none", p.id) }, leading = { PersonBuddy(p.displayName, p.id) },
                     trailing = { StatusChip(if (n > 0) "$n mẫu mặt" else "Chưa có mẫu mặt", if (n > 0) Tone.Positive else Tone.Neutral) })
             }
         }

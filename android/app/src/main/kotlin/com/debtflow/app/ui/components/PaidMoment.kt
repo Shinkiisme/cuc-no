@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +25,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -40,29 +43,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.debtflow.app.R
 import com.debtflow.app.ui.PaidMoment
-import com.debtflow.app.ui.theme.GlazeInk
-import com.debtflow.app.ui.theme.GlazeWash
 import com.debtflow.app.ui.theme.Ink
+import com.debtflow.app.ui.theme.Link
 import com.debtflow.app.ui.theme.Muted
+import com.debtflow.app.ui.theme.Soft
 import com.debtflow.app.ui.theme.Table
+import com.debtflow.app.ui.theme.TableLow
 import com.debtflow.core.domain.model.MoneyVnd
 import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Plays once after money is allocated: a coin drops in, the bowl empties, and a cleared bowl throws lotus petals. */
+/** Plays once after money is allocated: a coin drops on the head of whoever paid and stays there when nothing is left. Nobody is impressed. */
 @Composable
 fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
-    val table = Table
-    val money = rememberPicture(R.drawable.coin, 100.dp)
+    val high = Table; val low = TableLow
     val haptics = LocalHapticFeedback.current
     val open = remember(moment) { Animatable(0f) }
     val coin = remember(moment) { Animatable(0f) }
-    val drain = remember(moment) { Animatable(0f) }
-    val petals = remember(moment) { Animatable(0f) }
-    val cleared = moment.bowls.any { it.remainingVnd <= 0 }
+    val squash = remember(moment) { Animatable(0f) }
+    val leaves = remember(moment) { Animatable(0f) }
+    val cleared = moment.shares.any { it.remainingVnd <= 0 }
     BackHandler(onBack = onDone)
     LaunchedEffect(moment) {
         coroutineScope {
@@ -70,10 +74,10 @@ fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
             delay(260)
             coin.animateTo(1f, tween(430, easing = { it * it }))
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            if (cleared) launch { delay(500); petals.animateTo(1f, tween(1700, easing = LinearEasing)) }
-            drain.animateTo(1f, spring(0.85f, 60f))
+            launch { leaves.animateTo(1f, tween(500)) }
+            squash.animateTo(0f, spring(0.22f, 170f), initialVelocity = 5f)
         }
-        delay(if (cleared) 500 else 700)
+        delay(if (cleared) 1100 else 700)
         open.animateTo(0f, tween(260))
         onDone()
     }
@@ -81,63 +85,48 @@ fun PaidMomentOverlay(moment: PaidMoment, onDone: () -> Unit) {
         Modifier.fillMaxSize().clickable(onClickLabel = "Đóng", onClick = onDone).drawWithContent {
             val reach = hypot(size.width, size.height) / 2 * open.value
             clipPath(Path().apply { addOval(Rect(center, reach)) }) {
-                drawRect(table)
+                drawRect(Brush.verticalGradient(listOf(high, low)))
                 this@drawWithContent.drawContent()
             }
-        }.drawBehind { if (petals.value > 0f) fallingPetals(petals.value, GlazeWash, GlazeInk) },
+        },
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.padding(28.dp)) {
-            val size = when (moment.bowls.size) { 1 -> 250.dp; 2 -> 156.dp; else -> 104.dp }
+            val size = when (moment.shares.size) { 1 -> 230.dp; 2 -> 148.dp; else -> 100.dp }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                moment.bowls.take(3).forEach { b ->
-                    Box(contentAlignment = Alignment.Center) {
-                        PersonBowl(b.person.displayName, b.person.id, size, Modifier.graphicsLayer {
-                            val hit = sin(drain.value.coerceIn(0f, 1f) * Math.PI).toFloat() * 0.05f
-                            scaleX = 1f + hit; scaleY = 1f - hit
-                        }, level = { b.before + (b.after - b.before) * drain.value })
-                        if (coin.value > 0f && coin.value < 1f) Box(Modifier.graphicsLayer {
-                            translationY = -(1f - coin.value) * 620.dp.toPx()
-                            rotationX = coin.value * 720f
-                            val s = 1.25f - 0.45f * coin.value
-                            scaleX = s; scaleY = s
-                        }.drawBehind { drawPicture(money, center, size.toPx() * 0.4f) })
-                    }
+                moment.shares.take(3).forEach { b ->
+                    val look = lookOf(b.person.id, b.person.displayName) ?: return@forEach
+                    val pose = remember(look) { Pose() }
+                    Box(Modifier.size(size).drawBehind {
+                        val form = formOf(look)
+                        val side = this.size.minDimension / density
+                        val unit = min(side / form.wide, side * 0.84f / form.tall).let { min(it, side * 0.95f) }
+                        val w = unit * form.wide; val h = unit * form.tall
+                        pose.oy = squash.value * h
+                        pose.lookY = if (coin.value < 1f) -1.6f else -1.6f * (1f - leaves.value)
+                        val landed = coin.value >= 1f
+                        scale(density, density, Offset.Zero) {
+                            drawGround(side / 2, side, w * 0.56f, w * 0.06f)
+                            drawBuddy(look, pose, side / 2, side, w, h, paid = landed && b.remainingVnd <= 0)
+                            // Part of a debt: the coin goes in and is gone.
+                            val r = w * 0.15f * if (landed) 1f - leaves.value else 1f
+                            if (!landed || b.remainingVnd > 0) if (r > 0f) drawCoin(side / 2, side - h - w * 0.08f - (1f - coin.value) * 620f, r)
+                        }
+                    })
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                val first = moment.bowls.first()
+                val first = moment.shares.first()
                 Text(when {
-                    moment.allClear -> "Cả mâm đã trả đủ"
-                    moment.bowls.size > 1 -> "Đã trừ nợ ${moment.bowls.size} người"
+                    moment.allClear -> "Không ai còn nợ ai"
+                    moment.shares.size > 1 -> "Đã trừ nợ ${moment.shares.size} người"
                     cleared -> "${first.person.displayName} đã trả đủ"
                     else -> "${first.person.displayName} còn ${MoneyVnd.formatVnd(first.remainingVnd)}"
                 }, style = MaterialTheme.typography.headlineMedium, color = Ink, textAlign = TextAlign.Center)
-                Text("Vừa ghi nhận ${MoneyVnd.formatVnd(moment.amountVnd)}", style = MaterialTheme.typography.bodyLarge, color = Muted)
+                Text("Vừa ghi nhận ${MoneyVnd.formatVnd(moment.amountVnd)}. ${if (moment.shares.size > 1) "Không ai" else first.person.displayName + " không"} nói gì.",
+                    style = MaterialTheme.typography.bodyLarge, color = Muted, textAlign = TextAlign.Center)
             }
-        }
-    }
-}
-
-/** Painted petals: a pale wash with a blue edge. */
-private fun DrawScope.fallingPetals(t: Float, wash: Color, line: Color) {
-    val length = 13.dp.toPx()
-    val edge = Stroke(1.dp.toPx())
-    repeat(26) { i ->
-        // Fixed pseudo-random spread: the same burst every time, no state to keep.
-        val lane = ((i * 73) % 100) / 100f
-        val late = ((i * 37) % 40) / 100f
-        val p = ((t - late) / (1f - late)).coerceIn(0f, 1f)
-        if (p <= 0f || p >= 1f) return@repeat
-        val at = Offset(size.width * lane + sin(p * 6f + i) * 26.dp.toPx(), -length + (size.height + length * 2) * p)
-        rotate(i * 47f + p * 260f, at) {
-            val petal = Path().apply {
-                moveTo(at.x - length, at.y)
-                quadraticTo(at.x, at.y - length * 0.85f, at.x + length, at.y)
-                quadraticTo(at.x, at.y + length * 0.85f, at.x - length, at.y)
-            }
-            drawPath(petal, wash); drawPath(petal, line.copy(alpha = 0.55f), style = edge)
         }
     }
 }
