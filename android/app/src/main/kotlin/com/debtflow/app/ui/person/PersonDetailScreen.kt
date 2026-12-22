@@ -66,7 +66,7 @@ import com.debtflow.core.domain.model.ReminderDraft
 
 @Composable
 fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: String, onBack: () -> Unit) {
-    val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(null)
+    val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(remember(sessionId) { vm.shownData(sessionId) })
     val people by vm.people.collectAsStateWithLifecycle()
     val counts by vm.faceCounts.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()

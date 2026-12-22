@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -127,7 +128,7 @@ fun LazySusan(
             Modifier.fillMaxSize().graphicsLayer { val s = 0.86f + 0.14f * lay.value; scaleX = s; scaleY = s }
         ) {
             Box(Modifier.fillMaxSize().trayBase())
-            Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn.value + (lay.value - 1f) * 70f }.trayPattern())
+            Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn.value + (lay.value - 1f) * 70f; compositingStrategy = CompositingStrategy.Offscreen }.trayPattern())
         }
         Box(Modifier.size(full * orbit - bowl), contentAlignment = Alignment.Center) { center(full * orbit - bowl - 14.dp) }
         shown.forEachIndexed { i, seat ->

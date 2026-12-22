@@ -219,6 +219,9 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
 
     fun selectSession(id: String) { selected.value = id }
 
+    /** The order already on screen, so a page opened from it has its rows in the first frame. */
+    fun shownData(sessionId: String): SessionData? = currentData.value?.takeIf { it.summary.session.id == sessionId }
+
     /** Summary re-emits on every ledger table change; payments and allocations are re-read alongside it. */
     fun sessionData(sessionId: String): Flow<SessionData?> = combine(
         repository.observeSessionSummary(sessionId).map { summary ->

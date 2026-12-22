@@ -60,7 +60,7 @@ import com.debtflow.core.domain.model.ReconciliationCandidate
 
 @Composable
 fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String, nav: AppNavigator) {
-    val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(null)
+    val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(remember(sessionId) { vm.shownData(sessionId) })
     val busy by vm.busy.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
     val d = data

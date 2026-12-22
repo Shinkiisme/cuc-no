@@ -1,27 +1,34 @@
 package com.debtflow.app.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,22 +124,26 @@ fun DrawScope.drawLotus(center: Offset, inner: Float, outer: Float, petals: Int,
     repeat(petals) { i -> rotate(i * 360f / petals, center) { drawPath(petal, fill); drawPath(petal, line, style = Stroke(width)) } }
 }
 
+private fun Modifier.bowlShadow() = drawWithCache {
+    val r = size.minDimension / 2 * 0.94f
+    val fall = Offset(size.width / 2 + r * 0.04f, size.height / 2 + r * 0.2f)
+    val shadow = Brush.radialGradient(0.6f to Color(0x80060A32), 1f to Color(0x00060A32), center = fall, radius = r * 1.16f)
+    onDrawBehind { drawCircle(shadow, r * 1.16f, fall) }
+}
+
 /**
  * A porcelain bowl from above. [level] is the share still owed: the food shrinks as it is paid
  * and an empty bowl shows the lotus painted on its bottom.
  */
-fun Modifier.bowl(dish: Int?, level: () -> Float): Modifier = drawWithCache {
+private fun Modifier.bowl(dish: Int?, level: () -> Float): Modifier = drawWithCache {
     val r = size.minDimension / 2 * 0.94f
     val c = Offset(size.width / 2, size.height / 2)
-    val fall = Offset(c.x + r * 0.04f, c.y + r * 0.2f)
-    val shadow = Brush.radialGradient(0.6f to Color(0x80060A32), 1f to Color(0x00060A32), center = fall, radius = r * 1.16f)
     val glaze = Brush.radialGradient(0f to Porcelain, 0.75f to Color(0xFFF3F6FF), 1f to Color(0xFFC6D1F1), center = c - Offset(r * 0.25f, r * 0.35f), radius = r * 1.45f)
     val well = r * 0.82f
     val inside = Brush.radialGradient(0f to Porcelain, 0.7f to Color(0xFFEBF0FF), 1f to Color(0xFFB2BFE8), center = c + Offset(well * 0.18f, well * 0.25f), radius = well * 1.2f)
     val line = r * 0.024f
     val chevron = Path().apply { moveTo(-r * 0.045f, r * 0.035f); lineTo(0f, -r * 0.035f); lineTo(r * 0.045f, r * 0.035f) }
     onDrawBehind {
-        drawCircle(shadow, r * 1.16f, fall)
         drawCircle(glaze, r, c)
         drawCircle(Cobalt, r * 0.975f, c, style = Stroke(r * 0.03f))
         // Each dish also has its own painted rim, so people differ by more than color.
@@ -178,10 +189,17 @@ fun PersonBowl(name: String?, id: String? = null, size: Dp = 48.dp, modifier: Mo
 fun Bowl(name: String?, dish: Int?, size: Dp, modifier: Modifier = Modifier, level: () -> Float = { 1f }) {
     // Blank is a bowl nobody has taken yet; a missing name is somebody we do not know.
     val initial = if (name == null) "?" else name.trim().substringAfterLast(' ').take(1).uppercase()
-    val full = dish != null && level() > 0.001f
-    Box(modifier.size(size).bowl(dish, level).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        val text = if (full) size.value * 0.36f else size.value * 0.25f
-        Text(initial, color = if (full) Dishes[dish!!].onColor else Cobalt,
-            style = TextStyle(fontFamily = Signboard, fontSize = text.sp, lineHeight = (text * 1.2f).sp))
+    val measurer = rememberTextMeasurer()
+    val letter = remember(initial) { measurer.measure(initial, TextStyle(fontFamily = Signboard, fontSize = 48.sp)) }
+    val em = with(LocalDensity.current) { 48.sp.toPx() }
+    Box(modifier.size(size).bowlShadow().clearAndSetSemantics {}) {
+        // Kept as one texture, so turning the tray moves pictures instead of repainting every bowl.
+        Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.bowl(dish, level).drawBehind {
+            val full = dish != null && level() > 0.001f
+            // Scaled with the bowl, which changes size while it flies to another screen.
+            scale(this.size.minDimension * (if (full) 0.36f else 0.25f) / em) {
+                drawText(letter, if (full) Dishes[dish!!].onColor else Cobalt, center - Offset(letter.size.width / 2f, letter.size.height / 2f))
+            }
+        })
     }
 }
