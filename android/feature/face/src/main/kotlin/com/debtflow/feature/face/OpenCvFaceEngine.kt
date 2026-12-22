@@ -25,7 +25,6 @@ import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
 import org.opencv.objdetect.FaceRecognizerSF
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** YuNet detection + SFace embeddings on-device. Photos are decoded in memory only, never persisted. */
 class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
