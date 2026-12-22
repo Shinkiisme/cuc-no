@@ -10,16 +10,23 @@ private val titles = words("anh chị em bé cô chú bạn a c e chi ban")
 private val connectors = words("và với va voi & + , cùng")
 private val fillers = words("ơi oi nha nhé nhe nè ạ luôn @ : - – • * ( ) [ ] . \"")
 private val foods = words("trà cơm cà cafe bánh phở bún mì lẩu nước bia chè xôi gà bò sinh sữa kem vé ship " +
-    "tra com ca cf banh pho bun mi lau nuoc che xoi ve")
+    "nướng tra com ca cf banh pho bun mi lau nuoc che xoi ve")
 // Lowercase first words that continue the previous person's line; any other may be an unsaved name.
 private val continuation = foods + words("ăn uống thêm tiền phí đã da gửi gui chuyển chuyen trả ck còn con giống giong như bằng " +
     "x an uong them tien phi cọc coc trừ bớt giảm cộng cong tip grab xe phụ cũng y mỗi moi chưa đồ trái hoa gỏi nem ốc")
+private val me = words("mình t tui tớ tao")
+private val groups = words("mọi người nhà ae bạn đứa team lớp mn các mấy cả")
+// "3 vé, mỗi vé 80k": things one can be charged for one by one.
+private val units = countedNouns - words("người đứa bạn ng nguoi dua ae mem phút giờ h ngày tháng năm tuổi km kg")
+private val totals = words("tổng tong hết bill thảy thiệt")
+// What a sentence that only introduces a list talks about.
+private val leadIn = foods + words("hôm nay qua mai tối sáng trưa chiều tiền ăn uống ck chuyển mọi tuần tháng ghi nợ đây nè nha nhé danh sách kèo")
 private val notNames = continuation + titles + connectors + words(
     "hôm nay mai qua tối sáng trưa chiều tổng cộng chia đều cảm ơn mọi người cả nhà nhóm nhớ giúp stk vcb tcb mb acb momo " +
     "homestay phòng bill hóa hoá đơn mình tui tao tớ ok oke okie dạ vâng ừ thanks thank cho của là thì nhưng mà chốt " +
     "bữa này nay kia đợt buổi chuyến quỹ tính phần món đồ khoản đóng góp thu chi gồm anh_em hehe haha nhanh lẹ deadline hạn trước sau xong giờ ai_cũng nhé_cả xin chào hello hi đây đó vậy thế rồi chưa không ko lại nợ thiếu ứng bao mời khao danh sách kèo quán tất tiệc " +
     "sinh nhật đặt mua hết ai ạ ơi nha nhé ngân hàng số tài khoản đi về ăn_uống tuần tháng thứ lần đợt " +
-    "gửi_xe karaoke buffet pizza grabfood shopee note ps fyi mn ae team lớp công ty")
+    "ghi thảy thiệt hại gửi_xe karaoke buffet pizza grabfood shopee note ps fyi mn ae team lớp công ty")
 
 private class Who(val name: String, val ids: List<String>) {
     val key = ids.joinToString().ifEmpty { foldName(name) }
@@ -67,7 +74,7 @@ private class NameIndex(people: List<Person>, otherNames: List<String>) {
 }
 
 /** A stretch of the message about one amount or one group of people. */
-private class Segment(val from: Int, val to: Int, val newLine: Boolean) {
+private class Segment(var from: Int, var to: Int, val newLine: Boolean) {
     var people = mutableListOf<Who>()
     var after = mutableListOf<Who>() // people named after "giống", "như"…
     var money = listOf<Amount>()
@@ -88,6 +95,7 @@ private class Segment(val from: Int, val to: Int, val newLine: Boolean) {
     var paidAt = -1 // where the "already sent" mark is
     var claimAt = -1 // a sending verb before an amount
     var check = false
+    var writerPays = false
     var weOwe = false // "mình nợ Lan": the other way round
     var food = false
     var pure = true // nothing but names
@@ -244,18 +252,36 @@ private class Reader(private val text: String, private val t: List<Token>, priva
         var start = 0
         var newLine = true
         for (i in 0..t.size) {
-            if (i < t.size && !boundary(t[i])) continue
+            // A lead-in is short, which also keeps hostile text linear.
+            val lead = i < t.size && t[i].w == ":" && i - start <= 30 && (isLeadIn(start, i, moneyAt) || isTotalIntro(start, i, moneyAt))
+            if (i < t.size && !boundary(t[i]) && !lead) continue
             var from = start
             // "1. Minh" / "2) Huy"
             if (newLine && t.getOrNull(from)?.kind == Kind.NUM && from !in moneyAt && w(from + 1) in listOf(".", ")")) from += 2
             if (newLine && from == i && w(i) == "." && t.getOrNull(i - 1)?.kind == Kind.NUM && w(i - 1).length <= 2 &&
                 (i < 2 || t[i - 2].kind == Kind.NEWLINE)) { start = i + 1; continue }
             if (from < i) clause(from, i, newLine, moneyAt, segments)
-            newLine = i < t.size && (t[i].kind == Kind.NEWLINE || t[i].w != ",") || newLine && from >= i
+            newLine = lead || i < t.size && (t[i].kind == Kind.NEWLINE || t[i].w != ",") || newLine && from >= i
             start = i + 1
         }
         return segments
     }
+
+    /** "tiền nước hôm qua: …" introduces the list; it names nobody and states no money. */
+    private fun isLeadIn(from: Int, to: Int, moneyAt: Map<Int, Amount>): Boolean {
+        if (to - from < 2) return false
+        var cue = false
+        for (i in from until to) {
+            val x = w(i)
+            if (i in moneyAt || x in totals || x in listOf("chia", "mỗi", "ship", "phí", "thêm", "cộng", "toán", "đơn", "tất") || (x == "trả" || x == "ứng") && writerBefore(i)) return false
+            if (x in leadIn) cue = true
+        }
+        return cue && mentions(from, to, moneyAt).isEmpty()
+    }
+
+    /** "ăn tối hết 450k: …" states the bill, then lists the parts. */
+    private fun isTotalIntro(from: Int, to: Int, moneyAt: Map<Int, Amount>) = (from until to).any { w(it) in totals } &&
+        (from until to).any { it in moneyAt } && mentions(from, to, moneyAt).isEmpty()
 
     /** Finds the people in one clause and cuts it where the next person's amount starts. */
     private fun clause(from: Int, to: Int, newLine: Boolean, moneyAt: Map<Int, Amount>, segments: MutableList<Segment>) {
@@ -324,7 +350,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             if (x.kind != Kind.WORD) { i++; continue }
             val marked = w(i - 1) == "@" || w(i + 1) in listOf("ơi", "oi")
             val titled = w(i - 1) in titles && w(i - 2) != "mỗi"
-            val candidate = x.w !in titles && x.w != "mình" && (x.w !in notNames || x.w !in connectors && (marked || x.text[0].isUpperCase() &&
+            val candidate = x.w !in titles && x.w != "mình" && (x.w !in notNames || x.w !in connectors && (marked && x.w !in groups || x.text[0].isUpperCase() &&
                     // "c Mai 20k", "Mai 20k": a name that is also an everyday word.
                     (titled || x.w == "mai" && moneyAt[i + 1] != null))) &&
                 (x.text[0].isUpperCase() || marked || titled && w(i + 1).let { it != "" && it !in countedNouns })
@@ -372,25 +398,35 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                     for (k in i + 1..minOf(i + 3, s.to - 1))
                         if (t[k].kind == Kind.NUM && k !in skip) { s.shares = t[k].text.toIntOrNull(); break }
                 }
-                "mình", "tui", "tớ", "tao" -> {
+                "mình", "t", "tui", "tớ", "tao" -> {
                     s.me = true
-                    if (previous in listOf("với", "và", "cả", "cùng", "thêm")) s.withMe = true
+                    if (previous in listOf("với", "và", "cả", "cùng", "thêm") || s.split && previous == "cho") s.withMe = true
                 }
                 "ship", "phí", "thêm", "cộng", "tip", "phụ", "them", "cong", "phi" -> s.extra = true
-                "tổng", "tong", "hết", "bill" -> s.total = true
+                in totals -> s.total = true
+                "đơn" -> if (previous == "hóa" || previous == "hoá") s.total = true
+                "cả" -> if (previous == "tất") s.total = true
                 "✅", "✔", "☑" -> s.paidAt = i
                 "cọc", "coc" -> if (previous != "chưa") s.paidAt = i
                 "còn", "con" -> if (mentions.none { it.from > i } && (x == "còn" || money.any { it.from == i + 1 })) s.check = true
                 "ck", "chuyển", "gửi", "trả", "bank", "chuyen", "gui", "tra", "ứng", "đóng", "nhận" -> {
                     // Unaccented "tra"/"gui"/"chuyen" also mean tea, parking, trip.
                     val plain = x == "chuyen" || x == "gui" || x == "tra"
-                    val sent = previous in listOf("đã", "da")
-                    val done = sent || next in listOf("rồi", "r", "roi", "xong") || w(i + 2) in listOf("rồi", "roi") ||
-                        money.any { it.from == i + 1 && w(it.to) in listOf("rồi", "roi") }
-                    val request = previous in listOf("nhớ", "hãy", "chưa", "chua", "chờ", "cần") || next in listOf("giúp", "vào", "qua")
+                    val sent = previous in listOf("đã", "da", "vừa", "mới")
+                    val done = sent || (i + 1 until minOf(s.to, i + 9)).any { w(it) == "rồi" || w(it) == "roi" || w(it) == "xong" } || next == "r"
+                    val after = if (next == "khoản") w(i + 2) else next
+                    // "ck cho mình 50k", "nhớ gửi t 30k": asking for money, so it is still owed.
+                    val request = previous in listOf("chưa", "chua") || !done && (previous in listOf("nhớ", "hãy", "chờ", "cần", "ơi", "oi") ||
+                        after in me || after in listOf("giúp", "giùm", "hộ", "vào", "qua", "cho", "lại"))
                     val before = next == "trước" || next == "truoc"
                     val verb = !plain || sent || next == "khoản" || money.any { it.from == i + 1 }
                     when {
+                        (x == "gửi" || x == "gui") && next == "xe" -> s.food = true
+                        (x == "trả" || x == "ứng") && writerBefore(i) -> {
+                            s.paysAt = i
+                            s.writerPays = true
+                            s.advance = x == "ứng"
+                        }
                         request || !verb || x in listOf("đóng", "nhận") && !done -> Unit
                         x == "nhận" -> s.claimAt = i
                         done || before && x != "ứng" -> s.paidAt = i
@@ -401,7 +437,10 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                     }
                 }
                 "nợ", "thiếu" -> if (previous == "mình") s.weOwe = true
-                "toán" -> if (previous == "thanh" && amountLater) s.paysAt = i
+                "toán" -> if (previous == "thanh") {
+                    s.writerPays = writerBefore(i - 1)
+                    if (amountLater || s.writerPays) s.paysAt = i
+                }
             }
             if (x in foods) s.food = true
             if (x in listOf("ăn", "uống", "bill", "tiền", "lẩu", "cơm", "hóa", "hoá")) s.billWords = true
@@ -411,16 +450,57 @@ private class Reader(private val text: String, private val t: List<Token>, priva
         for (m in mentions) (if (sameAt >= 0 && m.from > sameAt) s.after else s.people).add(m.who)
     }
 
+    /** "mình trả", "t vừa ứng". */
+    private fun writerBefore(i: Int) = w(i - 1) in me || w(i - 1) in listOf("đã", "da", "vừa", "mới") && w(i - 2) in me
+
+    private fun unitPriced(s: Segment) = s.money.isNotEmpty() && (s.from until s.to - 1).any { w(it) in listOf("mỗi", "một", "1", "/") && w(it + 1) in units }
+
+    private fun counted(s: Segment) = (s.from until s.to - 1).any {
+        (t[it].kind == Kind.NUM || w(it) in digitWords) && w(it) != "1" && w(it) != "một" && w(it + 1) in units &&
+            s.money.none { a -> it >= a.from && it < a.to }
+    }
+
     /** Puts a list of names back together with the amount it is about. */
     private fun join(segments: List<Segment>): List<Segment> {
         val result = mutableListOf<Segment>()
         val pending = mutableListOf<Segment>()
         var open: Segment? = null
+        var previous: Segment? = null
         fun flush() {
             result += pending
             pending.clear()
         }
         for (s in segments) {
+            val last = previous
+            previous = s
+            // "3 vé, mỗi vé 80k" and "45k một tô, 2 tô": the count and the price are one item.
+            if (last != null && !s.newLine) {
+                if (unitPriced(s) && !counted(s) && last.money.isEmpty() && counted(last)) {
+                    result.remove(last)
+                    pending.remove(last)
+                    s.from = last.from
+                    s.people = (last.people + s.people).toMutableList()
+                } else if (unitPriced(last) && !counted(last) && s.money.isEmpty() && counted(s)) {
+                    last.to = s.to
+                    last.people.addAll(s.people)
+                    previous = last
+                    continue
+                }
+            }
+            // "Lẩu 600k, chia đều cho …": the amount before the instruction is the bill.
+            if (s.split && s.money.isEmpty() && s.paidAt < 0 && last != null && last === result.lastOrNull() && pending.isEmpty() &&
+                last.money.size == 1 && last.paysAt < 0 && !last.distributive && !last.sameAs &&
+                last.people.all { it.ids.isEmpty() }) {
+                last.split = true
+                last.shares = s.shares
+                last.withMe = s.withMe
+                last.extra = last.extra || s.extra
+                last.people = s.people
+                last.to = s.to
+                open = last
+                previous = last
+                continue
+            }
             val namesOnly = s.people.isNotEmpty() && s.money.isEmpty() && !s.distributive && !s.sameAs && !s.negated &&
                 !s.treat && s.paidAt < 0 && !s.food
             // "…, Huy, và mình"
@@ -504,7 +584,12 @@ private class Reader(private val text: String, private val t: List<Token>, priva
 
         val first = values[0]
         val value = first.vnd
-        if (s.paysAt >= 0 && !s.each && value != null && (people.size == 1 || people.isEmpty() && s.me)) {
+        if (s.writerPays && people.isNotEmpty() && value != null && !s.split) {
+            // "mình trả Lan 50k": money going the other way.
+            people.forEach { line(it, OBLIGATION, value, "Ai đang nợ ai?") }
+            return
+        }
+        if (s.paysAt >= 0 && !s.each && value != null && (people.size == 1 || people.isEmpty() && (s.me || s.writerPays))) {
             line(people.firstOrNull(), OBLIGATION, value).also {
                 it.pays = true
                 it.writer = people.isEmpty()
@@ -516,7 +601,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             return
         }
         // "mình 45k" is the writer's own share.
-        if (s.me && people.isEmpty() && !s.distributive && !s.withMe && !s.total && w(s.from) == "mình") return
+        if (s.me && people.isEmpty() && !s.distributive && !s.withMe && !s.total && w(s.from) in me) return
 
         if (s.split && value != null) {
             val sharers = people.ifEmpty { if (s.extra && out.size < MAX_LINES) everyone.values.toList() else emptyList() }
@@ -614,7 +699,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                 if (i + 1 != amount.from) count = w(i + 1)
                 unit = true
             }
-            if ((x == "/" || x == "mỗi") && w(i + 1) in countedNouns) unit = true
+            if ((x == "/" || x == "mỗi" || i >= amount.to && (x == "một" || x == "1")) && w(i + 1) in countedNouns) unit = true
         }
         if (count == null) return
         try {
