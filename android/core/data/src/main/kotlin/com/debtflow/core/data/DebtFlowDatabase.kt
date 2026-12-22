@@ -62,6 +62,7 @@ interface LedgerDao {
     @Upsert suspend fun save(person: PersonEntity)
     @Insert suspend fun insert(session: CollectionSessionEntity)
     @Insert suspend fun insertItems(items: List<ObligationEntity>)
+    @Update suspend fun update(item: ObligationEntity)
     @Insert suspend fun insert(payment: PaymentEntity)
     @Update suspend fun update(payment: PaymentEntity)
     @Insert suspend fun insertAllocations(links: List<AllocationEntity>)

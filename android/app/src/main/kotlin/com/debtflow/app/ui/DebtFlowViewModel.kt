@@ -27,6 +27,7 @@ import com.debtflow.core.domain.model.PaymentSource
 import com.debtflow.core.domain.model.Person
 import com.debtflow.core.domain.model.ReminderDraft
 import com.debtflow.core.domain.model.SessionLedgerSummary
+import com.debtflow.core.domain.model.SplitAllocationLine
 import com.debtflow.core.domain.model.SplitComputationResult
 import com.debtflow.core.domain.model.SplitItemInput
 import com.debtflow.core.domain.model.SplitMode
@@ -270,6 +271,45 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undo(data: SessionData, payment: Payment) = mutate("Đã hoàn tác phân bổ") { action ->
         repository.undoPaymentAllocations(payment.sessionId, payment.id, data.revision, action)
+    }
+
+    /** [person] null creates a new person, or uses the only saved one with that name. */
+    fun addObligation(data: SessionData, person: Person?, name: String, description: String, amountVnd: Long) {
+        val same = people.value.filter { MainUiFormatting.nameMatches(it, name) }
+        if (person == null && same.size > 1) return notify("Trùng tên, hãy chọn người trong danh sách")
+        val target = person ?: same.singleOrNull()
+        val display = target?.displayName ?: name.trim()
+        if (display.equals(data.summary.session.payerName.trim(), true)) return notify("Người ứng tiền không cần trả lại cho chính mình")
+        mutate("Đã thêm khoản cho $display") { action ->
+            repository.addObligationsToSession(data.summary.session.id, listOf(SplitAllocationLine(
+                target?.id ?: "person-${UUID.randomUUID()}", display, false, description.trim(), amountVnd)), data.revision, action)
+        }
+    }
+
+    fun updateObligation(data: SessionData, obligationId: String, description: String, amountVnd: Long) = mutate("Đã sửa khoản") { action ->
+        repository.updateObligation(data.summary.session.id, obligationId, description, amountVnd, data.revision, action)
+    }
+
+    fun voidObligation(data: SessionData, obligationId: String) = mutate("Đã xóa khoản khỏi đợt thu") { action ->
+        repository.voidObligation(data.summary.session.id, obligationId, data.revision, action)
+    }
+
+    fun addAlias(person: Person, alias: String) = launchSafely {
+        val name = alias.trim()
+        val owner = people.value.find { MainUiFormatting.nameMatches(it, name) }
+        when {
+            name.isEmpty() -> Unit
+            owner != null -> notify("“$name” đã là tên của ${owner.displayName}")
+            else -> {
+                repository.upsertPerson(person.copy(aliases = person.aliases + name))
+                notify("Đã nhớ “$name” là ${person.displayName}")
+            }
+        }
+    }
+
+    fun removeAlias(person: Person, alias: String) = launchSafely {
+        repository.upsertPerson(person.copy(aliases = person.aliases - alias))
+        notify("Đã bỏ “$alias”")
     }
 
     fun generateReminder(sessionId: String, personId: String) = mutate("Đã tạo nháp nhắc riêng") {

@@ -222,4 +222,28 @@ class LedgerRepositoryTest {
         assertEquals(60000L, summary().groupRemainingVnd)
         assertEquals(50000L, summary().pendingScopeUnallocatedVnd)
     }
+
+    @Test fun editAndVoidItemsRespectAllocatedMoney() = runBlocking {
+        // O5 is Vy's 40k with 30k already allocated.
+        assertTrue(repo.updateObligation("S1","O5","Cơm",29000,session.revision,"low") is ValidationError)
+        assertTrue(repo.voidObligation("S1","O5",session.revision,"paid") is ValidationError)
+        val edited = repo.updateObligation("S1","O5"," Cơm gà ",35000,session.revision,"edit") as Success
+        assertEquals("Cơm gà", edited.value.description)
+        assertEquals(5000L, summary().personSummaries.last().remainingVnd)
+        assertEquals(55000L, summary().groupRemainingVnd)
+        assertTrue(repo.voidObligation("S1","O3",session.revision,"stale") is RevisionConflict)
+        assertTrue(repo.voidObligation("S1","O3",edited.newRevision,"void") is Success)
+        assertEquals(listOf("Minh","Lan","Vy"), summary().personSummaries.map { it.person.displayName })
+        assertEquals(160000L, summary().totalObligationsVnd)
+        assertTrue(repo.updateObligation("S1","O3","Cơm",1000,summary().session.revision,"gone") is ValidationError)
+        assertEquals(5, db.ledgerDao().items("S1").size)
+    }
+
+    @Test fun rememberedSenderIsMatchedNextTime() = runBlocking {
+        val huyPerson = db.ledgerDao().person("P02")!!.value
+        repo.upsertPerson(huyPerson.copy(aliases = listOf("Lê Văn Thanh")))
+        val states = summary().personSummaries.associate { it.person.id to it.state }
+        assertEquals(PersonLedgerState.AMBIGUOUS_PENDING, states["P02"])
+        assertEquals(60000L, summary().groupRemainingVnd)
+    }
 }

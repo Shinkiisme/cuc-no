@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,10 +45,12 @@ import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.StatusChip
+import com.debtflow.app.ui.ledger.ObligationDialog
 import com.debtflow.app.ui.reconcile.FlowRow2
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.Terracotta
 import com.debtflow.core.domain.model.MoneyVnd
+import com.debtflow.core.domain.model.Obligation
 import com.debtflow.core.domain.model.ReminderDraft
 
 @Composable
@@ -59,6 +67,9 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
         vm.enrollFace(personId, uris)
     }
     var confirmDelete by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Obligation?>(null) }
+    var voiding by remember { mutableStateOf<Obligation?>(null) }
+    var alias by remember { mutableStateOf("") }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -83,6 +94,10 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                 AppCard {
                     LabeledAmount(ob.obligation.description, ob.obligation.amountVnd)
                     MutedText("Đã ghi nhận ${MoneyVnd.formatVnd(ob.allocatedVnd)} · Còn ${MoneyVnd.formatVnd(ob.remainingVnd)}")
+                    FlowRow2 {
+                        TextButton(onClick = { editing = ob.obligation }, enabled = !busy) { Text("Sửa") }
+                        TextButton(onClick = { voiding = ob.obligation }, enabled = !busy) { Text("Xóa", color = Terracotta) }
+                    }
                 }
             }
             item {
@@ -95,6 +110,22 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                 }
             }
             items(reminders, key = { it.id }) { ReminderCard(it) }
+        }
+        if (person != null) item {
+            SectionHeader("Tên người gửi đã nhớ")
+            AppCard {
+                MutedText("Tiền từ các tên này sẽ được gợi ý cho ${person.displayName}. Bạn vẫn phải xác nhận.")
+                FlowRow2 {
+                    person.aliases.forEach { name ->
+                        InputChip(selected = true, onClick = { vm.removeAlias(person, name) }, label = { Text(name) },
+                            trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = "Bỏ $name", Modifier.size(16.dp)) })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(alias, { alias = it }, label = { Text("Tên trên tài khoản") }, singleLine = true, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.addAlias(person, alias); alias = "" }, enabled = alias.isNotBlank()) { Text("Thêm") }
+                }
+            }
         }
         item {
             SectionHeader("Hồ sơ khuôn mặt")
@@ -113,6 +144,22 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                 }
             }
         }
+    }
+    val d = data
+    editing?.let { item ->
+        ObligationDialog(item, emptyList(), onDismiss = { editing = null }) { _, _, description, amount ->
+            editing = null
+            d?.let { vm.updateObligation(it, item.id, description, amount) }
+        }
+    }
+    voiding?.let { item ->
+        AlertDialog(
+            onDismissRequest = { voiding = null },
+            title = { Text("Xóa khoản này?") },
+            text = { Text("${item.description} ${MoneyVnd.formatVnd(item.amountVnd)} sẽ không còn tính vào đợt thu.") },
+            confirmButton = { Button(onClick = { voiding = null; d?.let { vm.voidObligation(it, item.id) } }) { Text("Xóa khoản") } },
+            dismissButton = { TextButton(onClick = { voiding = null }) { Text("Hủy") } }
+        )
     }
     if (confirmDelete) {
         AlertDialog(

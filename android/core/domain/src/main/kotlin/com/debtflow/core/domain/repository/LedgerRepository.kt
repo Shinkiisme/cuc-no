@@ -48,6 +48,24 @@ interface LedgerRepository {
         createdAtMillis: Long = System.currentTimeMillis()
     ): MutationResult<List<Obligation>>
 
+    /** Rejected when the new amount is below what is already allocated to the item. */
+    suspend fun updateObligation(
+        sessionId: String,
+        obligationId: String,
+        description: String,
+        amountVnd: Long,
+        expectedRevision: Long,
+        actionId: String
+    ): MutationResult<Obligation>
+
+    /** Keeps the row for history; rejected while money is still allocated to it. */
+    suspend fun voidObligation(
+        sessionId: String,
+        obligationId: String,
+        expectedRevision: Long,
+        actionId: String
+    ): MutationResult<Obligation>
+
     suspend fun ingestNotificationCredit(credit: ParsedBankCredit): NotificationDraft
 
     suspend fun createManualOrPastedPayment(

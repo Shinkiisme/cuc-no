@@ -62,6 +62,7 @@ import com.debtflow.core.domain.model.ReconciliationCandidate
 fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String, nav: AppNavigator) {
     val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(null)
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val people by vm.people.collectAsStateWithLifecycle()
     val d = data
     val payment = d?.payments?.firstOrNull { it.id == paymentId }
     if (d == null || payment == null) {
@@ -105,6 +106,15 @@ fun ReconcileScreen(vm: DebtFlowViewModel, sessionId: String, paymentId: String,
                             MutedText("Hoàn tác giữ lại lịch sử, tiền quay về trạng thái chờ gán.")
                         }
                     }
+                    val holders = d.summary.personSummaries.filter { ps -> ps.obligations.any { ob -> own.any { it.obligationId == ob.obligation.id } } }
+                    MainUiFormatting.rememberSenderFor(payment, holders.map { it.person }, people)?.let { p ->
+                        item {
+                            Callout(Tone.Neutral, "Lần sau gợi ý “${payment.senderName}” cho ${p.displayName}?",
+                                body = "Chỉ nhớ nếu ${p.displayName} thường dùng tài khoản này. Nếu là người trả hộ một lần thì bỏ qua.") {
+                                OutlinedButton(onClick = { vm.addAlias(p, payment.senderName.orEmpty()) }, enabled = !busy) { Text("Nhớ tên này") }
+                            }
+                        }
+                    }
                     reassignSection(this, vm, d, payment, busy, obligationName, nav)
                 }
             }
@@ -145,7 +155,11 @@ private fun confirmSection(
     item { SectionHeader("Gợi ý phân bổ") }
     if (result.candidates.isEmpty()) item { EmptyState("Không có gợi ý", "Không còn khoản mở phù hợp. Hãy chọn tay hoặc để chờ gán.") }
     items(result.candidates.take(6), key = { it.id }) { c ->
-        CandidateCard(c, d, "Xác nhận phân bổ", busy) { vm.confirmAllocations(d, payment, c.assignments) { nav.back() } }
+        CandidateCard(c, d, "Xác nhận phân bổ", busy) {
+            // Stay when the sender is still unknown so the screen can offer to remember them.
+            val known = payment.senderName.isNullOrBlank() || vm.people.value.any { MainUiFormatting.nameMatches(it, payment.senderName) }
+            vm.confirmAllocations(d, payment, c.assignments) { if (known) nav.back() }
+        }
     }
     item { ManualPicker(vm, d, payment, busy, nav) }
     item {

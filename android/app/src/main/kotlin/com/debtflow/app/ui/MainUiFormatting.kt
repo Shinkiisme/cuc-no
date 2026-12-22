@@ -11,6 +11,7 @@ import com.debtflow.core.domain.model.ObligationBalance
 import com.debtflow.core.domain.model.ParsedDraftLine
 import com.debtflow.core.domain.model.Payment
 import com.debtflow.core.domain.model.PaymentVerificationStatus
+import com.debtflow.core.domain.model.Person
 import com.debtflow.core.domain.model.PersonBalanceSummary
 import com.debtflow.core.domain.model.PersonLedgerState
 import com.debtflow.core.domain.model.SessionLedgerSummary
@@ -59,6 +60,27 @@ object MainUiFormatting {
     /** Only lines the user (or an unambiguous parse) has settled may become debts. */
     fun isReady(line: ParsedDraftLine) = line.role == TextLineRole.OBLIGATION && (line.amountVnd ?: 0L) > 0L &&
         !line.needsReview && line.ambiguousPersonIds.isEmpty()
+
+    fun nameMatches(person: Person, name: String?) =
+        !name.isNullOrBlank() && (person.aliases + person.displayName).any { it.trim().equals(name.trim(), true) }
+
+    /** Who a sender name could be remembered for: the only person this payment covers, if nobody owns the name yet. */
+    fun rememberSenderFor(payment: Payment, holders: List<Person>, people: List<Person>): Person? =
+        holders.singleOrNull()?.takeIf { !payment.senderName.isNullOrBlank() && people.none { nameMatches(it, payment.senderName) } }
+
+    /** Applies the user's choice of person and role to a parsed line; [person] null means a new, typed name. */
+    fun editLine(line: ParsedDraftLine, person: Person?, typedName: String, role: TextLineRole): ParsedDraftLine {
+        val name = person?.displayName ?: typedName.trim()
+        val reason = when {
+            name.isEmpty() -> "Cần chọn người"
+            role == TextLineRole.OBLIGATION && line.amountVnd == null -> "Kiểm tra lại số tiền"
+            role == TextLineRole.PAYMENT_CLAIM -> "Chưa xác minh đã nhận tiền"
+            else -> null
+        }
+        return line.copy(personName = name.ifEmpty { null }, matchedPersonId = person?.id, ambiguousPersonIds = emptyList(),
+            role = role, quantityAmbiguity = line.quantityAmbiguity.takeIf { role == TextLineRole.AMBIGUOUS_QUANTITY },
+            needsReview = reason != null, reviewReason = reason)
+    }
 
     /** Digits-only VND input ("50.000", "50000đ") -> 50000; null when empty, zero or overflowing. */
     fun parseVndInput(text: String): Long? =

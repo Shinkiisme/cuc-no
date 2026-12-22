@@ -22,9 +22,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +69,13 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
     val currentId by vm.currentSessionId.collectAsStateWithLifecycle()
     val data by vm.currentData.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
+
+    var adding by remember { mutableStateOf(false) }
+    val current = data
+    if (adding && current != null) ObligationDialog(null, people, onDismiss = { adding = false }) { person, name, description, amount ->
+        adding = false
+        vm.addObligation(current, person, name, description, amount)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -116,7 +127,10 @@ fun LedgerHomeScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
             Callout(Tone.Pending, "${d.summary.pendingReviewPayments.size} giao dịch chờ kiểm tra",
                 body = "Xác nhận thuộc đợt thu này trước khi phân bổ. Xem mục Giao dịch bên dưới.")
         }
-        item { SectionHeader("Từng người") }
+        item {
+            SectionHeader("Từng người")
+            OutlinedButton(onClick = { adding = true }) { Text("+ Thêm khoản") }
+        }
         if (d.summary.personSummaries.isEmpty()) item { EmptyState("Chưa có khoản nào", "Tạo đơn ở tab Tạo đơn.") }
         items(d.summary.personSummaries, key = { "p-" + it.person.id }) { ps ->
             val status = MainUiFormatting.personStatus(ps)
@@ -228,6 +242,8 @@ private fun eventLabel(type: String) = when (type) {
     "CREATE_SESSION" -> "Tạo đợt thu"
     "SEED_DEMO" -> "Tạo ví dụ mẫu"
     "ADD_ITEMS" -> "Thêm khoản"
+    "EDIT_ITEM" -> "Sửa khoản"
+    "VOID_ITEM" -> "Xóa khoản"
     "ADD_PAYMENT" -> "Thêm giao dịch"
     "ADD_NOTIFICATION" -> "Nhận từ thông báo"
     "VERIFIED_IN_SCOPE" -> "Xác nhận thuộc đợt"

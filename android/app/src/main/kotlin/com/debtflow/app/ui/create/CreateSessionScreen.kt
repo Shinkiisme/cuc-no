@@ -31,6 +31,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -77,6 +78,7 @@ import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
 import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.PersonPicker
 import com.debtflow.app.ui.components.SectionHeader
 import com.debtflow.app.ui.components.StatusChip
 import com.debtflow.app.ui.computeSplit
@@ -307,6 +309,11 @@ private fun TextTab(vm: DebtFlowViewModel) {
 private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: ((ParsedDraftLine) -> ParsedDraftLine) -> Unit) {
     val (badge, tone) = roleBadge(line.role)
     val name = line.matchedPersonId?.let { id -> people.firstOrNull { it.id == id }?.displayName } ?: line.personName
+    var editing by remember(line.id) { mutableStateOf(false) }
+    if (editing) LineDialog(line, people, onDismiss = { editing = false }) { person, typed, role ->
+        editing = false
+        onEdit { MainUiFormatting.editLine(it, person, typed, role) }
+    }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name ?: "Chưa rõ người", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
@@ -350,7 +357,31 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
                 OutlinedButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng, dùng dòng này") }
             }
         } else line.amountVnd?.let { LabeledAmount(line.description, it) }
+        TextButton(onClick = { editing = true }) { Text("Sửa người, loại dòng") }
     }
+}
+
+@Composable
+private fun LineDialog(line: ParsedDraftLine, people: List<Person>, onDismiss: () -> Unit, onSave: (Person?, String, TextLineRole) -> Unit) {
+    var person by remember { mutableStateOf(people.firstOrNull { it.id == line.matchedPersonId }) }
+    var typed by remember { mutableStateOf(if (person == null && line.ambiguousPersonIds.isEmpty()) line.personName.orEmpty() else "") }
+    var role by remember { mutableStateOf(line.role) }
+    // Ambiguous and unresolved are parser states, not choices; keep them unless the user picks a real role.
+    val roles = listOf(TextLineRole.OBLIGATION, TextLineRole.PAYMENT_CLAIM, TextLineRole.REMAINING_CHECK)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("“${line.rawClause}”") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Người", style = MaterialTheme.typography.titleSmall, color = Ink)
+                PersonPicker(people, person, typed) { p, n -> person = p; typed = n }
+                Text("Loại dòng", style = MaterialTheme.typography.titleSmall, color = Ink)
+                FlowRow2 { roles.forEach { r -> FilterChip(selected = r == role, onClick = { role = r }, label = { Text(roleBadge(r).first) }) } }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(person, typed, role) }, enabled = person != null || typed.isNotBlank()) { Text("Lưu") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
+    )
 }
 
 private fun ParsedDraftLine.resolveQuantity(amount: Long) =

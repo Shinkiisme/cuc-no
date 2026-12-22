@@ -107,6 +107,36 @@ class LedgerRepositoryImpl(
         items
     }
 
+    private suspend fun changeItem(
+        sessionId: String, obligationId: String, revision: Long, actionId: String, type: String,
+        change: (item: Obligation, allocatedVnd: Long) -> Obligation
+    ) = mutate(sessionId, revision, actionId, type, obligationId) {
+        val item = requireNotNull(ledger.items(sessionId).map { row -> row.value }.find { row -> row.id == obligationId && !row.isVoided }) {
+            "Khoản không còn trong đợt thu"
+        }
+        val allocated = MoneyVnd.safeSumVnd(ledger.allocations(sessionId).map { row -> row.value }
+            .filter { row -> row.obligationId == obligationId && row.status == AllocationStatus.ACTIVE }.map { row -> row.amountVnd })
+        val updated = change(item, allocated)
+        ledger.update(ObligationEntity(updated))
+        summary(it) // Reject aggregate overflow before commit.
+        updated
+    }
+
+    override suspend fun updateObligation(
+        sessionId: String, obligationId: String, description: String, amountVnd: Long, expectedRevision: Long, actionId: String
+    ) = changeItem(sessionId, obligationId, expectedRevision, actionId, "EDIT_ITEM") { item, allocated ->
+        require(description.isNotBlank() && amountVnd > 0) { "Cần tên món và số tiền dương" }
+        require(amountVnd >= allocated) { "Khoản này đã ghi nhận ${MoneyVnd.formatVnd(allocated)}. Hãy hoàn tác phân bổ trước khi giảm thấp hơn." }
+        item.copy(description = description.trim(), amountVnd = amountVnd)
+    }
+
+    override suspend fun voidObligation(
+        sessionId: String, obligationId: String, expectedRevision: Long, actionId: String
+    ) = changeItem(sessionId, obligationId, expectedRevision, actionId, "VOID_ITEM") { item, allocated ->
+        require(allocated == 0L) { "Khoản này đã có tiền ghi nhận. Hãy hoàn tác phân bổ trước khi xóa." }
+        item.copy(isVoided = true)
+    }
+
     override suspend fun createManualOrPastedPayment(
         sessionId: String, amountVnd: Long, source: PaymentSource, bankPackage: String?, accountMask: String?,
         txnCode: String?, senderName: String?, note: String?, occurredAtMillis: Long?, receivedAtMillis: Long,

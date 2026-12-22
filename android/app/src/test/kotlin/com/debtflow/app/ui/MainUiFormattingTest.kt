@@ -159,4 +159,21 @@ class MainUiFormattingTest {
         val r = computeSplit(draft, people) as SplitComputationResult.Valid
         assertEquals("P09", r.collectibleLines.single().personId)
     }
+
+    @Test fun editedLineTakesChosenPersonAndRole() {
+        val line = ParsedDraftLine("l", rawClause = "lan 50k", description = "Cơm", amountVnd = 50_000,
+            role = TextLineRole.OBLIGATION, needsReview = true, reviewReason = "Cần chọn người")
+        val lan = MainUiFormatting.editLine(line, people[2], "", TextLineRole.OBLIGATION)
+        assertEquals("P03", lan.matchedPersonId)
+        assertTrue(MainUiFormatting.isReady(lan))
+        assertEquals("An", MainUiFormatting.editLine(line, null, " An ", TextLineRole.OBLIGATION).personName)
+        assertTrue(MainUiFormatting.editLine(line.copy(amountVnd = null), people[2], "", TextLineRole.OBLIGATION).needsReview)
+        assertTrue(!MainUiFormatting.isReady(MainUiFormatting.editLine(line, people[2], "", TextLineRole.PAYMENT_CLAIM)))
+    }
+
+    @Test fun senderIsOfferedOnlyForOneHolderAndUnknownName() {
+        assertEquals("P02", MainUiFormatting.rememberSenderFor(t3, listOf(people[1]), people)?.id)
+        assertNull(MainUiFormatting.rememberSenderFor(t3, people.take(2), people))
+        assertNull(MainUiFormatting.rememberSenderFor(payments[0], listOf(people[1]), people))
+    }
 }
