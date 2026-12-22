@@ -1,5 +1,6 @@
 package com.debtflow.feature.notification.service
 
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.debtflow.feature.notification.BankAllowlist
@@ -19,9 +20,25 @@ class DebtFlowNotificationListenerService : NotificationListenerService() {
         NotificationRuntime.health.onConnecting()
     }
 
-    override fun onListenerConnected() = NotificationRuntime.health.onConnected()
+    override fun onListenerConnected() {
+        NotificationRuntime.health.onConnected()
+        // Replay what is already in the shade; ingestion is idempotent per key, content and postTime.
+        val active = try {
+            activeNotifications
+        } catch (_: RuntimeException) {
+            null // access revoked
+        }
+        active?.forEach(::onNotificationPosted)
+    }
 
-    override fun onListenerDisconnected() = NotificationRuntime.health.onDisconnected()
+    override fun onListenerDisconnected() {
+        NotificationRuntime.health.onDisconnected()
+        try {
+            requestRebind(ComponentName(this, DebtFlowNotificationListenerService::class.java))
+        } catch (_: RuntimeException) {
+            // Access revoked: nothing to rebind.
+        }
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn ?: return

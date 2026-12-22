@@ -22,6 +22,20 @@ class VietnameseBankNotificationParser {
         if (packageName !in allowedPackages) return NotificationParseOutcome.IgnoredUnallowedPackage
 
         val body = bigText?.takeIf { it.isNotBlank() } ?: text.orEmpty()
+        return parseContent(packageName, title, body, notificationKey, postedAtMillis)
+    }
+
+    /** A transaction line pasted by hand: same rules as [parse], with no package or notification key. */
+    fun parsePasted(text: String, receivedAtMillis: Long): NotificationParseOutcome =
+        parseContent("", null, text, "", receivedAtMillis)
+
+    private fun parseContent(
+        packageName: String,
+        title: String?,
+        body: String,
+        notificationKey: String,
+        postedAtMillis: Long
+    ): NotificationParseOutcome {
         if (body.isBlank() || MASKED.containsMatchIn(body) || MASKED.containsMatchIn(title.orEmpty())) {
             return NotificationParseOutcome.IgnoredMaskedOrUnknown("masked")
         }
