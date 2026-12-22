@@ -40,18 +40,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.debtflow.app.ui.Tone
+import com.debtflow.app.ui.theme.Asleep
 import com.debtflow.app.ui.theme.Bread
 import com.debtflow.app.ui.theme.BreadCut
 import com.debtflow.app.ui.theme.Card
@@ -68,7 +69,6 @@ import com.debtflow.app.ui.theme.FaceInk
 import com.debtflow.app.ui.theme.LeafInk
 import com.debtflow.app.ui.theme.LeafWash
 import com.debtflow.app.ui.theme.Night
-import com.debtflow.app.ui.theme.Outline
 import com.debtflow.app.ui.theme.Pan
 import kotlin.math.hypot
 import kotlin.math.max
@@ -181,7 +181,7 @@ fun symbolOf(tone: Tone): Symbol = when (tone) {
 
 // ---------------- Eyes ----------------
 
-/** The last place touched, in the window. Eyes turn to it; nothing else on a face moves. */
+/** The last place touched, on the screen. Eyes turn to it; nothing else on a face moves. */
 object Glance {
     internal var at by mutableStateOf(Offset.Unspecified)
 
@@ -194,15 +194,19 @@ object Glance {
     }
 }
 
-/** Lets everything inside look at the finger. */
+/** Lets everything inside look at the finger. Belongs on something that fills the screen. */
 @Composable
-fun Modifier.watched(): Modifier = if (isCalm()) this else pointerInput(Unit) {
-    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()?.let { Glance.at = it.position } }
+fun Modifier.watched(): Modifier {
+    val calm = isCalm()
+    LaunchedEffect(calm) { if (calm) Glance.at = Offset.Unspecified }
+    return if (calm) this else pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()?.let { Glance.at = it.position } }
+    }
 }
 
-/** Where a face is in the window. Not state: a move redraws the place anyway. */
+/** Where a face is on the screen. Not state: a move redraws the place anyway. */
 private class Spot { var center = Offset.Zero }
-private fun Modifier.track(spot: Spot) = onGloballyPositioned { spot.center = it.positionInWindow() + Offset(it.size.width / 2f, it.size.height / 2f) }
+private fun Modifier.track(spot: Spot) = onGloballyPositioned { spot.center = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }
 
 private fun DrawScope.eyes(x: Float, y: Float, gap: Float, e: Float, mouth: Mouth?, ink: Color, awake: Boolean, look: Offset) {
     fun line(from: Float, to: Float, at: Float, pen: Float) = drawLine(ink, Offset(from, at), Offset(to, at), pen, StrokeCap.Round)
@@ -240,12 +244,14 @@ private fun DrawScope.drawSymbol(s: Symbol, awake: Boolean, look: Offset, tint: 
 fun SymbolIcon(symbol: Symbol, size: Dp, modifier: Modifier = Modifier, description: String? = null, awake: Boolean = true, tint: Color? = null) {
     val spot = remember { Spot() }
     Box(modifier.size(size).then(if (description == null) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = description })
-        .track(spot).drawBehind { drawSymbol(symbol, awake, Glance.from(spot.center), tint) })
+        .track(spot)
+        // Only who can look is drawn again when the finger moves.
+        .drawBehind { drawSymbol(symbol, awake, if (awake && symbol.faces.isNotEmpty()) Glance.from(spot.center) else Offset.Zero, tint) })
 }
 
 // ---------------- Controls that are somebody ----------------
 
-/** Squashes under the finger, and springs up when it wakes. */
+/** Squashes under the finger, and springs up when it wakes. Only drawn that way: what can be touched stays where it is. */
 @Composable
 internal fun Modifier.squash(interaction: InteractionSource, awake: Boolean = true): Modifier {
     if (isCalm()) return this
@@ -253,11 +259,10 @@ internal fun Modifier.squash(interaction: InteractionSource, awake: Boolean = tr
     val down = animateFloatAsState(if (pressed) 1f else 0f, if (pressed) spring(0.8f, 2600f) else spring(0.32f, 620f), label = "squash")
     val wake = remember { Animatable(0f) }
     var was by remember { mutableStateOf(awake) }
-    LaunchedEffect(awake) { if (awake && !was) { was = true; wake.snapTo(1f); wake.animateTo(0f, spring(0.3f, 420f)) } else was = awake }
-    return graphicsLayer {
+    LaunchedEffect(awake) { if (awake && !was) { was = true; wake.snapTo(1f); wake.animateTo(0f, spring(0.3f, 420f)) } else { was = awake; wake.snapTo(0f) } }
+    return drawWithContent {
         val s = down.value + wake.value
-        scaleX = 1f + s * 0.03f; scaleY = 1f - s * 0.14f
-        transformOrigin = TransformOrigin(0.5f, 1f)
+        scale(1f + s * 0.03f, 1f - s * 0.14f, Offset(size.width / 2, size.height)) { this@drawWithContent.drawContent() }
     }
 }
 
@@ -280,7 +285,7 @@ fun EggSwitch(on: Boolean) {
     Box(Modifier.size(62.dp, 36.dp).clearAndSetSemantics {}.drawBehind {
         val p = at.value.coerceIn(0f, 1f); val line = 2.dp.toPx()
         drawRoundRect(lerp(Card, Pan, p), cornerRadius = CornerRadius(size.height / 2))
-        drawRoundRect(Outline, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(size.height / 2), Stroke(line), alpha = 1f - p)
+        drawRoundRect(Asleep, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(size.height / 2), Stroke(line), alpha = 1f - p)
     }) {
         val slide = 26.dp
         SymbolIcon(Symbols.Off, 30.dp, Modifier.align(Alignment.CenterStart).padding(start = 3.dp).graphicsLayer { translationX = at.value * slide.toPx(); alpha = (1f - at.value * 1.6f).coerceIn(0f, 1f) }, awake = false)
@@ -290,7 +295,7 @@ fun EggSwitch(on: Boolean) {
 
 /** One of several: the chosen bean is green and awake. */
 @Composable
-fun Bean(chosen: Boolean) = SymbolIcon(Symbols.Pick, 32.dp, awake = chosen, tint = if (chosen) null else Outline)
+fun Bean(chosen: Boolean) = SymbolIcon(Symbols.Pick, 32.dp, awake = chosen, tint = if (chosen) null else Asleep)
 
 /** Any of several: a box with a sprout in it. */
 @Composable
@@ -298,7 +303,7 @@ fun Tick(on: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(28.dp).drawBehind {
         val line = 2.dp.toPx()
         if (on) drawRoundRect(LeafWash, cornerRadius = CornerRadius(8.dp.toPx()))
-        drawRoundRect(if (on) LeafInk else Outline, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(8.dp.toPx()), Stroke(line))
+        drawRoundRect(if (on) LeafInk else Asleep, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(8.dp.toPx()), Stroke(line))
     }, contentAlignment = Alignment.Center) { if (on) SymbolIcon(Symbols.Check, 28.dp) }
 }
 
@@ -307,7 +312,7 @@ fun Tick(on: Boolean, modifier: Modifier = Modifier) {
 fun Loading(modifier: Modifier = Modifier) {
     if (isCalm()) return CircularProgressIndicator(modifier)
     val turn = rememberInfiniteTransition(label = "duck").animateFloat(0f, 360f, infiniteRepeatable(tween(1150, easing = LinearEasing)), label = "duck")
-    Box(modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) { Buddy(Duck, 72.dp, Modifier.graphicsLayer { rotationZ = turn.value }) }
+    Box(modifier.semantics(mergeDescendants = true) { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) { Buddy(Duck, 72.dp, Modifier.graphicsLayer { rotationZ = turn.value }) }
 }
 
 /** Its place in [Forms]. */

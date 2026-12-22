@@ -90,13 +90,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.debtflow.app.ui.MainUiFormatting
-import com.debtflow.app.ui.theme.Action
 import com.debtflow.app.ui.theme.FaceInk
 import com.debtflow.app.ui.theme.FieldShape
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.Muted
 import com.debtflow.app.ui.theme.Night
-import com.debtflow.app.ui.theme.OnAction
 import com.debtflow.core.domain.model.MoneyVnd
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -311,11 +309,7 @@ fun Lineup(names: List<String>, modifier: Modifier = Modifier, onAdd: () -> Unit
     Row(modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         names.forEachIndexed { i, name -> Place(short[i], Ink, Modifier.semantics { contentDescription = name }) { Buddy(looks[i], 58.dp) } }
         Place("Thêm", Ink, Modifier.clip(FieldShape).clickable(role = Role.Button, onClick = onAdd)) {
-            Box(Modifier.size(58.dp).drawBehind {
-                drawCircle(Action, 22.dp.toPx())
-                val a = 8.dp.toPx(); val w = 2.dp.toPx()
-                drawLine(OnAction, center - Offset(a, 0f), center + Offset(a, 0f), w, StrokeCap.Round); drawLine(OnAction, center - Offset(0f, a), center + Offset(0f, a), w, StrokeCap.Round)
-            })
+            SymbolIcon(Symbols.Add, 58.dp)
         }
     }
 }

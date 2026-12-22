@@ -10,7 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -73,6 +74,7 @@ import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.Obligation
 import com.debtflow.core.domain.model.ReminderDraft
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: String, onBack: () -> Unit) {
     val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(remember(sessionId) { vm.shownData(sessionId) })
@@ -98,9 +100,8 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
 
     SheetScreen(header = {
         val look = looks[personId]
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             BackButton(onBack)
-            Spacer(Modifier.weight(1f))
             if (look != null) FilledTonalButton(onClick = { vm.settings.saveLooks(looks + (personId to anotherLook(look, looks.values))) }) {
                 SymbolIcon(Symbols.Shuffle, 36.dp, Modifier.padding(end = 6.dp))
                 Text("Đổi dạng")

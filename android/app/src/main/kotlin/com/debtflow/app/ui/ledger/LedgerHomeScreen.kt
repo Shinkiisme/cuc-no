@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -271,7 +272,7 @@ private fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> U
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
         Text(crowd.line, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).clearAndSetSemantics {})
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (action != null) MainButton(onClick = onAction, modifier = Modifier.weight(1f)) { Text(action, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (action != null) MainButton(onClick = onAction, modifier = Modifier.weight(1f)) { Text(action, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
             if (action != null) IconButton(onClick = onAdd, modifier = Modifier.size(56.dp)) { SymbolIcon(Symbols.Add, 60.dp, description = "Thêm khoản") } else FilledTonalButton(onClick = onAdd, modifier = Modifier.cta()) { Text("Thêm khoản") }
         }
     }

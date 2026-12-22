@@ -59,6 +59,8 @@ val ChiliSolid get() = pick(0xFFB23A2E, 0xFFC2503F)
 /** Faces are drawn on pastel bodies, which do not change at night. */
 val FaceInk = Color(0xFF1C2438)
 
+/** Switches, beans and boxes that are off: three to one against the sheet, so they can still be found. */
+val Asleep get() = pick(0xFF8595B3, 0xFF7C8AB4)
 /** A switch that is on: the pan under the egg. */
 val Pan get() = pick(0xFF33405F, 0xFF0F1528)
 /** Messages from the app are a loaf of bread, day and night. */
