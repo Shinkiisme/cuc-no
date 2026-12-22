@@ -1,5 +1,7 @@
 package com.debtflow.core.domain.model
 
+import java.io.Serializable
+
 enum class TextLineRole {
     OBLIGATION,
     PAYMENT_CLAIM,
@@ -13,7 +15,7 @@ data class QuantityAmbiguity(
     val rawAmountVnd: Long,
     val unitTotalVnd: Long,
     val flatTotalVnd: Long
-)
+) : Serializable
 
 data class ParsedDraftLine(
     val id: String,
@@ -28,7 +30,7 @@ data class ParsedDraftLine(
     val reviewReason: String? = null,
     val discrepancyVnd: Long? = null,
     val quantityAmbiguity: QuantityAmbiguity? = null
-)
+) : Serializable
 
 data class TextParseResult(
     val lines: List<ParsedDraftLine>,

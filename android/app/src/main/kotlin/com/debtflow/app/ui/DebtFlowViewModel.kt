@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.debtflow.app.DebtFlowApplication
 import com.debtflow.core.domain.engine.BillSplitter
@@ -67,6 +68,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.Serializable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -91,7 +93,7 @@ data class SplitRow(
     val description: String = "",
     val amountText: String = "",
     val personId: String? = null
-)
+) : Serializable
 
 data class SplitDraft(
     val title: String = "",
@@ -102,7 +104,7 @@ data class SplitDraft(
     val equalTotalText: String = "",
     val equalNames: List<String> = emptyList(),
     val payerIncluded: Boolean = true
-)
+) : Serializable
 
 data class PhotoState(
     val uri: Uri? = null,
@@ -162,8 +164,10 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
     }
 }
 
+private const val MaxPasteChars = 20_000
+
 @OptIn(ExperimentalCoroutinesApi::class)
-class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
+class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app) {
     private val graph = (app as DebtFlowApplication).graph
     val repository = graph.repository
     val allowlist: BankAllowlist = graph.allowlist
@@ -419,9 +423,10 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Create: split ----------
 
-    private val _split = MutableStateFlow(SplitDraft(payerName = settings.payerName))
+    // Unsaved input lives in the saved state: Android may kill the app while the user copies a message elsewhere.
+    private val _split = saved.getMutableStateFlow("split", SplitDraft(payerName = settings.payerName))
     val split: StateFlow<SplitDraft> = _split.asStateFlow()
-    private val _createTab = MutableStateFlow(0)
+    private val _createTab = saved.getMutableStateFlow("createTab", 0)
     val createTab: StateFlow<Int> = _createTab.asStateFlow()
     fun setCreateTab(tab: Int) { _createTab.value = tab }
     fun updateSplit(transform: (SplitDraft) -> SplitDraft) = _split.update(transform)
@@ -453,12 +458,15 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Create: paste text ----------
 
     private val parser = VietnameseTextParser()
-    private val _pasteText = MutableStateFlow("")
+    private val _pasteText = saved.getMutableStateFlow("pasteText", "")
     val pasteText: StateFlow<String> = _pasteText.asStateFlow()
-    private val _draftLines = MutableStateFlow<List<ParsedDraftLine>>(emptyList())
+    private val _draftLines = saved.getMutableStateFlow<List<ParsedDraftLine>>("draftLines", emptyList())
     val draftLines: StateFlow<List<ParsedDraftLine>> = _draftLines.asStateFlow()
 
-    fun setPasteText(text: String) {
+    fun setPasteText(input: String) {
+        // Saved state must stay well under Android's 1 MB limit.
+        val text = input.take(MaxPasteChars)
+        if (text.length < input.length) notify("Tin nhắn quá dài, chỉ giữ $MaxPasteChars ký tự đầu")
         _pasteText.value = text
         _draftLines.value = parser.parse(text, people.value, _photo.value.participants).lines
     }
