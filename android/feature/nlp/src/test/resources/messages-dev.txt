@@ -1331,3 +1331,292 @@
 
 > Phát 45k nha, ck Vietcombank 1234567890
 = Phát 45000
+
+# ---- vòng 2: giá mỗi người, mã phòng/tháng, giá cho cả số món, đơn giá x số, sửa số, người ứng, không dấu, nhóm, trả trước ----
+# saved: Minh, Huy, Lan, Vy
+> chia tiền phòng: mỗi người 350k (Minh, Huy, Lan)
+= Minh 350000 | Huy 350000 | Lan 350000
+
+> tiền nhà tháng này chia ra mỗi đứa 1tr2: Vy, Lan
+= Vy 1200000 | Lan 1200000
+
+> chia xong rồi nha, mỗi người 75k: Huy Vy Minh
+= Huy 75000 | Vy 75000 | Minh 75000
+
+> tiền phòng Minh Huy Lan mỗi ng 420k
+= Minh 420000 | Huy 420000 | Lan 420000
+
+> tiền nước T12 210k, 3 phòng chia đều
+= total 210000 | ask
+
+> tiền điện tháng 11 480k chia đều Minh Huy
+= total 480000 | Minh 240000 | Huy 240000
+
+> bàn 5 hết 650k
+= total 650000
+
+> phòng 201: Minh 90k, Huy 90k
+= Minh 90000 | Huy 90000
+
+> ca 2 tầng 3, Lan 30k
+= Lan 30000
+
+> quỹ kỳ 11: Vy 200k
+= Vy 200000
+
+> karaoke 2 tiếng 360k: Minh Huy Lan
+= total 360000 | Minh 120000 | Huy 120000 | Lan 120000
+
+> 3 ly cà phê 90k: Minh, Huy, Lan
+= total 90000 | Minh 30000 | Huy 30000 | Lan 30000
+
+> 2 pizza 320k: Minh Huy Lan Vy
+= total 320000 | Minh 80000 | Huy 80000 | Lan 80000 | Vy 80000
+
+> 2 giờ sân cầu 240k: Minh, Vy
+= total 240000 | Minh 120000 | Vy 120000
+
+> áo lớp 130k/áo: Minh 1, Huy 2
+= Minh 130000 | Huy 260000
+
+> vé 80k: Minh 2 vé, Huy 1 vé
+= Minh 160000 | Huy 80000
+
+> nón 45k/cái: Lan 3, Vy 1, Huy 2
+= Lan 135000 | Vy 45000 | Huy 90000
+
+> Huy 2 suất 90k
+= Huy 90000
+
+> Lan 3 ly 60k, Vy 2 phần 70k
+= Lan 60000 | Vy 70000
+
+> Minh 4 lon 48k
+= ask
+
+> Minh 45k, à nhầm 40k
+= Minh 40000
+
+> Huy 60k à không 55k
+= Huy 55000
+
+> Lan 70k, nhầm, 65k mới đúng
+= Lan 65000
+
+> Minh 45k
+> à Huy thêm ly nước 15k
+= Minh 45000 | Huy 15000
+
+> Lan 30k, à quên Vy 20k
+= Lan 30000 | Vy 20000
+
+> À Minh còn 1 ly trà 25k nữa
+= Minh 25000
+
+> Minh trả hết 480k r nha, Huy 160k, Lan 160k
+= payer Minh | total 480000 | Huy 160000 | Lan 160000
+
+> Lan thanh toán hết 300k, Vy 150k
+= payer Lan | total 300000 | Vy 150000
+
+> Vy bao trước, trả hết 200k rồi, Minh 100k
+= payer Vy | total 200000 | Minh 100000
+
+> huy oi ck minh 85k tien an trua nhe
+= Huy 85000
+
+> lan gui minh 40k tien tra sua nha
+= Lan 40000
+
+> vy chuyen minh 120k tien ve nhe
+= Vy 120000
+
+> huy tra minh 30k com
+= Huy 30000
+
+> Đội mình 6 người 1tr2
+= total 1200000 | ask
+
+> nhóm em 5 đứa 750k
+= total 750000 | ask
+
+> cả bọn 4 người 600k
+= total 600000 | ask
+
+> Tụi tui 3 đứa hết 270k
+= total 270000 | ask
+
+> Huy trả trước 200k rồi còn 150k
+= Huy 200000 paid | Huy 150000 left
+
+> Lan đưa trước 50k còn 30k
+= Lan 50000 paid | Lan 30000 left
+
+> Vy ứng trước 100k rồi, còn thiếu 20k
+= Vy 100000 paid | Vy 20000 left
+
+# saved: Khánh, Uyên, Tiến, Nhung
+> tiền net tối qua mỗi thằng 45k nhé: Khánh, Tiến
+= Khánh 45000 | Tiến 45000
+
+> Chia tiền grab: mỗi đứa 32k (Uyên, Nhung, Tiến)
+= Uyên 32000 | Nhung 32000 | Tiến 32000
+
+> tổng 900k chia ra mỗi người 300k nha Khánh Uyên Tiến
+= total 900000 | Khánh 300000 | Uyên 300000 | Tiến 300000
+
+> Khánh, Nhung: 70k/người
+= Khánh 70000 | Nhung 70000
+
+> tiền wifi tháng 3 220k, Khánh với Uyên chia đôi
+= total 220000 | Khánh 110000 | Uyên 110000
+
+> phòng 302 tiền nước 90k
+= total 90000 | ask
+
+> Tiền rác T7 40k
+= total 40000 | ask
+
+> bàn 12: Uyên 55k, Tiến 65k
+= Uyên 55000 | Tiến 65000
+
+> lẩu 3 người 450k: Khánh Uyên Tiến
+= total 450000 | Khánh 150000 | Uyên 150000 | Tiến 150000
+
+> 4 lon coca 48k: Khánh, Uyên, Tiến, Nhung
+= total 48000 | Khánh 12000 | Uyên 12000 | Tiến 12000 | Nhung 12000
+
+> thuê 2 xe máy 300k: Uyên, Nhung
+= total 300000 | Uyên 150000 | Nhung 150000
+
+> 5 bịch bánh tráng 75k: Khánh Tiến Nhung
+= total 75000 | Khánh 25000 | Tiến 25000 | Nhung 25000
+
+> vé xem kịch 150k/vé
+> Khánh 2
+> Uyên 1
+= Khánh 300000 | Uyên 150000
+
+> đồng phục 95k/bộ: Tiến 1, Nhung 3
+= Tiến 95000 | Nhung 285000
+
+> trà chanh 15k/ly, Khánh 3 ly, Uyên 2 ly
+= Khánh 45000 | Uyên 30000
+
+> Tiến 3 cái 105k
+= Tiến 105000
+
+> Nhung gọi 2 phần nem 70k
+= Nhung 70000
+
+> Uyên 2 hộp 50k, Khánh 1 hộp 25k
+= Uyên 50000 | Khánh 25000
+
+> Khánh 80k, ấy nhầm 85k
+= Khánh 85000
+
+> Uyên 40k
+> à không 45k nha
+= Uyên 45000
+
+> Tiến 100k, Nhung 60k. Sửa lại Tiến 90k
+= Tiến 90000 | Nhung 60000
+
+> Nhung 35k à lộn 53k
+= Nhung 53000
+
+> Khánh 50k, à còn Uyên 30k nữa
+= Khánh 50000 | Uyên 30000
+
+> à Tiến mượn thêm 200k hôm qua nha
+= Tiến 200000
+
+> Uyên trả hết 750k rồi, Khánh 250k, Tiến 250k
+= payer Uyên | total 750000 | Khánh 250000 | Tiến 250000
+
+> Tiến đã thanh toán hết 420k
+> Khánh 140k
+> Nhung 140k
+= payer Tiến | total 420000 | Khánh 140000 | Nhung 140000
+
+> nhung oi gui minh 25k tien nuoc mia
+= Nhung 25000
+
+> khanh ck cho minh 60k nhe
+= Khánh 60000
+
+> tien oi chuyen minh 110k tien san nha
+= Tiến 110000
+
+> Nhóm mình 7 người ăn hết 1tr4
+= total 1400000 | ask
+
+> Phòng tụi em 4 đứa tiền điện 520k
+= total 520000 | ask
+
+> Cả team 10 người 2tr
+= total 2000000 | ask
+
+> Khánh cọc trước 300k còn thiếu 200k
+= Khánh 300000 paid | Khánh 200000 left
+
+> Uyên gửi trước 70k rồi, còn 30k nữa
+= Uyên 70000 paid | Uyên 30000 left
+
+> Tiến ck 500k rồi nha
+= Tiến 500000 paid
+
+> Nhung trả đủ 90k rồi
+= Nhung 90000 paid
+
+> Khánh:
+> bún chả 45k
+> nước sấu 10k
+> Uyên:
+> bún chả 45k
+= Khánh 45000 | Khánh 10000 | Uyên 45000
+
+> Đi ăn hôm qua gồm: Khánh, Uyên, Tiến
+> Hết 600k nha
+= total 600000 | Khánh 200000 | Uyên 200000 | Tiến 200000
+
+> Tiền sân 400k
+> Ai đi: Khánh, Tiến, Nhung, Uyên
+= total 400000 | Khánh 100000 | Tiến 100000 | Nhung 100000 | Uyên 100000
+
+> tổng 360k
+> chia 3
+> Khánh
+> Uyên
+> Tiến
+= total 360000 | Khánh 120000 | Uyên 120000 | Tiến 120000
+
+> Khánh 65k, Uyên như Khánh
+= Khánh 65000 | Uyên 65000 | ask
+
+> Mình mời Uyên, còn Tiến 40k
+= Tiến 40000
+
+> hqua anh Tiến ứng 250k đổ xăng, chia 5
+= total 250000 | ask
+
+> Khánh nợ t 1 chai rượu
+= ask
+
+> Uyên 2 lít 3
+= ask
+
+> chốt đơn: khánh trà sữa 39k, uyên 2 ly 78k, tiến nghỉ
+= Khánh 39000 | Uyên 78000
+
+> Nhung 120k gồm cả ship 15k
+= Nhung 120000
+
+> mỗi người 50k, Tiến đóng rồi
+= Tiến 50000 | Tiến 50000 paid
+
+> STK 190312345678 TCB, nội dung ghi tên nhé mn
+= none
+
+> 20h thứ 7 sân số 4, ai đi điểm danh
+= none

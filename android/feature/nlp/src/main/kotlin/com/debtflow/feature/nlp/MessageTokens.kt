@@ -57,7 +57,7 @@ private val halfWords = words("rưỡi ruoi")
 internal val countedNouns = words("ly cái suất phần tô bát chén ổ lon chai vé cốc hộp người đứa bạn ng nguoi dua cai suat phan " +
     "phút giờ h ngày tháng năm tuổi km kg đêm lần bữa món con gói trái quả cuốn hũ bịch dĩa đĩa thùng xiên viên ae mem que cây miếng chiếc")
 private val notMoneyBefore = words("stk sdt sđt tk vcb tcb acb vietcombank techcombank mbbank momo " +
-    "mã số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm")
+    "mã số so phòng bàn tầng nhà ngõ hẻm quận lúc ngày tháng năm kỳ ky ca")
 
 internal fun amounts(t: List<Token>): List<Amount> {
     val found = ArrayList<Amount>()
@@ -82,9 +82,12 @@ private fun notMoney(t: List<Token>, i: Int): Int {
         return if (minutes?.kind == Kind.NUM && !minutes.spaced) i + 3 else i + 2
     }
     if (hasUnit(t, i + 1)) return i
+    // "T12" is a month.
+    if (!x.spaced && t.getOrNull(i - 1)?.w == "t") return i + 1
     var before = i - 1
     while (before >= 0 && (t[before].kind == Kind.MARK || t[before].w in listOf("mình", "tui", "t", "của", "là"))) before--
     val label = t.getOrNull(before)?.w
+    // "T12" is a month.
     val account = label in notMoneyBefore || label == "đơn" && t.getOrNull(before - 1)?.w == "mã" ||
         (label == "khoản" || label == "khoan") && t.getOrNull(before - 1)?.w in listOf("tài", "tai") ||
         label in listOf("thoại", "thoai") && t.getOrNull(before - 1)?.w in listOf("điện", "dien")
