@@ -29,5 +29,6 @@ include(
     ":core:data",
     ":feature:nlp",
     ":feature:notification",
-    ":feature:face"
+    ":feature:face",
+    ":feature:scan"
 )
