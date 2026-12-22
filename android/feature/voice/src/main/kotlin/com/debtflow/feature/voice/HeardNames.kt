@@ -8,7 +8,8 @@ private val numberWords = words("không một mốt hai ba bốn tư năm lăm n
 
 // Everyday words of an order, never to be taken for a name that is merely close.
 private val notAName = words("tổng cộng chia đều mỗi người đứa cho còn đã chưa gửi trả chuyển ăn uống tiền phòng phí ship vé anh chị em bé cô chú bạn ờ à ừ và với thì là mình " +
-    "tui tao hết bill sinh nhận cân hay gà gạo lẩu cơm phở bún mì trà cà bánh chè xôi nước bia kem sữa nợ ứng rồi nhé nha thêm cái ly suất phần tô")
+    "tui tao hết bill sinh nhận cân hay gà gạo lẩu cơm phở bún mì trà cà bánh chè xôi nước bia kem sữa nợ ứng rồi nhé nha thêm cái ly suất phần tô bát chén đĩa dĩa ổ lon chai hộp cốc quả trái cây con miếng gói " +
+    "ký kí cân lạng lít giờ tiếng ngày tháng lần món mà nữa hoặc trừ của do mất tính tới xong phẩy chấm xe điện mạng rau thịt cá tôm mực rượu trứng thuốc vài nửa mét khoảng gần hơn")
 
 private val digits = words("một mốt hai ba bốn tư năm lăm nhăm sáu bảy bẩy tám chín")
 private val multipliers = words("hai ba bốn năm sáu bảy bẩy tám chín")
@@ -105,7 +106,9 @@ fun putNamesBack(heard: String, names: List<String>): String {
         val name = exact ?: partly ?: similar
         // "hai trăm linh năm" and "hai ly" count things, they call nobody.
         val counting = i > 0 && (words[i] == "linh" && words[i - 1] == "trăm" || words[i] == "ly" && words[i - 1] in digits)
-        val given = name == null && expected && !counting && words[i] in givenNames && (words[i] != "anh" || afterName)
+        // "bảy chục hàng tám lăm": a word alone between two amounts is somebody, here Hằng, unless it is something to buy or count.
+        val alone = i > 0 && words[i - 1] in numberWords && words.getOrNull(i + 1) in numberWords && words[i].length > 1 && words[i] !in numberWords && words[i] !in notAName
+        val given = name == null && !counting && (alone || expected && words[i] in givenNames && (words[i] != "anh" || afterName))
         afterName = name != null || given
         out += name?.first ?: if (given) words[i].replaceFirstChar(Char::uppercase) else words[i]
         i += name?.second?.size ?: 1

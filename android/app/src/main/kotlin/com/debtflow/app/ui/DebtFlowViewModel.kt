@@ -46,12 +46,14 @@ import com.debtflow.feature.face.FaceEnrollmentManager
 import com.debtflow.feature.face.FaceMatcher
 import com.debtflow.feature.face.ModelManifest
 import com.debtflow.feature.nlp.VietnameseTextParser
+import com.debtflow.feature.nlp.checkedBy
 import com.debtflow.feature.notification.BankAllowlist
 import com.debtflow.feature.notification.ListenerHealthMonitor
 import com.debtflow.feature.notification.NotificationRuntime
 import com.debtflow.feature.notification.NotificationSimulator
 import com.debtflow.feature.notification.RawNotificationFields
 import com.debtflow.feature.notification.VietnameseBankNotificationParser
+import com.debtflow.feature.voice.Speech
 import java.io.File
 import java.io.IOException
 import java.io.Serializable
@@ -547,6 +549,7 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
 
     private val parser by lazy { VietnameseTextParser() } // loads its model, so first used off the main thread
     private var reading: Job? = null
+    private var hearings = listOf<Speech>()
     private val _pasteText = saved.getMutableStateFlow("pasteText", "")
     val pasteText: StateFlow<String> = _pasteText.asStateFlow()
     private val _draftLines = saved.getMutableStateFlow<List<ParsedDraftLine>>("draftLines", emptyList())
@@ -560,7 +563,11 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         reading?.cancel()
         reading = viewModelScope.launch {
             if (text.isNotBlank()) delay(READ_AFTER_MILLIS)
-            val read = withContext(Dispatchers.Default) { parser.parse(text, people.value, _photo.value.participants) }
+            val read = withContext(Dispatchers.Default) {
+                fun parse(t: String) = parser.parse(t, people.value, _photo.value.participants)
+                val spoken = hearings.filter { it.text in text }
+                parse(text).let { r -> if (spoken.isEmpty()) r else r.checkedBy(spoken.flatMap { s -> s.otherwise.map { parse(text.replace(s.text, it)) } }) }
+            }
             _draftLines.value = read.lines
             saved["draftPayer"] = read.payerName
         }
@@ -601,10 +608,13 @@ class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) :
         viewModelScope.launch {
             try {
                 val names = people.value.map { it.displayName } + _photo.value.participants
-                val text = graph.speech.listen(names, { stopListening }, onLevel = { v -> _heard.update { it?.copy(level = v) } },
+                val speech = graph.speech.listen(names, { stopListening }, onLevel = { v -> _heard.update { it?.copy(level = v) } },
                     onHeard = { t -> _heard.update { it?.copy(text = t) } })
-                if (text.isBlank()) notify("Chưa nghe được gì. Nói gần máy hơn.")
-                else setPasteText(listOf(_pasteText.value.trim(), text).filter(String::isNotEmpty).joinToString("\n"))
+                if (speech.text.isBlank()) notify("Chưa nghe được gì. Nói gần máy hơn.")
+                else {
+                    hearings = hearings + speech
+                    setPasteText(listOf(_pasteText.value.trim(), speech.text).filter(String::isNotEmpty).joinToString("\n"))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {

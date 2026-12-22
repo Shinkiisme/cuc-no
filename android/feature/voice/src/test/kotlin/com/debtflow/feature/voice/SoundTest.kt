@@ -15,6 +15,13 @@ class SoundTest {
         assertEquals(0.9f, out.maxOf { abs(it) }, 0.01f)
     }
 
+    @Test fun fasterIsShorterAndSoundsTheSame() {
+        assertEquals(1000, faster(FloatArray(2000) { it.toFloat() }, 2f).size)
+        assertEquals(30f, faster(FloatArray(100) { it.toFloat() }, 1.5f)[20], 0.01f)
+        assertEquals(107, faster(FloatArray(100) { 0.5f }, 0.93f).count { it == 0.5f })
+        assertEquals(0, faster(FloatArray(0), 0.93f).size)
+    }
+
     @Test fun nothingAndPureSilenceStayAsTheyAre() {
         assertEquals(0, tidy(FloatArray(0)).size)
         assertEquals(100, tidy(FloatArray(100)).size)

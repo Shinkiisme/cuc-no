@@ -37,3 +37,10 @@ internal fun tidy(sound: FloatArray): FloatArray {
     for ((from, to) in cuts) { loud.copyInto(out, at, from, to); at += to - from }
     return out
 }
+
+/** The same sound played [by] times as fast. */
+internal fun faster(sound: FloatArray, by: Float) = FloatArray((sound.size / by).toInt()) { i ->
+    val at = i * by
+    val from = at.toInt().coerceAtMost(sound.size - 1)
+    sound[from] + (sound[min(from + 1, sound.size - 1)] - sound[from]) * (at - from)
+}
