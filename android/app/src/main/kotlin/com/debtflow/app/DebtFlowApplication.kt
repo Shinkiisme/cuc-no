@@ -16,6 +16,8 @@ import com.debtflow.feature.notification.BankAllowlist
 import com.debtflow.feature.notification.NotificationIngestionBridge
 import com.debtflow.feature.notification.NotificationRuntime
 import com.debtflow.feature.notification.VietnameseBankNotificationParser
+import com.debtflow.feature.scan.BillPhotoReader
+import com.debtflow.feature.voice.SpeechReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,7 +67,9 @@ class AppGraph(
     val bridge: NotificationIngestionBridge,
     val faceEngine: OpenCvFaceEngine,
     val enrollment: FaceEnrollmentManager,
-    val settings: AppSettingsStore
+    val settings: AppSettingsStore,
+    val billReader: BillPhotoReader,
+    val speech: SpeechReader
 )
 
 class DebtFlowApplication : Application() {
@@ -85,7 +89,8 @@ class DebtFlowApplication : Application() {
         val faceEngine = OpenCvFaceEngine(this)
         graph = AppGraph(
             repository, database.ledgerDao(), allowlist, bridge, faceEngine,
-            FaceEnrollmentManager(faceEngine, repository), AppSettingsStore(this)
+            FaceEnrollmentManager(faceEngine, repository), AppSettingsStore(this),
+            BillPhotoReader(this), SpeechReader(this)
         )
         appScope.launch { allowlist.enabledPackages.collect { NotificationRuntime.health.setEnabledPackages(it) } }
     }

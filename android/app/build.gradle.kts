@@ -63,6 +63,8 @@ dependencies {
     implementation(project(":feature:nlp"))
     implementation(project(":feature:notification"))
     implementation(project(":feature:face"))
+    implementation(project(":feature:scan"))
+    implementation(project(":feature:voice"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

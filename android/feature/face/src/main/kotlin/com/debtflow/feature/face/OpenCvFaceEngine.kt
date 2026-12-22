@@ -77,7 +77,8 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
                     blurScore = blurScore
                 )
             }
-            return out
+            // The detector sorts by certainty; people count faces from the left.
+            return out.sortedBy { it.box.left }.mapIndexed { i, face -> face.copy(index = i) }
         } finally {
             rgba.release(); bgr.release(); faces.release()
         }

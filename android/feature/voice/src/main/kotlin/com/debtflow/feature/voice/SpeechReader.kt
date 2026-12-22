@@ -63,7 +63,7 @@ class SpeechReader(private val context: Context) {
         }
     }
 
-    private fun recognizer() = OfflineRecognizer(context.assets, OfflineRecognizerConfig(
+    internal fun recognizer() = OfflineRecognizer(context.assets, OfflineRecognizerConfig(
         modelConfig = OfflineModelConfig(
             transducer = OfflineTransducerModelConfig("speech/encoder.int8.onnx", "speech/decoder.onnx", "speech/joiner.int8.onnx"),
             tokens = "speech/tokens.txt", modelingUnit = "bpe", bpeVocab = "speech/bpe.vocab", modelType = "transducer", numThreads = 4),

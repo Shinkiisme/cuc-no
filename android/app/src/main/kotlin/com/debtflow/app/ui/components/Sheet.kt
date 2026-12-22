@@ -28,9 +28,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +62,11 @@ import com.debtflow.app.ui.theme.TableLow
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: LazyListScope.() -> Unit) {
+fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, top: String = "", content: LazyListScope.() -> Unit) {
     val state = rememberLazyListState()
+    // A new [top] means new content under the same header: start reading it from the top.
+    var shown by rememberSaveable { mutableStateOf(top) }
+    LaunchedEffect(top) { if (top != shown) { shown = top; state.scrollToItem(0) } }
     val density = LocalDensity.current
     val bar = WindowInsets.statusBars.getTop(density).toFloat()
     val inset = LocalBottomInset.current

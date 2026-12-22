@@ -1,5 +1,6 @@
 package com.debtflow.app.ui.navigation
 
+import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -116,9 +117,15 @@ class AppNavigator(private val nav: NavHostController) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DebtFlowApp(vm: DebtFlowViewModel = viewModel()) {
+fun DebtFlowApp(sharedText: String?, sharedImage: Uri?, vm: DebtFlowViewModel = viewModel(), onSharedTaken: () -> Unit) {
     val nav = rememberNavController()
     val navigator = remember(nav) { AppNavigator(nav) }
+    LaunchedEffect(sharedText, sharedImage) {
+        if (sharedText == null && sharedImage == null) return@LaunchedEffect
+        vm.openShared(sharedText, sharedImage)
+        navigator.tab(CreateRoute)
+        onSharedTaken()
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val entry by nav.currentBackStackEntryAsState()

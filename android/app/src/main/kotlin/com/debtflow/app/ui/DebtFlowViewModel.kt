@@ -8,16 +8,20 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.debtflow.app.DebtFlowApplication
+import com.debtflow.app.ui.create.BillState
 import com.debtflow.core.domain.engine.BillSplitter
 import com.debtflow.core.domain.model.Allocation
 import com.debtflow.core.domain.model.AllocationAssignment
 import com.debtflow.core.domain.model.AllocationStatus
 import com.debtflow.core.domain.model.CollectionSession
+import com.debtflow.core.domain.model.DetectedFaceBox
 import com.debtflow.core.domain.model.FaceSuggestion
+import com.debtflow.core.domain.model.FaceSuggestionStatus
 import com.debtflow.core.domain.model.LedgerEvent
 import com.debtflow.core.domain.model.MoneyVnd
 import com.debtflow.core.domain.model.NotificationDraft
@@ -34,17 +38,21 @@ import com.debtflow.core.domain.model.SplitComputationResult
 import com.debtflow.core.domain.model.SplitItemInput
 import com.debtflow.core.domain.model.SplitMode
 import com.debtflow.core.domain.model.SplitParticipant
+import com.debtflow.core.domain.model.TextLineRole
 import com.debtflow.core.domain.repository.MutationResult
 import com.debtflow.feature.face.EnrollmentResult
+import com.debtflow.feature.face.FaceEnrollmentManager
 import com.debtflow.feature.face.FaceMatcher
 import com.debtflow.feature.face.ModelManifest
 import com.debtflow.feature.nlp.VietnameseTextParser
 import com.debtflow.feature.notification.BankAllowlist
+import com.debtflow.feature.scan.BillParser
 import com.debtflow.feature.notification.ListenerHealthMonitor
 import com.debtflow.feature.notification.NotificationRuntime
 import com.debtflow.feature.notification.NotificationSimulator
 import com.debtflow.feature.notification.RawNotificationFields
 import com.debtflow.feature.notification.VietnameseBankNotificationParser
+import java.io.File
 import java.io.IOException
 import java.io.Serializable
 import java.text.SimpleDateFormat
@@ -65,6 +73,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -104,6 +113,8 @@ data class SplitDraft(
     val payerIncluded: Boolean = true
 ) : Serializable
 
+data class Heard(val text: String = "", val level: Float = 0f, val finishing: Boolean = false)
+
 data class PhotoState(
     val uri: Uri? = null,
     val image: ImageBitmap? = null,
@@ -111,7 +122,11 @@ data class PhotoState(
     val suggestions: List<FaceSuggestion> = emptyList(),
     val assignments: Map<Int, String> = emptyMap(),
     val extras: List<String> = emptyList(),
-    val error: String? = null
+    val error: String? = null,
+    /** Clear faces by their number in the photo; the only ones worth remembering. */
+    val clear: Map<Int, DetectedFaceBox> = emptyMap(),
+    /** The user agreed to let the app learn the named faces once the order is saved. */
+    val remember: Boolean = false
 ) {
     val participants: List<String>
         get() = (assignments.values + extras).map(String::trim).filter(String::isNotEmpty).distinctBy { it.lowercase() }
@@ -182,7 +197,7 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
 private const val MaxPasteChars = 20_000
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app) {
+class DebtFlowViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val graph = (app as DebtFlowApplication).graph
     val repository = graph.repository
     val allowlist: BankAllowlist = graph.allowlist
@@ -451,6 +466,12 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
     private val _createTab = saved.getMutableStateFlow("createTab", 0)
     val createTab: StateFlow<Int> = _createTab.asStateFlow()
     fun setCreateTab(tab: Int) { _createTab.value = tab }
+
+    /** Text or a picture shared from another app starts a new order. */
+    fun openShared(text: String?, image: Uri?) {
+        if (image != null) { setCreateTab(TAB_BILL); readBill(image) }
+        else if (!text.isNullOrBlank()) { setPasteText(text); setCreateTab(TAB_TEXT) }
+    }
     fun updateSplit(transform: (SplitDraft) -> SplitDraft) = _split.update(transform)
     fun removeRow(id: String) = updateSplit { d -> d.copy(rows = d.rows.filterNot { it.id == id }) }
 
@@ -472,6 +493,7 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
                 _split.value = SplitDraft(payerName = settings.payerName)
                 notify("Đã lưu “${session.title}” vào sổ nợ")
                 onSaved()
+                learnFaces()
             } finally {
                 _busy.value = false
             }
@@ -491,7 +513,9 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
         val text = input.take(MaxPasteChars)
         if (text.length < input.length) notify("Tin nhắn quá dài, chỉ giữ $MaxPasteChars ký tự đầu")
         _pasteText.value = text
-        _draftLines.value = parser.parse(text, people.value, _photo.value.participants).lines
+        val read = parser.parse(text, people.value, _photo.value.participants)
+        _draftLines.value = read.lines
+        saved["draftPayer"] = read.payerName
     }
 
     fun editLine(lineId: String, edit: (ParsedDraftLine) -> ParsedDraftLine) =
@@ -504,9 +528,126 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
                 description = it.description, amountText = it.amountVnd.toString(), personId = it.matchedPersonId)
         }
         if (rows.isEmpty()) return notify("Chưa có khoản nợ hợp lệ để chuyển")
-        _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, expectedTotalText = "") }
-        notify("Nhập tổng cần thu để đối chiếu trước khi lưu")
-        _createTab.value = 2
+        // A bill total in the message that agrees with the lines has already done the checking.
+        val checked = _draftLines.value.any { it.role == TextLineRole.BILL_TOTAL && !it.needsReview } && _draftLines.value.none { it.role != TextLineRole.PAYMENT_CLAIM && it.needsReview }
+        val payer = saved.get<String>("draftPayer")
+        _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, payerName = payer ?: it.payerName,
+            expectedTotalText = if (checked) rows.sumOf { r -> r.amountText.toLong() }.toString() else "") }
+        if (!checked) notify("Nhập tổng cần thu để đối chiếu trước khi lưu")
+        _createTab.value = TAB_SPLIT
+    }
+
+    // ---------- Create: speak ----------
+
+    private val _heard = MutableStateFlow<Heard?>(null)
+    /** What has been heard so far; null when not listening. */
+    val heard: StateFlow<Heard?> = _heard.asStateFlow()
+    private var stopListening = false
+
+    /** Needs the microphone permission. The words end up in the message box, where they are read like any other message. */
+    fun listen() {
+        if (_heard.value != null) return
+        stopListening = false
+        _heard.value = Heard()
+        viewModelScope.launch {
+            try {
+                val names = people.value.map { it.displayName } + _photo.value.participants
+                val text = graph.speech.listen(names, { stopListening }, onLevel = { v -> _heard.update { it?.copy(level = v) } },
+                    onHeard = { t -> _heard.update { it?.copy(text = t) } })
+                if (text.isBlank()) notify("Chưa nghe được gì. Thử nói gần micro hơn.")
+                else setPasteText(listOf(_pasteText.value.trim(), text).filter(String::isNotEmpty).joinToString("\n"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Microphone taken by a call, or the speech library cannot load on this phone.
+                notify("Không nghe được trên máy này lúc này. Bạn vẫn có thể gõ hoặc dán.")
+            } finally {
+                _heard.value = null
+            }
+        }
+    }
+
+    fun stopListening() { stopListening = true; _heard.update { it?.copy(finishing = true) } }
+
+    // ---------- Create: bill ----------
+
+    private val _bill = saved.getMutableStateFlow<BillState?>("bill", null)
+    val bill: StateFlow<BillState?> = _bill.asStateFlow()
+    private val _billReading = MutableStateFlow(false)
+    val billReading: StateFlow<Boolean> = _billReading.asStateFlow()
+    private val _billError = MutableStateFlow<String?>(null)
+    val billError: StateFlow<String?> = _billError.asStateFlow()
+    private val _billBrush = saved.getMutableStateFlow<String?>("billBrush", null)
+    /** Who the next tapped dish is for: a name, [EVERYBODY], or nobody yet. */
+    val billBrush: StateFlow<String?> = _billBrush.asStateFlow()
+
+    private val shots get() = File(getApplication<Application>().cacheDir, "shots")
+
+    /** Where the camera should put the next photo of a bill. */
+    fun newShot(): Uri {
+        val app = getApplication<Application>()
+        shots.mkdirs()
+        return FileProvider.getUriForFile(app, app.packageName + ".files", File(shots, "bill-${System.currentTimeMillis()}.jpg"))
+    }
+
+    fun readBill(uri: Uri) {
+        if (_billReading.value) return
+        _billReading.value = true
+        _billError.value = null
+        viewModelScope.launch {
+            try {
+                val lines = graph.billReader.read(uri)
+                val draft = withContext(Dispatchers.Default) { BillParser.parse(lines, people.value) }
+                if (draft.items.isEmpty()) _billError.value = "Không đọc được món nào. Hãy chụp thẳng, đủ sáng, thấy rõ cột giá, rồi thử lại."
+                else {
+                    val payer = _split.value.payerName.trim().ifEmpty { WRITER }
+                    _bill.value = BillState.of(draft, payer, _photo.value.participants)
+                    _billBrush.value = _bill.value?.eaters?.firstOrNull { it != payer } ?: payer
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                _billError.value = "Không mở được ảnh này. Hãy chọn ảnh khác."
+            } finally {
+                // Photos taken for reading are not kept.
+                withContext(Dispatchers.IO) { shots.deleteRecursively() }
+                _billReading.value = false
+            }
+        }
+    }
+
+    fun updateBill(change: (BillState) -> BillState) = _bill.update { it?.let(change) }
+    fun clearBill() { _bill.value = null; _billBrush.value = null; _billError.value = null }
+    /** Picks who the next dish is for, bringing them to the table first. Tapping somebody who has had nothing sends them away again. */
+    fun pickEater(name: String) {
+        val s = _bill.value ?: return
+        if (name == EVERYBODY) { _billBrush.value = name; return }
+        if (_billBrush.value == name && s.owners.values.none { name in it }) { _bill.value = s.withoutEater(name); _billBrush.value = null; return }
+        val next = s.withEater(name)
+        _bill.value = next
+        _billBrush.value = next.eaters.first { it.equals(name, true) }
+    }
+    fun giveItem(itemId: String) {
+        val who = _billBrush.value ?: return notify("Chọn người ở dưới trước, rồi chạm món")
+        updateBill { it.toggle(itemId, if (who == EVERYBODY) it.eaters else listOf(who)) }
+    }
+
+    fun transferBillToSplit() {
+        val s = _bill.value ?: return
+        val lines = try {
+            s.lines()
+        } catch (_: IllegalArgumentException) {
+            return notify("Giảm giá đang lớn hơn cả hóa đơn, hãy kiểm tra lại")
+        } catch (_: ArithmeticException) {
+            return notify("Số tiền vượt giới hạn")
+        }
+        val payer = _split.value.payerName.trim().ifEmpty { WRITER }
+        val rows = lines.map { SplitRow(personName = it.displayName, description = it.description, amountText = it.amountVnd.toString()) }
+        _split.update { it.copy(title = it.title.ifBlank { s.bill.title.orEmpty() }, payerName = payer, mode = SplitMode.CUSTOM_ITEMS, rows = rows,
+            // The bill itself was the check, so the total to collect is simply everybody else's part.
+            expectedTotalText = lines.filterNot { l -> l.displayName.equals(payer, true) }.sumOf { l -> l.amountVnd }.toString()) }
+        clearBill()
+        _createTab.value = TAB_SPLIT
     }
 
     // ---------- Create: photo ----------
@@ -521,6 +662,28 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
         it.copy(assignments = if (name.isNullOrBlank()) it.assignments - index else it.assignments + (index to name.trim()))
     }
     fun addExtraParticipant(name: String) = _photo.update { if (name.isBlank()) it else it.copy(extras = it.extras + name.trim()) }
+    fun rememberFaces(on: Boolean) = _photo.update { it.copy(remember = on) }
+
+    /** Faces the user named that the app would not have recognised by itself. */
+    fun newFaces(photo: PhotoState): Map<Int, String> = photo.assignments.filter { (index, _) ->
+        index in photo.clear && photo.suggestions.firstOrNull { it.faceIndex == index }?.status != FaceSuggestionStatus.SUGGESTED
+    }
+
+    private suspend fun learnFaces() {
+        val photo = _photo.value
+        if (!photo.remember) return
+        var learned = 0
+        val known = repository.observePeople().first()
+        for ((index, name) in newFaces(photo)) {
+            val person = known.filter { MainUiFormatting.nameMatches(it, name) }.singleOrNull() ?: continue
+            if ((faceCounts.value[person.id] ?: 0) >= FaceEnrollmentManager.MAX_PHOTOS) continue
+            graph.enrollment.remember(person.id, photo.clear.getValue(index))
+            learned++
+        }
+        _photo.value = PhotoState()
+        if (learned > 0) notify("Đã nhớ mặt $learned người, lần sau app tự gợi ý")
+    }
+
     fun removeParticipant(name: String) = _photo.update { s ->
         s.copy(assignments = s.assignments.filterValues { !it.equals(name, true) }, extras = s.extras.filterNot { it.equals(name, true) })
     }
@@ -544,7 +707,8 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
                 val faces = graph.faceEngine.detectAndExtract(uri.toString())
                 val templates = repository.getAllFaceTemplates(ModelManifest.SFACE_VERSION)
                 val suggestions = FaceMatcher.match(faces, templates, people.value.associateBy { it.id })
-                _photo.update { it.copy(image = image, loading = false, suggestions = suggestions,
+                val clear = suggestions.zip(faces).filter { (_, face) -> graph.enrollment.isClear(face) }.associate { (s, face) -> s.faceIndex to face }
+                _photo.update { it.copy(image = image, loading = false, suggestions = suggestions, clear = clear,
                     assignments = suggestions.mapNotNull { s -> s.suggestedPersonName?.let { s.faceIndex to it } }.toMap(),
                     error = if (suggestions.isEmpty()) "Không thấy khuôn mặt nào. Bạn vẫn có thể thêm người thủ công." else null) }
             } catch (e: CancellationException) {
@@ -580,7 +744,7 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
         val names = _photo.value.participants
         if (names.isEmpty()) return notify("Chưa có người nào được chọn")
         _split.update { it.copy(mode = SplitMode.EQUAL, equalNames = names.filterNot { n -> n.equals(it.payerName.trim(), true) }) }
-        _createTab.value = 2
+        _createTab.value = TAB_SPLIT
     }
 
     // ---------- Face profiles ----------
@@ -654,9 +818,16 @@ class DebtFlowViewModel(app: Application, saved: SavedStateHandle) : AndroidView
         notify("Đã khôi phục sổ từ bản sao")
     }
 
-    private companion object {
-        const val MAX_BACKUP_CHARS = 20_000_000
-        const val DEMO_SESSION = "S1"
-        val DEMO_PEOPLE = setOf("P01", "P02", "P03", "P04")
+    companion object {
+        const val TAB_PHOTO = 0
+        const val TAB_BILL = 1
+        const val TAB_TEXT = 2
+        const val TAB_SPLIT = 3
+        const val EVERYBODY = "Cả nhóm"
+        /** Stands in for the person holding the phone until they have typed their name. */
+        const val WRITER = "Tôi"
+        private const val MAX_BACKUP_CHARS = 20_000_000
+        private const val DEMO_SESSION = "S1"
+        private val DEMO_PEOPLE = setOf("P01", "P02", "P03", "P04")
     }
 }

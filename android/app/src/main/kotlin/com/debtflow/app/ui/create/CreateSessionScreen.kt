@@ -3,6 +3,9 @@ package com.debtflow.app.ui.create
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,6 +41,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,14 +50,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -86,6 +94,7 @@ import com.debtflow.app.ui.components.MoneyField
 import com.debtflow.app.ui.components.MutedText
 import com.debtflow.app.ui.components.PersonBuddy
 import com.debtflow.app.ui.components.PersonPicker
+import com.debtflow.app.ui.components.Pose
 import com.debtflow.app.ui.components.RemovableChip
 import com.debtflow.app.ui.components.RollingMoney
 import com.debtflow.app.ui.components.SectionHeader
@@ -98,6 +107,7 @@ import com.debtflow.app.ui.components.TextButton
 import com.debtflow.app.ui.components.VndText
 import com.debtflow.app.ui.components.Wrap
 import com.debtflow.app.ui.components.cta
+import com.debtflow.app.ui.components.drawBuddy
 import com.debtflow.app.ui.computeSplit
 import com.debtflow.app.ui.navigation.AppNavigator
 import com.debtflow.app.ui.theme.CardShape
@@ -121,16 +131,23 @@ import com.debtflow.core.domain.model.TextLineRole
 @Composable
 fun CreateSessionScreen(vm: DebtFlowViewModel, nav: AppNavigator, onSaved: () -> Unit) {
     val tab by vm.createTab.collectAsStateWithLifecycle()
-    val labels = listOf("Chọn ảnh", "Dán chữ", "Chia tiền")
+    val bill by vm.bill.collectAsStateWithLifecycle()
+    val reading by vm.billReading.collectAsStateWithLifecycle()
+    val labels = listOf("Ảnh nhóm", "Hóa đơn", "Tin nhắn", "Chia tiền")
     SheetScreen(header = {
         TableTitle("Tạo đơn", subtitle = "Ai ăn gì, ai ứng tiền?")
         Tabs(labels, tab, Modifier.padding(top = 8.dp), onSelect = vm::setCreateTab)
-    }, footer = if (tab == 2) ({ SplitFooter(vm, onSaved) }) else null) {
+    }, footer = when {
+        tab == DebtFlowViewModel.TAB_SPLIT -> ({ SplitFooter(vm, onSaved) })
+        tab == DebtFlowViewModel.TAB_BILL && bill != null -> ({ BillFooter(vm) })
+        else -> null
+    }, top = "$tab $reading") {
         item(key = tab) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (tab) {
-                    0 -> PhotoTab(vm, nav)
-                    1 -> TextTab(vm)
+                    DebtFlowViewModel.TAB_PHOTO -> PhotoTab(vm, nav)
+                    DebtFlowViewModel.TAB_BILL -> BillTab(vm)
+                    DebtFlowViewModel.TAB_TEXT -> TextTab(vm)
                     else -> SplitTab(vm)
                 }
             }
@@ -173,6 +190,17 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
             }
         }
     }
+    val fresh = vm.newFaces(photo).values
+    if (fresh.isNotEmpty()) AppCard {
+        Row(Modifier.fillMaxWidth().toggleable(photo.remember, role = Role.Switch, onValueChange = vm::rememberFaces).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Nhớ mặt ${fresh.joinToString(", ")}", style = MaterialTheme.typography.titleSmall, color = Ink)
+                MutedText("Lần sau app tự gợi ý tên. Hãy hỏi ý kiến họ trước. Chỉ lưu đặc trưng đã mã hóa trên máy, sau khi bạn lưu đơn này.")
+            }
+            Switch(checked = photo.remember, onCheckedChange = null)
+        }
+    }
     SectionHeader("Người tham gia")
     Lineup(photo.participants) { addingExtra = true }
     if (photo.participants.isEmpty()) MutedText("Chưa có ai. Chọn ảnh, hoặc bấm “Thêm” để tự chọn tên.", Modifier.padding(horizontal = 4.dp))
@@ -180,6 +208,7 @@ private fun PhotoTab(vm: DebtFlowViewModel, nav: AppNavigator) {
     Button(onClick = vm::transferPhotoToSplit, enabled = photo.participants.isNotEmpty(), modifier = Modifier.cta()) {
         Text("Sang Chia tiền")
     }
+    if (photo.participants.isNotEmpty()) FilledTonalButton(onClick = { vm.setCreateTab(DebtFlowViewModel.TAB_BILL) }, modifier = Modifier.cta()) { Text("Quét hóa đơn cho nhóm này") }
     if (photo.image != null || photo.participants.isNotEmpty()) TextButton(onClick = vm::clearPhoto, modifier = Modifier.cta()) { Text("Bỏ ảnh và danh sách này") }
 
     editing?.let { index ->
@@ -248,7 +277,7 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
 }
 
 @Composable
-private fun PersonPickerDialog(
+internal fun PersonPickerDialog(
     title: String, hint: String?, people: List<Person>, current: String?,
     debt: (@Composable () -> Unit)? = null, onPick: (String?) -> Unit, onDismiss: () -> Unit
 ) {
@@ -289,6 +318,7 @@ private fun PersonPickerDialog(
 
 private val Presets = listOf(
     "Nhiều món" to "Minh cơm 45k, trà sữa 30k. Huy cơm 50k. Lan cơm 50k. Vy cơm 40k.",
+    "Chia đều" to "Phúc trả 240k tiền lẩu, chia đều Minh, Huy, Lan.",
     "Đã gửi + còn lại" to "Vy cơm 40k, đã gửi 30k, còn 20k.",
     "Huy giống Lan" to "Lan 50k, Huy giống Lan.",
     "2 ly 30k" to "Minh 2 ly trà sữa 30k."
@@ -300,6 +330,7 @@ private fun roleBadge(role: TextLineRole): Pair<String, Tone> = when (role) {
     TextLineRole.REMAINING_CHECK -> "Số đối chiếu" to Tone.Neutral
     TextLineRole.AMBIGUOUS_QUANTITY -> "Chưa rõ số lượng" to Tone.Pending
     TextLineRole.UNRESOLVED_RELATION -> "Chưa rõ quan hệ" to Tone.Pending
+    TextLineRole.BILL_TOTAL -> "Tổng hóa đơn" to Tone.Neutral
 }
 
 @Composable
@@ -308,6 +339,7 @@ private fun TextTab(vm: DebtFlowViewModel) {
     val lines by vm.draftLines.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
 
+    Speak(vm)
     Field(text, vm::setPasteText, "Dán tin nhắn chia tiền", Modifier.fillMaxWidth(), singleLine = false, minLines = 4)
 
     if (text.isBlank()) {
@@ -326,6 +358,42 @@ private fun TextTab(vm: DebtFlowViewModel) {
     }
 }
 
+/** A button that turns into somebody listening. */
+@Composable
+private fun Speak(vm: DebtFlowViewModel) {
+    val heard by vm.heard.collectAsStateWithLifecycle()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) vm.listen() else vm.notify("Chưa được dùng micro. Có thể bật lại trong Thông tin ứng dụng, mục Quyền.")
+    }
+    DisposableEffect(Unit) { onDispose(vm::stopListening) }
+    val h = heard
+    if (h == null) FilledTonalButton(onClick = { ask.launch(android.Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.cta()) {
+        Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(22.dp))
+        Text("Nói thay vì gõ", Modifier.padding(start = 8.dp))
+    } else AppCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Listener(h.level)
+            Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (h.finishing) "Đang chép lại…" else "Đang nghe", style = MaterialTheme.typography.titleSmall, color = Ink)
+                MutedText(h.text.ifBlank { "Nói tên rồi số tiền, ví dụ: Minh bốn lăm nghìn, Huy năm chục." })
+            }
+        }
+        Button(onClick = vm::stopListening, enabled = !h.finishing, modifier = Modifier.cta()) { Text("Nói xong") }
+        MutedText("Nghe và chép ngay trên máy, không lưu tiếng.")
+    }
+}
+
+/** Bounces with the voice. The face does not care. */
+@Composable
+private fun Listener(level: Float) {
+    val up by animateFloatAsState(level, spring(0.35f, Spring.StiffnessMedium), label = "voice")
+    val pose = remember { Pose() }
+    Box(Modifier.size(84.dp, 92.dp).clearAndSetSemantics {}.drawBehind {
+        pose.oy = 6f - up * 26f
+        scale(density, density, Offset.Zero) { drawBuddy(9, pose, 42f, 88f, 62f, 58f) }
+    })
+}
+
 @Composable
 private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: ((ParsedDraftLine) -> ParsedDraftLine) -> Unit) {
     val (badge, tone) = roleBadge(line.role)
@@ -336,7 +404,8 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
         onEdit { MainUiFormatting.editLine(it, person, typed, role) }
     }
     AppCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (line.role == TextLineRole.BILL_TOTAL) LabeledAmount(badge, line.amountVnd ?: 0L, labelColor = Ink)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
             PersonBuddy(name, line.matchedPersonId, size = 36.dp)
             Text(name ?: "Chưa rõ người", style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
             StatusChip(badge, tone)
@@ -369,7 +438,7 @@ private fun DraftLineCard(line: ParsedDraftLine, people: List<Person>, onEdit: (
             } else if (line.role == TextLineRole.OBLIGATION && line.needsReview && line.personName != null && line.amountVnd != null) {
                 FilledTonalButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng, dùng dòng này") }
             }
-        } else line.amountVnd?.let { LabeledAmount(line.description, it) }
+        } else if (line.role != TextLineRole.BILL_TOTAL) line.amountVnd?.let { LabeledAmount(line.description, it) }
         TextButton(onClick = { editing = true }, contentPadding = PaddingValues(0.dp)) {
             Text("Sửa người, loại dòng", style = MaterialTheme.typography.titleSmall)
         }

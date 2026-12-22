@@ -83,7 +83,7 @@ val Forms = listOf(
 fun formOf(look: Int): Form = Forms[look % Forms.size]
 
 /** The order looks are handed out in: food and animals take turns. */
-private val Queue = listOf(9, 2, 14, 0, 12, 7, 10, 1, 11, 3, 13, 5, 16, 8, 15, 6, 4)
+internal val Queue = listOf(9, 2, 14, 0, 12, 7, 10, 1, 11, 3, 13, 5, 16, 8, 15, 6, 4)
 
 /** The next look nobody in [taken] has; a group larger than the wardrobe gets the same forms again in another colour. */
 fun freeLook(taken: Collection<Int>): Int {

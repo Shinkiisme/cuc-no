@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.theme.FaceInk
 import com.debtflow.app.ui.theme.Night
@@ -213,7 +214,8 @@ fun lookOf(id: String?, name: String?): Int? {
 @Composable
 fun looksFor(names: List<String>): List<Int> {
     val taken = LocalLooks.current.values.toMutableList()
-    return names.map { name -> lookOf(null, name) ?: freeLook(taken).also(taken::add) }
+    // Whoever fronted the money is not saved as somebody who owes, so they must not use up a look the others will get.
+    return names.map { name -> lookOf(null, name) ?: if (name == DebtFlowViewModel.WRITER) Queue.last() else freeLook(taken).also(taken::add) }
 }
 
 @Composable

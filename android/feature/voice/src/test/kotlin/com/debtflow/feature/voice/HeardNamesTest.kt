@@ -16,4 +16,9 @@ class HeardNamesTest {
 
     @Test fun numbersAreNeverTakenForNames() =
         assertEquals("Vy hai mươi năm nghìn", putNamesBack("VY HAI MƯƠI NĂM NGHÌN", names))
+
+    @Test fun commonNamesAreCapitalisedBeforeAnybodyIsSaved() {
+        assertEquals("Trang cơm bốn mươi nghìn Minh Anh năm chục Huy và Lan mỗi người ba chục", putNamesBack("TRANG CƠM BỐN MƯƠI NGHÌN MINH ANH NĂM CHỤC HUY VÀ LAN MỖI NGƯỜI BA CHỤC", emptyList()))
+        assertEquals("bún hương vị cũ năm chục", putNamesBack("BÚN HƯƠNG VỊ CŨ NĂM CHỤC", emptyList()))
+    }
 }

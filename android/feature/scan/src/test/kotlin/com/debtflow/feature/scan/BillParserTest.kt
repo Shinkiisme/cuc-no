@@ -36,7 +36,7 @@ class BillParserTest {
         assertEquals(listOf(Triple("Phở bò", 2, 90000L), Triple("Trà đá", 1, 5000L), Triple("Cơm tấm sườn", 2, 90000L)), draft.short())
         assertEquals(listOf(-10000L, 5000L), draft.charges.map { it.amountVnd })
         assertEquals(180000L, draft.statedTotalVnd)
-        assertEquals("QUÁN CÔ BA", draft.title)
+        assertEquals("Quán Cô Ba", draft.title)
     }
 
     @Test fun includedVatIsDroppedAndMismatchFlagged() {

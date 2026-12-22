@@ -41,6 +41,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -66,4 +67,6 @@ dependencies {
     speechModel("com.k2fsa.sherpa.onnx:sherpa-onnx-zipformer-vi-int8-2025-04-20:asr-models@tar.bz2")
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

@@ -327,7 +327,7 @@ object BillParser {
         if (tax.isNotEmpty() && (stated != null && stated != sum && stated == sum - tax.sumOf { it.amountVnd } ||
                 stated == null && vatIncluded)
         ) charges.removeAll(tax)
-        return BillDraft(items, charges, stated, title?.name)
+        return BillDraft(items, charges, stated, title?.name?.let(::calm))
     }
 
     private fun item(row: Row, name: String, numbered: Boolean, amountColumn: Double?): BillItem? {
@@ -371,5 +371,11 @@ object BillParser {
             }
         }
         return BillItem("", name, quantity.toInt(), amount, reviewReason = reason)
+    }
+
+    /** Shop names are printed in capitals, which is also where the recogniser drops marks as loose rings. */
+    private fun calm(title: String): String {
+        val clean = title.filterNot { it in "°º˚" }.trim()
+        return if (clean.any(Char::isLowerCase)) clean else clean.lowercase().split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
     }
 }
