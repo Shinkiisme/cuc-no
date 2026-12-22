@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +76,7 @@ import com.debtflow.app.ui.reconcile.ReconcileScreen
 import com.debtflow.app.ui.settings.SettingsScreen
 import com.debtflow.app.ui.theme.Canvas
 import com.debtflow.app.ui.theme.CardSurface
+import com.debtflow.app.ui.theme.CoralInk
 import com.debtflow.app.ui.theme.FieldShape
 import com.debtflow.app.ui.theme.Ink
 import com.debtflow.app.ui.theme.Iris
@@ -111,6 +114,7 @@ fun DebtFlowApp(vm: DebtFlowViewModel = viewModel()) {
     val route = entry?.destination?.route
     val topLevel = route == CreateRoute || Tabs.any { it.route == route }
     val people by vm.people.collectAsStateWithLifecycle()
+    val drafts by vm.pendingDrafts.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.background(Canvas).imePadding(),
@@ -133,19 +137,19 @@ fun DebtFlowApp(vm: DebtFlowViewModel = viewModel()) {
             }
         },
         // Hidden while typing so the dock does not ride on top of the keyboard.
-        bottomBar = { if (topLevel && !WindowInsets.isImeVisible) Dock(route, navigator::tab) }
+        bottomBar = { if (topLevel && !WindowInsets.isImeVisible) Dock(route, waiting = drafts.size, navigator::tab) }
     ) { padding ->
         CompositionLocalProvider(LocalPeople provides people, LocalBottomInset provides padding.calculateBottomPadding()) {
             NavHost(nav, startDestination = "ledger", modifier = Modifier.padding(top = padding.calculateTopPadding())) {
                 composable("ledger") { LedgerHomeScreen(vm, navigator) }
-                composable("create") { CreateSessionScreen(vm, onSaved = { navigator.tab("ledger") }) }
+                composable("create") { CreateSessionScreen(vm, navigator, onSaved = { navigator.tab("ledger") }) }
                 composable("incoming") { IncomingPaymentsScreen(vm, navigator) }
                 composable("settings") { SettingsScreen(vm, navigator) }
                 composable("reconcile/{sessionId}/{paymentId}") { e ->
                     ReconcileScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("paymentId").orEmpty(), navigator)
                 }
                 composable("person/{sessionId}/{personId}") { e ->
-                    PersonDetailScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("personId").orEmpty())
+                    PersonDetailScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("personId").orEmpty(), onDeleted = { navigator.back() })
                 }
             }
         }
@@ -154,7 +158,7 @@ fun DebtFlowApp(vm: DebtFlowViewModel = viewModel()) {
 
 /** Floating tabs plus the one add button; content scrolls away under the fade. */
 @Composable
-private fun Dock(route: String?, onSelect: (String) -> Unit) {
+private fun Dock(route: String?, waiting: Int, onSelect: (String) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(listOf(Canvas.copy(alpha = 0f), Canvas))))
         Row(
@@ -169,7 +173,12 @@ private fun Dock(route: String?, onSelect: (String) -> Unit) {
                             Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(on, role = Role.Tab) { onSelect(tab.route) },
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(if (on) tab.selectedIcon else tab.icon, contentDescription = null, tint = if (on) Ink else Muted, modifier = Modifier.size(24.dp))
+                            BadgedBox(badge = {
+                                if (waiting > 0 && tab.route == "incoming") Badge(containerColor = CoralInk, contentColor = CardSurface,
+                                    modifier = Modifier.semantics { contentDescription = "$waiting khoản chờ xem" }) { Text("$waiting") }
+                            }) {
+                                Icon(if (on) tab.selectedIcon else tab.icon, contentDescription = null, tint = if (on) Ink else Muted, modifier = Modifier.size(24.dp))
+                            }
                             Text(tab.label, style = MaterialTheme.typography.labelSmall, color = if (on) Ink else Muted, maxLines = 1)
                         }
                     }

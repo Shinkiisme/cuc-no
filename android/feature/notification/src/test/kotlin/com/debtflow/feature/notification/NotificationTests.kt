@@ -52,7 +52,7 @@ private class FakeLedger : LedgerRepository by (Proxy.newProxyInstance(
 
 class ParserTest {
     private val parser = VietnameseBankNotificationParser()
-    private val all = BankAllowlist.DEFAULT_BANKS.map { it.packageName }.toSet()
+    private val all = (BankAllowlist.DEFAULT_BANKS + BankAllowlist.DEMO_BANK).map { it.packageName }.toSet()
 
     private fun parse(pkg: String, text: String, title: String? = "Thông báo", big: String? = null, allowed: Set<String> = all) =
         parser.parse(pkg, title, text, big, "k1", 1000L, allowed)
@@ -182,7 +182,7 @@ class BankAllowlistTest {
     @Test fun optInDefaultAndPersistence() {
         val prefs = FakePrefs()
         val a = BankAllowlist(prefs)
-        assertEquals(8, a.banks.size)
+        assertTrue(a.banks.none { it.packageName == BankAllowlist.DEMO_BANK_PACKAGE })
         assertTrue(a.banks.none { it.enabledByDefault })
         assertTrue(a.enabledPackages.value.isEmpty())
         assertFalse(a.isAllowed("com.VCB"))
@@ -194,7 +194,7 @@ class BankAllowlistTest {
         a.setEnabled("com.VCB", false)
         assertFalse(BankAllowlist(prefs).isAllowed("com.VCB"))
         a.enableAllDefaults()
-        assertEquals(8, BankAllowlist(prefs).enabledPackages.value.size)
+        assertEquals(a.banks.size, BankAllowlist(prefs).enabledPackages.value.size)
         a.clearAll()
         assertTrue(BankAllowlist(prefs).enabledPackages.value.isEmpty())
     }

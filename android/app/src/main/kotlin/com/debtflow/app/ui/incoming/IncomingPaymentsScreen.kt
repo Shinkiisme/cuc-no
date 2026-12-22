@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.debtflow.app.BuildConfig
 import com.debtflow.app.ui.DebtFlowViewModel
 import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
@@ -101,7 +102,7 @@ fun IncomingPaymentsScreen(vm: DebtFlowViewModel, nav: AppNavigator) {
         item {
             Wrap {
                 Button(onClick = { showManual = true }, enabled = d != null) { Text("+ Nhập tay") }
-                FilledTonalButton(onClick = { showSim = true }) { Text("Mô phỏng thông báo") }
+                if (BuildConfig.DEBUG) FilledTonalButton(onClick = { showSim = true }) { Text("Mô phỏng thông báo") }
             }
         }
         item { SectionHeader("Thông báo chờ xử lý") }

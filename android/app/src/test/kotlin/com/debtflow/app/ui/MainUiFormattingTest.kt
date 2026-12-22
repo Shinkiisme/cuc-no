@@ -121,7 +121,7 @@ class MainUiFormattingTest {
     }
 
     @Test fun customSplitReportsDiff() {
-        val draft = SplitDraft(rows = listOf(SplitRow(personName = "Minh", amountText = "45000"), SplitRow(personName = "Vy", amountText = "40000")),
+        val draft = SplitDraft(payerName = "Phúc", rows = listOf(SplitRow(personName = "Minh", amountText = "45000"), SplitRow(personName = "Vy", amountText = "40000")),
             expectedTotalText = "90000")
         val r = computeSplit(draft, people) as SplitComputationResult.ValidationError
         assertEquals(-5_000L, r.diffVnd)
@@ -155,7 +155,7 @@ class MainUiFormattingTest {
         assertTrue(MainUiFormatting.isReady(line))
         assertTrue(listOf(line.copy(needsReview = true), line.copy(ambiguousPersonIds = listOf("P01", "P09")), line.copy(amountVnd = null))
             .none(MainUiFormatting::isReady))
-        val draft = SplitDraft(rows = listOf(SplitRow(personName = "Minh", amountText = "45000", personId = "P09")), expectedTotalText = "45000")
+        val draft = SplitDraft(payerName = "Phúc", rows = listOf(SplitRow(personName = "Minh", amountText = "45000", personId = "P09")), expectedTotalText = "45000")
         val r = computeSplit(draft, people) as SplitComputationResult.Valid
         assertEquals("P09", r.collectibleLines.single().personId)
     }

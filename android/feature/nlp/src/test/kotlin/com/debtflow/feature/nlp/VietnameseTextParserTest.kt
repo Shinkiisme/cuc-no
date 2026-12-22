@@ -45,13 +45,36 @@ class VietnameseTextParserTest {
         assertTrue(row.needsReview)
     }
 
-    @Test fun relations() {
-        for (word in listOf("giống","như","bằng")) {
-            val row = parser.parse("Lan 50k, Huy $word Lan.").lines.last()
-            assertNull(row.amountVnd)
-            assertEquals(UNRESOLVED_RELATION, row.role)
+    @Test fun relationSuggestsTheOnlyClearAmount() {
+        for (clause in listOf("Huy giống Lan", "Huy như Lan vậy", "Huy bằng Lan", "Huy cũng giống như lan", "Huy giong Lan")) {
+            val row = parser.parse("Lan cơm 50k, $clause.").lines.last()
+            assertEquals(clause, 50000L, row.amountVnd)
+            assertEquals("cơm", row.description)
+            assertEquals(OBLIGATION, row.role)
             assertTrue(row.needsReview)
         }
+        // The source may come later, and is matched by saved id-bearing names too.
+        val people = listOf(Person("lan", "Lan", createdAtMillis = 0), Person("huy", "Huy", createdAtMillis = 0))
+        val first = parser.parse("huy giống lan, lan 50k", people).lines.first()
+        assertEquals("huy", first.matchedPersonId)
+        assertEquals(50000L, first.amountVnd)
+    }
+
+    @Test fun unclearRelationIsLeftToTheUser() {
+        for (text in listOf("Lan 50k, Lan trà 30k, Huy giống Lan", "Huy giống Lan", "Huy giống Huy", "Lan 2 ly 30k, Huy giống Lan",
+            "Lan đã gửi 50k, Huy giống Lan", "Lan 50k, Huy giống Nam", "Lan 50, Huy giống Lan", "Lan 50k, Huy giống Lan thêm trà 20k")) {
+            val row = parser.parse(text).lines.last()
+            assertNull(text, row.amountVnd)
+            assertEquals(text, UNRESOLVED_RELATION, row.role)
+            assertTrue(row.needsReview)
+        }
+    }
+
+    @Test fun namesFromThePhotoAreRecognised() {
+        val row = parser.parse("Minh 45k, nam 50k", otherNames = listOf("Nam")).lines.last()
+        assertEquals("Nam", row.personName)
+        assertNull(row.matchedPersonId)
+        assertFalse(row.needsReview)
     }
 
     @Test fun knownAndAmbiguousNames() {
@@ -87,15 +110,5 @@ class VietnameseTextParserTest {
         assertTrue(second.needsReview)
         val items = parser.parse("Minh cơm 45k, trà sữa 30k").lines
         assertTrue(items.all { it.personName == "Minh" && !it.needsReview })
-    }
-
-    @Test fun versionGuard() {
-        val row = parser.parse("Huy 50k").lines.single()
-        val guard = DraftVersionGuard(listOf(row))
-        assertTrue(guard.userEdit(row.id, 45000L))
-        assertFalse(guard.applySuggestionIfFresh(row.id, 0, 50000, "Bằng Lan"))
-        assertEquals(45000L, guard.snapshot().single().amountVnd)
-        assertTrue(guard.applySuggestionIfFresh(row.id, 1, 40000, "Bằng Lan"))
-        assertEquals(2L, guard.snapshot().single().rowVersion)
     }
 }

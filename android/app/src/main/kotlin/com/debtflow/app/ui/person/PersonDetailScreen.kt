@@ -36,6 +36,7 @@ import com.debtflow.app.ui.MainUiFormatting
 import com.debtflow.app.ui.Tone
 import com.debtflow.app.ui.components.AppCard
 import com.debtflow.app.ui.components.Callout
+import com.debtflow.app.ui.components.ConfirmDialog
 import com.debtflow.app.ui.components.DangerButton
 import com.debtflow.app.ui.components.EmptyState
 import com.debtflow.app.ui.components.Field
@@ -43,6 +44,7 @@ import com.debtflow.app.ui.components.LabeledAmount
 import com.debtflow.app.ui.components.ListCard
 import com.debtflow.app.ui.components.MoneyFigure
 import com.debtflow.app.ui.components.MutedText
+import com.debtflow.app.ui.components.NameDialog
 import com.debtflow.app.ui.components.PersonDisc
 import com.debtflow.app.ui.components.RemovableChip
 import com.debtflow.app.ui.components.SectionHeader
@@ -62,7 +64,7 @@ import com.debtflow.core.domain.model.Obligation
 import com.debtflow.core.domain.model.ReminderDraft
 
 @Composable
-fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: String) {
+fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: String, onDeleted: () -> Unit) {
     val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(null)
     val people by vm.people.collectAsStateWithLifecycle()
     val counts by vm.faceCounts.collectAsStateWithLifecycle()
@@ -77,6 +79,8 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Obligation?>(null) }
     var voiding by remember { mutableStateOf<Obligation?>(null) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     var alias by remember { mutableStateOf("") }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -87,6 +91,7 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                     Text(person?.displayName ?: "Không tìm thấy người", style = MaterialTheme.typography.headlineSmall, color = Ink)
                     data?.summary?.session?.title?.let { MutedText("Đợt thu: $it") }
                 }
+                if (person != null) TextButton(onClick = { renaming = true }) { Text("Đổi tên") }
             }
         }
         if (ps != null) {
@@ -161,7 +166,13 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
                 }
             }
         }
+        if (person != null && ps == null) item {
+            TextButton(onClick = { deleting = true }, modifier = Modifier.cta()) { Text("Xóa người này", color = CoralInk) }
+        }
     }
+    if (renaming && person != null) NameDialog("Đổi tên", "Tên hiển thị", person.displayName, { renaming = false }) { vm.renamePerson(person, it) }
+    if (deleting && person != null) ConfirmDialog("Xóa ${person.displayName}?", "Tên đã nhớ và mẫu khuôn mặt của người này sẽ bị xóa.",
+        "Xóa", { deleting = false }) { vm.deletePerson(person, onDeleted) }
     val d = data
     editing?.let { item ->
         ObligationDialog(item, emptyList(), onDismiss = { editing = null }) { _, _, description, amount ->
@@ -170,34 +181,23 @@ fun PersonDetailScreen(vm: DebtFlowViewModel, sessionId: String, personId: Strin
         }
     }
     voiding?.let { item ->
-        AlertDialog(
-            onDismissRequest = { voiding = null },
-            title = { Text("Xóa khoản này?") },
-            text = { Text("${item.description} ${MoneyVnd.formatVnd(item.amountVnd)} sẽ không còn tính vào đợt thu.") },
-            confirmButton = { DangerButton("Xóa khoản") { voiding = null; d?.let { vm.voidObligation(it, item.id) } } },
-            dismissButton = { TextButton(onClick = { voiding = null }) { Text("Hủy") } }
-        )
+        ConfirmDialog("Xóa khoản này?", "${item.description} ${MoneyVnd.formatVnd(item.amountVnd)} sẽ không còn tính vào đợt thu.",
+            "Xóa khoản", { voiding = null }) { d?.let { vm.voidObligation(it, item.id) } }
     }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Xóa mẫu khuôn mặt?") },
-            text = { Text("Mọi mẫu khuôn mặt của ${person?.displayName ?: "người này"} sẽ bị xóa. Lịch sử sổ nợ vẫn giữ nguyên.") },
-            confirmButton = { DangerButton("Xóa") { confirmDelete = false; vm.deleteFaceTemplates(personId) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Hủy") } }
-        )
-    }
+    if (confirmDelete) ConfirmDialog("Xóa mẫu khuôn mặt?",
+        "Mọi mẫu khuôn mặt của ${person?.displayName ?: "người này"} sẽ bị xóa. Lịch sử sổ nợ vẫn giữ nguyên.",
+        "Xóa", { confirmDelete = false }) { vm.deleteFaceTemplates(personId) }
 }
 
 @Composable
 private fun ReminderCard(draft: ReminderDraft) {
     val context = LocalContext.current
     if (draft.isInvalidated) {
-        Callout(Tone.Danger, "Đã lỗi thời — không sử dụng", body = draft.messageText)
+        Callout(Tone.Danger, "Sổ đã thay đổi, đừng dùng lời nhắc này", body = draft.messageText)
         return
     }
     AppCard {
-        StatusChip("Nháp · bản ${draft.sessionRevision}", Tone.Positive)
+        StatusChip("Nháp, bạn tự gửi", Tone.Positive)
         Text(draft.messageText, style = MaterialTheme.typography.bodyLarge, color = Ink)
         Wrap {
             FilledTonalButton(onClick = {

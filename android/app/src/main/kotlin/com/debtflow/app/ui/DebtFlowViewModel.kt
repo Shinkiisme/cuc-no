@@ -38,10 +38,6 @@ import com.debtflow.core.domain.repository.MutationResult
 import com.debtflow.feature.face.EnrollmentResult
 import com.debtflow.feature.face.FaceMatcher
 import com.debtflow.feature.face.ModelManifest
-import com.debtflow.feature.nlp.DraftVersionGuard
-import com.debtflow.feature.nlp.GroqRelationClient
-import com.debtflow.feature.nlp.PiiRedactor
-import com.debtflow.feature.nlp.StrictLlmRelationValidator
 import com.debtflow.feature.nlp.VietnameseTextParser
 import com.debtflow.feature.notification.BankAllowlist
 import com.debtflow.feature.notification.ListenerHealthMonitor
@@ -70,6 +66,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.ceil
 import kotlin.math.max
@@ -94,8 +94,8 @@ data class SplitRow(
 )
 
 data class SplitDraft(
-    val title: String = "Đợt thu mới",
-    val payerName: String = "Phúc",
+    val title: String = "",
+    val payerName: String = "",
     val mode: SplitMode = SplitMode.CUSTOM_ITEMS,
     val rows: List<SplitRow> = listOf(SplitRow()),
     val expectedTotalText: String = "",
@@ -179,6 +179,9 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
 
     val sessions: StateFlow<List<CollectionSession>> =
         repository.observeSessions().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** False until the database has answered once, so an empty ledger is not shown as "no orders yet" too early. */
+    val loaded: StateFlow<Boolean> =
+        repository.observeSessions().map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val people: StateFlow<List<Person>> =
         repository.observePeople().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val pendingDrafts: StateFlow<List<NotificationDraft>> =
@@ -210,15 +213,6 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
     ) { core, events, reminders ->
         core?.let { (summary, payments, allocations) ->
             SessionData(summary, payments.sortedByDescending { it.receivedAtMillis }, allocations, events, reminders)
-        }
-    }
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (!settings.demoSeeded) {
-                if (repository.observeSessions().first().isEmpty()) repository.seedPhucDemoScenario()
-                settings.demoSeeded = true
-            }
         }
     }
 
@@ -314,6 +308,31 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
         notify("Đã bỏ “$alias”")
     }
 
+    fun renamePerson(person: Person, name: String) = launchSafely {
+        repository.renamePerson(person.id, name)
+        notify("Đã đổi tên thành ${name.trim()}")
+    }
+
+    fun deletePerson(person: Person, onDeleted: () -> Unit) = launchSafely {
+        repository.deletePerson(person.id)
+        notify("Đã xóa ${person.displayName}")
+        onDeleted()
+    }
+
+    fun renameSession(sessionId: String, title: String) = launchSafely {
+        repository.renameSession(sessionId, title)
+        notify("Đã đổi tên đợt thu")
+    }
+
+    fun deleteSession(session: CollectionSession) = launchSafely {
+        repository.deleteSession(session.id)
+        if (session.id == DEMO_SESSION) people.value.filter { it.id in DEMO_PEOPLE && faceCounts.value[it.id] == null }.forEach {
+            // The example's people go with it, unless the user has put them in a real order.
+            try { repository.deletePerson(it.id) } catch (_: IllegalArgumentException) { }
+        }
+        notify("Đã xóa “${session.title}”")
+    }
+
     fun generateReminder(sessionId: String, personId: String) = mutate("Đã tạo nháp nhắc riêng") {
         repository.generateReminderDraft(sessionId, personId)
     }
@@ -400,7 +419,7 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Create: split ----------
 
-    private val _split = MutableStateFlow(SplitDraft())
+    private val _split = MutableStateFlow(SplitDraft(payerName = settings.payerName))
     val split: StateFlow<SplitDraft> = _split.asStateFlow()
     private val _createTab = MutableStateFlow(0)
     val createTab: StateFlow<Int> = _createTab.asStateFlow()
@@ -418,10 +437,11 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         launchSafely {
             try {
-                val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { "Đợt thu mới" },
+                val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { "Đợt thu " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()) },
                     draft.payerName.trim(), result.collectibleLines)
                 selectSession(session.id)
-                _split.value = SplitDraft()
+                settings.payerName = draft.payerName.trim()
+                _split.value = SplitDraft(payerName = settings.payerName)
                 notify("Đã lưu “${session.title}” vào sổ nợ")
                 onSaved()
             } finally {
@@ -433,63 +453,18 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Create: paste text ----------
 
     private val parser = VietnameseTextParser()
-    private val redactor = PiiRedactor()
-    private var guard = DraftVersionGuard(emptyList())
     private val _pasteText = MutableStateFlow("")
     val pasteText: StateFlow<String> = _pasteText.asStateFlow()
     private val _draftLines = MutableStateFlow<List<ParsedDraftLine>>(emptyList())
     val draftLines: StateFlow<List<ParsedDraftLine>> = _draftLines.asStateFlow()
-    private val _aiBusy = MutableStateFlow(false)
-    val aiBusy: StateFlow<Boolean> = _aiBusy.asStateFlow()
 
     fun setPasteText(text: String) {
         _pasteText.value = text
-        guard = DraftVersionGuard(parser.parse(text, people.value).lines)
-        _draftLines.value = guard.snapshot()
+        _draftLines.value = parser.parse(text, people.value, _photo.value.participants).lines
     }
 
-    fun editLine(lineId: String, edit: (ParsedDraftLine) -> ParsedDraftLine) {
-        guard.userEdit(lineId, edit)
-        _draftLines.value = guard.snapshot()
-    }
-
-    fun redactedPreview(text: String) = redactor.redact(text, people.value)
-
-    val llmAvailable: Boolean get() = _llmEnabled.value && _llmUrl.value.isNotBlank()
-
-    fun requestAiRelation() {
-        if (_aiBusy.value || !llmAvailable) return
-        val text = _pasteText.value
-        val payload = redactor.redact(text, people.value) ?: return notify("Không thể ẩn danh an toàn, giữ xử lý trên máy")
-        val activeGuard = guard
-        val lines = activeGuard.snapshot()
-        _aiBusy.value = true
-        viewModelScope.launch {
-            try {
-                val response = GroqRelationClient(_llmUrl.value, _llmToken.value.ifBlank { null }).requestRelation(payload)
-                val validated = response?.let { StrictLlmRelationValidator().validate(it, payload, lines) }
-                val amount = validated?.amountVnd
-                if (validated == null || amount == null) return@launch notify("AI chưa có gợi ý hợp lệ, giữ nguyên nháp trên máy")
-                val target = payload.personCodeToIdOrName[validated.suggestion.target]
-                val sourceKey = payload.personCodeToIdOrName[validated.suggestion.source]
-                val sourceName = people.value.firstOrNull { it.id == sourceKey }?.displayName ?: sourceKey
-                val row = lines.firstOrNull {
-                    it.role == TextLineRole.UNRESOLVED_RELATION && (it.matchedPersonId ?: it.personName?.lowercase()) == target
-                } ?: return@launch notify("Không tìm thấy dòng cần gợi ý")
-                val source = lines.first {
-                    it.role == TextLineRole.OBLIGATION && (it.matchedPersonId ?: it.personName) == sourceKey
-                }
-                if (activeGuard !== guard || activeGuard.snapshot().none { it.id == source.id && it.rowVersion == source.rowVersion })
-                    return@launch notify("Bỏ gợi ý vì nội dung đã được sửa trong lúc chờ")
-                val applied = activeGuard.applySuggestionIfFresh(row.id, row.rowVersion, amount,
-                    "AI gợi ý: bằng khoản của $sourceName, cần bạn xác nhận")
-                _draftLines.value = guard.snapshot()
-                notify(if (applied) "Đã áp dụng gợi ý, hãy kiểm tra lại" else "Bỏ gợi ý vì dòng đã được sửa trong lúc chờ")
-            } finally {
-                _aiBusy.value = false
-            }
-        }
-    }
+    fun editLine(lineId: String, edit: (ParsedDraftLine) -> ParsedDraftLine) =
+        _draftLines.update { lines -> lines.map { if (it.id == lineId) edit(it) else it } }
 
     fun transferTextToSplit() {
         val known = people.value.associateBy { it.id }
@@ -606,30 +581,51 @@ class DebtFlowViewModel(app: Application) : AndroidViewModel(app) {
         notify("Đã xóa $n mẫu khuôn mặt. Lịch sử sổ nợ vẫn giữ nguyên.")
     }
 
-    // ---------- Settings ----------
+    // ---------- Example and backup ----------
 
-    private val _llmEnabled = MutableStateFlow(false)
-    val llmEnabled: StateFlow<Boolean> = _llmEnabled.asStateFlow()
-    private val _llmUrl = MutableStateFlow("")
-    val llmUrl: StateFlow<String> = _llmUrl.asStateFlow()
-    private val _llmToken = MutableStateFlow("")
-    val llmToken: StateFlow<String> = _llmToken.asStateFlow()
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) {
-            _llmEnabled.value = settings.llmEnabled
-            _llmUrl.value = settings.llmBaseUrl
-            _llmToken.value = settings.llmToken
-        }
-    }
-
-    fun setLlmEnabled(value: Boolean) { settings.llmEnabled = value; _llmEnabled.value = value }
-    fun setLlmUrl(value: String) { settings.llmBaseUrl = value; _llmUrl.value = value }
-    fun setLlmToken(value: String) { settings.llmToken = value; _llmToken.value = value }
-
-    fun restoreDemo() = launchSafely {
+    fun openExample() = launchSafely {
         val session = repository.seedPhucDemoScenario()
         selectSession(session.id)
         notify("Đã mở ví dụ “${session.title}”")
+    }
+
+    fun saveBackup(uri: Uri) = launchSafely {
+        val json = repository.exportBackup()
+        val saved = withContext(Dispatchers.IO) {
+            try {
+                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } != null
+            } catch (_: IOException) {
+                false
+            }
+        }
+        notify(if (saved) "Đã lưu bản sao. File chứa tên và số tiền, hãy cất ở nơi riêng tư." else "Không ghi được file, hãy chọn nơi khác")
+    }
+
+    fun restoreBackup(uri: Uri) = launchSafely {
+        val json = withContext(Dispatchers.IO) {
+            try {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                    buildString {
+                        val chunk = CharArray(8192)
+                        while (true) {
+                            val n = reader.read(chunk)
+                            if (n < 0) break
+                            append(chunk, 0, n)
+                            require(length <= MAX_BACKUP_CHARS) { "File quá lớn, không phải bản sao DebtFlow" }
+                        }
+                    }
+                }
+            } catch (_: IOException) {
+                null
+            }
+        } ?: return@launchSafely notify("Không đọc được file này")
+        repository.restoreBackup(json)
+        notify("Đã khôi phục sổ từ bản sao")
+    }
+
+    private companion object {
+        const val MAX_BACKUP_CHARS = 20_000_000
+        const val DEMO_SESSION = "S1"
+        val DEMO_PEOPLE = setOf("P01", "P02", "P03", "P04")
     }
 }

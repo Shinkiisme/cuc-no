@@ -18,22 +18,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Local-only preferences. The LLM helper is OFF by default and never receives notifications or photos. */
 class AppSettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("debtflow_app_settings", Context.MODE_PRIVATE)
 
-    var llmEnabled: Boolean
-        get() = prefs.getBoolean("llm_enabled", false)
-        set(value) = prefs.edit().putBoolean("llm_enabled", value).apply()
-    var llmBaseUrl: String
-        get() = prefs.getString("llm_base_url", "").orEmpty()
-        set(value) = prefs.edit().putString("llm_base_url", value.trim()).apply()
-    var llmToken: String
-        get() = prefs.getString("llm_token", "").orEmpty()
-        set(value) = prefs.edit().putString("llm_token", value.trim()).apply()
-    var demoSeeded: Boolean
-        get() = prefs.getBoolean("demo_seeded", false)
-        set(value) = prefs.edit().putBoolean("demo_seeded", value).apply()
+    /** Who paid last time; almost always the phone's owner, so it prefills the next order. */
+    var payerName: String
+        get() = prefs.getString("payer_name", "").orEmpty()
+        set(value) = prefs.edit().putString("payer_name", value).apply()
 }
 
 class AppGraph(
@@ -56,7 +47,7 @@ class DebtFlowApplication : Application() {
         super.onCreate()
         val database = DebtFlowDatabase.create(this)
         val repository = LedgerRepositoryImpl(database, KeystoreTemplateCipher())
-        val allowlist = BankAllowlist.fromContext(this)
+        val allowlist = BankAllowlist.fromContext(this, BankAllowlist.DEFAULT_BANKS + listOfNotNull(BankAllowlist.DEMO_BANK.takeIf { BuildConfig.DEBUG }))
         val bridge = NotificationIngestionBridge(allowlist, repository, VietnameseBankNotificationParser())
         NotificationRuntime.allowlist = allowlist
         NotificationRuntime.bridge = bridge

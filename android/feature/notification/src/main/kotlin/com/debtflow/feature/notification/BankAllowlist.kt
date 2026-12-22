@@ -50,10 +50,19 @@ class BankAllowlist(
             BankAppConfig("mobile.acb.com.vn", "ACB"),
             BankAppConfig("com.vnpay.vpbankonline", "VPBank"),
             BankAppConfig("com.mservice.momotransfer", "MoMo"),
-            BankAppConfig(DEMO_BANK_PACKAGE, "DebtFlow Demo Bank")
+            BankAppConfig("com.vietinbank.ipay", "VietinBank"),
+            BankAppConfig("com.vnpay.Agribank3g", "Agribank"),
+            BankAppConfig("com.tpb.mb.gprsandroid", "TPBank"),
+            BankAppConfig("com.vib.myvib2", "VIB"),
+            BankAppConfig("com.sacombank.ewallet", "Sacombank"),
+            BankAppConfig("xyz.be.cake", "Cake"),
+            BankAppConfig("vn.com.vng.zalopay", "Zalopay")
         )
 
-        fun fromContext(context: Context): BankAllowlist =
-            BankAllowlist(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+        /** Posts the simulator's fake notifications; only for debug builds. */
+        val DEMO_BANK = BankAppConfig(DEMO_BANK_PACKAGE, "DebtFlow Demo Bank")
+
+        fun fromContext(context: Context, banks: List<BankAppConfig> = DEFAULT_BANKS): BankAllowlist =
+            BankAllowlist(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), banks)
     }
 }

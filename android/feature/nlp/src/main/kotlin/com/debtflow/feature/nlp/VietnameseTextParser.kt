@@ -30,7 +30,8 @@ internal fun amount(token: MatchResult): Long? {
 
 class VietnameseTextParser {
     private val separator = Regex("""[;\n!?]|(?<!\d)[.,]|[.,](?!\d)""")
-    private val relation = Regex("""(?<![\p{L}\d])(giống|như|bằng)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+    private val relation = Regex("""(?<![\p{L}\d])(giống|giong|như|bằng)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+    private val relationSource = Regex("""(?:giống|giong|như|bằng)\s+(?:như\s+)?(.+?)(?:\s+(?:vậy|luôn|nha|nhé))?$""", RegexOption.IGNORE_CASE)
     // Unaccented "tra"/"gui"/"chuyen" also mean tea, parking, trip: they need "da" or an amount after.
     private val claim = Regex("""(?<![\p{L}\d])(gửi|chuyển|trả|ck|(đã|da)\s+(gui|chuyen|tra|ck)|(gui|chuyen)(?=\s+(khoan(?![\p{L}\d])|\d)))(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
     private val check = Regex("""(?<![\p{L}\d])còn(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
@@ -42,18 +43,21 @@ class VietnameseTextParser {
     // Lowercase first words that continue the previous person's clause; any other may be an unsaved name.
     private val continuation = ("trà cơm ăn uống nước cà cafe bánh phở bún mì vé thêm tiền phí ship " +
         "tra com an uong nuoc ca banh pho bun mi ve them tien phi " +
-        "đã da gửi gui chuyển chuyen trả ck còn con giống như bằng x").split(" ").toSet()
+        "đã da gửi gui chuyển chuyen trả ck còn con giống giong như bằng x").split(" ").toSet()
     private val firstWord = Regex("""^\p{L}+""")
 
-    /** discrepancyVnd is computed obligations minus claims minus the stated remainder, per person. */
-    fun parse(text: String, savedPeople: List<Person> = emptyList()): TextParseResult {
-        val names = savedPeople.flatMap { p -> (p.aliases + p.displayName).map { it.trim() to p.id } }
+    /**
+     * [otherNames] are people chosen for this order (from the photo) who are not saved yet, so they have no id.
+     * discrepancyVnd is computed obligations minus claims minus the stated remainder, per person.
+     */
+    fun parse(text: String, savedPeople: List<Person> = emptyList(), otherNames: List<String> = emptyList()): TextParseResult {
+        val names = (savedPeople.flatMap { p -> (p.aliases + p.displayName).map { it.trim() to p.id } } + otherNames.map { it.trim() to null })
             .filter { it.first.isNotEmpty() }.sortedByDescending { it.first.length }
         var currentName: String? = null
         var owed = 0L
         var claimed = 0L
         val net = mutableMapOf<String?, Long>()
-        val lines = text.split(separator).map(String::trim).filter(String::isNotEmpty).map { raw ->
+        val parsed = text.split(separator).map(String::trim).filter(String::isNotEmpty).map { raw ->
             val known = names.firstOrNull { (name, _) ->
                 raw.startsWith(name, true) && raw.getOrNull(name.length)?.isLetter() != true
             }?.first
@@ -64,7 +68,7 @@ class VietnameseTextParser {
             val unknownStart = name == null && currentName != null &&
                 firstWord.find(raw)?.value?.let { it.lowercase() !in continuation } == true
             if (name != null) currentName = name else if (unknownStart) currentName = null
-            val ids = names.filter { it.first.equals(currentName, true) }.map { it.second }.distinct()
+            val ids = names.filter { it.first.equals(currentName, true) }.mapNotNull { it.second }.distinct()
             val who = ids.singleOrNull() ?: currentName?.lowercase()
             val body = raw.drop(name?.length ?: 0).trim()
             val count = quantity.find(body)
@@ -86,7 +90,7 @@ class VietnameseTextParser {
             try {
                 if (role == UNRESOLVED_RELATION) {
                     value = null
-                    reason = "Cần xác nhận khoản tham chiếu"
+                    reason = "Chưa rõ bằng khoản nào, hãy nhập số tiền"
                 } else if (value == null) {
                     reason = "Kiểm tra lại số tiền"
                 } else if (role == OBLIGATION && (count != null || times != null)) {
@@ -134,6 +138,17 @@ class VietnameseTextParser {
                 description = description.ifBlank { if (token == null) body else "Khoản phải thu" }, amountVnd = value, role = role,
                 needsReview = reason != null, reviewReason = reason, discrepancyVnd = discrepancy, quantityAmbiguity = ambiguity)
         }
+        val lines = parsed.map { suggestSameAmount(it, parsed) }
         return TextParseResult(lines, owed, claimed, lines.any { it.needsReview })
+    }
+
+    /** "Huy giống Lan": copies Lan's amount when she has exactly one clear item. Still needs the user's confirmation. */
+    private fun suggestSameAmount(row: ParsedDraftLine, rows: List<ParsedDraftLine>): ParsedDraftLine {
+        if (row.role != UNRESOLVED_RELATION || row.personName == null || row.ambiguousPersonIds.isNotEmpty()) return row
+        val name = relationSource.find(row.rawClause)?.groupValues?.get(1) ?: return row
+        val source = rows.filter { it.personName.equals(name, true) && it.role != PAYMENT_CLAIM && it.role != REMAINING_CHECK }
+            .singleOrNull()?.takeIf { it.role == OBLIGATION && !it.needsReview && !it.personName.equals(row.personName, true) } ?: return row
+        return row.copy(role = OBLIGATION, amountVnd = source.amountVnd, description = source.description,
+            reviewReason = "Bằng khoản của ${source.personName}, cần bạn xác nhận")
     }
 }
