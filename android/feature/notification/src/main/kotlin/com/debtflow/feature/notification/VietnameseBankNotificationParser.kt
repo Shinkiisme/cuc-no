@@ -30,24 +30,32 @@ class VietnameseBankNotificationParser {
         if (PROMO.containsMatchIn(full)) return NotificationParseOutcome.IgnoredOtpOrPromo("promo")
 
         val stripped = BALANCE.replace(full, " ")
-        val amount = AMOUNT.find(stripped)
+        // A signed amount is the transaction; unsigned ones must all agree (checked below).
+        val amounts = AMOUNT.findAll(NOTE.replace(stripped, " ")).toList()
+        val signed = amounts.firstOrNull { signOf(it).isNotEmpty() }
+        val amount = signed ?: amounts.firstOrNull()
             ?: return NotificationParseOutcome.IgnoredMaskedOrUnknown("no_amount")
-        val sign = amount.groupValues[1]
-        val hasCreditMarker = sign == "+" || CREDIT_MARKER.containsMatchIn(stripped) ||
-            BANK_CREDIT_MARKERS[packageName]?.containsMatchIn(stripped) == true
+        val sign = signOf(amount)
+        val wording = NOT_CREDIT.replace(stripped, " ")
+        val hasCreditMarker = sign == "+" || CREDIT_MARKER.containsMatchIn(wording) ||
+            BANK_CREDIT_MARKERS[packageName]?.containsMatchIn(wording) == true
         if (sign == "-" || STRONG_DEBIT.containsMatchIn(stripped) ||
             (!hasCreditMarker && WEAK_DEBIT.containsMatchIn(stripped))
         ) return NotificationParseOutcome.IgnoredDebit("debit")
         if (!hasCreditMarker) return NotificationParseOutcome.IgnoredMaskedOrUnknown("not_credit")
 
-        val vnd = amount.groupValues[2].replace(".", "").replace(",", "").toLongOrNull()
+        if (signed == null &&
+            (LEFTOVER_BALANCE.containsMatchIn(stripped) || amounts.map(::digitsOf).distinct().size > 1)
+        ) return NotificationParseOutcome.IgnoredMaskedOrUnknown("ambiguous_amount")
+
+        val vnd = digitsOf(amount).toLongOrNull()
         if (vnd == null || vnd <= 0L) return NotificationParseOutcome.IgnoredMaskedOrUnknown("bad_amount")
 
         val (sender, note) = senderAndNote(stripped)
         return NotificationParseOutcome.ParsedCredit(
             ParsedBankCredit(
                 bankPackage = packageName,
-                accountMask = accountMask(stripped),
+                accountMask = accountMask(full),
                 txnCode = TXN.find(stripped)?.groupValues?.get(1),
                 amountVnd = vnd,
                 senderName = sender,
@@ -57,6 +65,11 @@ class VietnameseBankNotificationParser {
             )
         )
     }
+
+    private fun signOf(m: MatchResult) = m.groupValues[1] + m.groupValues[3]
+
+    private fun digitsOf(m: MatchResult) =
+        (m.groupValues[2] + m.groupValues[4]).replace(".", "").replace(",", "")
 
     private fun accountMask(s: String): String? {
         val raw = ACCOUNT.find(s)?.groupValues?.get(1) ?: return null
@@ -91,11 +104,25 @@ class VietnameseBankNotificationParser {
         val WEAK_DEBIT = Regex("$F(chuyển tiền|chuyen tien|thanh toán|thanh toan)")
         val CREDIT_MARKER = Regex("$F(${WB_L}nhận$WB_R|${WB_L}nhan$WB_R|ghi có|ghi co|${WB_L}cộng$WB_R|tiền vào|${WB_L}credit$WB_R|tăng)")
 
+        // Wording that contains a credit word but says nothing about money coming in.
+        val NOT_CREDIT = Regex("$F$WB_L(người\\s+nhận|nguoi\\s+nhan|tổng\\s+cộng|tong\\s+cong)$WB_R")
+
         // Balance labels followed by an unsigned number (so "Biến động số dư: +50.000" keeps its amount).
+        const val BALANCE_LABEL = "(?<!động )(?<!dong )$WB_L(?:số dư|so du|balance|sd)$WB_R"
         val BALANCE = Regex(
-            "$F(?<!động )$WB_L(số dư khả dụng|so du kha dung|số dư cuối|sd cuối|sd cuoi|số dư|so du|balance|sd)$WB_R\\s*[:.]?\\s*\\d[\\d.,]*(\\s*(vnd|vnđ|đ|d)$WB_R)?"
+            "$F$BALANCE_LABEL" +
+                "(?:\\s*(?:tk|tài khoản|tai khoan)$WB_R(?:\\s*[•*xX\\d]{2,}(?!\\d|[.,]\\d))?" +
+                "|\\s*(?:khả dụng|kha dung|hiện tại|hien tai|cuối|cuoi|ví|vi|là|la)$WB_R)*" +
+                "\\s*[:.]?\\s*\\d[\\d.,]*(\\s*(vnd|vnđ|đ|d)$WB_R)?"
         )
-        val AMOUNT = Regex("$F(?<![\\p{L}\\d.,])([+-])?\\s?(\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*(?:vnd|vnđ|đ|d)$WB_R")
+        // A balance phrasing BALANCE did not understand: unsigned amounts can't be trusted then.
+        val LEFTOVER_BALANCE = Regex("$F$BALANCE_LABEL[^\\d\\n.;+-]{0,40}\\d")
+
+        // Groups 1,2: amount with currency. Groups 3,4: signed, grouped amount without one.
+        val AMOUNT = Regex(
+            "$F(?<![\\p{L}\\d.,])(?:([+-])?\\s?(\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*(?:vnd|vnđ|đ|d)$WB_R" +
+                "|([+-])(\\d{1,3}(?:[.,]\\d{3})+)(?![\\p{L}\\d]|[.,]\\d))"
+        )
         val ACCOUNT = Regex("$F(?:${WB_L}tk$WB_R|tài khoản|tai khoan|a/c|${WB_L}acc$WB_R)\\s*(?:số|so)?\\s*:?\\s*([•*xX\\d]{2,}\\d)")
         val TXN = Regex("$F(?:mã\\s*gd|ma\\s*gd|mã giao dịch|ma giao dich|mã tham chiếu|${WB_L}ref$WB_R)\\s*[:.]?\\s*([A-Za-z0-9]{2,24})")
         val SENDER = Regex("$F$WB_L(?:từ|from|người gửi)\\s+([\\p{L}][\\p{L} ]{1,40}?)(?=\\s*(?:[,.;·|\\n]|${WB_L}nd$WB_R|nội dung|lúc|vào|mã$WB_R|$))")
