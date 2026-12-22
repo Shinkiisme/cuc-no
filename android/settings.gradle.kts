@@ -19,6 +19,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // The speech library and its Vietnamese model are only published as release files.
+        ivy("https://github.com/k2-fsa/sherpa-onnx/releases/download") {
+            patternLayout { artifact("[revision]/[artifact].[ext]") }
+            metadataSources { artifact() }
+            content { includeGroup("com.k2fsa.sherpa.onnx") }
+        }
     }
 }
 
@@ -29,5 +35,6 @@ include(
     ":core:data",
     ":feature:nlp",
     ":feature:notification",
-    ":feature:face"
+    ":feature:face",
+    ":feature:voice"
 )
