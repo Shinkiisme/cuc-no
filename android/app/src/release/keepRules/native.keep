@@ -1,0 +1,7 @@
+# Their C++ code looks these up by name, which the shrinker cannot see.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class org.opencv.** { *; }
+# ML Kit starts its parts by class name; its own rules forget the constructor, and then no bill can be read.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+# Crash reports stay readable; only unused code goes.
+-dontobfuscate

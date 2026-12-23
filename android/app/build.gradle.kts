@@ -33,7 +33,7 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            optimization { enable = true }
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -50,6 +50,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Compressed, the libraries take 35 MB less to download; Android unpacks them when installing.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildFeatures {
         compose = true

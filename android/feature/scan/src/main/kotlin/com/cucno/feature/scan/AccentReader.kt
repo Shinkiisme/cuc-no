@@ -21,7 +21,8 @@ import org.opencv.imgproc.Imgproc
  * knows them: PP-OCRv5 mobile, fine-tuned by dekthedev (Apache-2.0). OpenCV cannot take it at any width, so
  * there is one copy fixed at 320, for most lines, and one at 640, twice as slow, for the long ones.
  * Both are `ppocrv5_vi_rec.onnx` (sha256 7b024adc…) from dekthedev/PP-OCRv5-mobile-rec-vi-synth-RK3588,
- * simplified with onnxsim and `overwrite_input_shapes={"x": [1, 3, 48, width]}`.
+ * simplified with onnxsim and `overwrite_input_shapes={"x": [1, 3, 48, width]}`. The weights are the same in both, so
+ * they are stored once (tools/split_onnx.py): put in front of either copy, they make a whole model again.
  */
 internal class AccentReader(context: Context) {
     private val assets = context.applicationContext.assets
@@ -31,7 +32,8 @@ internal class AccentReader(context: Context) {
 
     private fun load(width: Int): Net {
         check(OpenCVLoader.initLocal()) { "OpenCV native library failed to load" }
-        return Dnn.readNetFromONNX(MatOfByte(*assets.open("bill/vi_rec_$width.onnx").use { it.readBytes() }))
+        val (weights, rest) = listOf("weights", "$width").map { part -> assets.open("bill/vi_rec_$part.onnx").use { it.readBytes() } }
+        return Dnn.readNetFromONNX(MatOfByte(*weights, *rest))
     }
 
     // Class 0 is the CTC blank and the last one the space.

@@ -110,7 +110,6 @@ class ModelManifestTest {
             val f = File("src/main/assets/${m.assetPath}")
             assertTrue("missing ${f.absolutePath}", f.isFile)
             assertEquals(m.expectedSizeBytes, f.length())
-            assertEquals(m.sha256, ModelAssetLoader.sha256(f))
             assertTrue(ModelAssetLoader.verifySha256(f.readBytes(), m.sha256))
         }
         assertFalse(ModelAssetLoader.verifySha256(byteArrayOf(1, 2, 3), ModelManifest.yunet.sha256))

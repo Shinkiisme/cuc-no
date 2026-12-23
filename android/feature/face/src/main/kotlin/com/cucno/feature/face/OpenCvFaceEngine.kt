@@ -24,6 +24,7 @@ import org.opencv.android.Utils
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.MatOfByte
 import org.opencv.core.MatOfDouble
 import org.opencv.core.Scalar
 import org.opencv.core.Size
@@ -31,6 +32,7 @@ import org.opencv.dnn.Dnn
 import org.opencv.dnn.Net
 import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
+import java.io.File
 import kotlin.math.max
 
 /** YuNet detection + ArcFace ResNet-50 embeddings on-device. Photos are decoded in memory only, never persisted. */
@@ -43,10 +45,12 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
     private fun ensureInitialized() {
         if (detector != null && recognizer != null) return
         check(OpenCVLoader.initLocal()) { "OpenCV native library failed to load" }
-        val files = ModelAssetLoader(context).ensureModelFiles()
-        detector = FaceDetectorYN.create(files.yunet.absolutePath, "", Size(320.0, 320.0), SCORE_THRESHOLD, 0.3f, 5000)
+        // Earlier versions kept a copy of the models here.
+        File(context.filesDir, "models").deleteRecursively()
+        val models = ModelAssetLoader(context)
+        detector = FaceDetectorYN.create("onnx", models.load(ModelManifest.yunet), MatOfByte(), Size(320.0, 320.0), SCORE_THRESHOLD, 0.3f, 5000)
         // Winograd is faster but keeps about 800 MB instead of 350: Android starts killing apps.
-        recognizer = Dnn.readNetFromONNX(files.recognizer.absolutePath).apply { enableWinograd(false) }
+        recognizer = Dnn.readNetFromONNX(models.load(ModelManifest.recognizer)).apply { enableWinograd(false) }
     }
 
     override suspend fun detectAndExtract(imageUri: String): List<DetectedFaceBox> =
