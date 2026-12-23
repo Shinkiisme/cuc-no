@@ -1,11 +1,12 @@
-Cục Nợ dùng các thành phần nguồn mở sau. Cảm ơn các tác giả.
+Cục Nợ dùng các thành phần sau. Cảm ơn các tác giả.
 
 - Bricolage Grotesque (phông chữ): SIL Open Font License 1.1
 - YuNet (tìm khuôn mặt): MIT License
 - ONNX Runtime (chạy mô hình giọng nói): MIT License
 - SFace (so khuôn mặt), OpenCV, AndroidX (cả CameraX), Jetpack Compose, Kotlin, kotlinx: Apache License 2.0
 - sherpa-onnx (nghe giọng nói), mô hình nghe lại zzasdf/viet_iter3_pseudo_label: Apache License 2.0
-- Zipformer-30M-RNNT-6000h của hynt (mô hình nghe tiếng Việt, giữ nguyên bản): CC BY-NC-ND 4.0, không dùng để kiếm tiền (huggingface.co/hynt/Zipformer-30M-RNNT-6000h, creativecommons.org/licenses/by-nc-nd/4.0)
+- Zipformer-30M-RNNT-6000h của hynt (mô hình nghe tiếng Việt, giữ nguyên bản): CC BY-NC-ND 4.0, không phải nguồn mở, không dùng để kiếm tiền (huggingface.co/hynt/Zipformer-30M-RNNT-6000h, creativecommons.org/licenses/by-nc-nd/4.0)
+- PP-OCRv5 mobile của PaddlePaddle, bản tiếng Việt của dekthedev (đọc dấu trên tên món): Apache License 2.0
 
 Đọc chữ trong ảnh hóa đơn dùng ML Kit của Google, theo Điều khoản dịch vụ của ML Kit (developers.google.com/ml-kit/terms). Thư viện này không phải nguồn mở.
 
