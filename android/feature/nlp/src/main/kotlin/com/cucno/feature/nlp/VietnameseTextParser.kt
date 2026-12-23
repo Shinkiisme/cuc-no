@@ -14,7 +14,7 @@ private val foods = words("trà cơm cà cafe bánh phở bún mì lẩu nước
 // Lowercase first words that continue the previous person's line; any other may be an unsaved name.
 private val continuation = foods + words("ăn uống thêm tiền phí đã da gửi gui chuyển chuyen trả ck còn con giống giong như bằng " +
     "x an uong them tien phi cọc coc trừ bớt giảm cộng cong tip grab xe phụ cũng y mỗi moi chưa đồ trái hoa gỏi nem ốc")
-private val me = words("mình t tui tớ tao")
+private val me = words("mình t tui tớ tao tôi")
 // Unaccented spelling of one Vietnamese syllable. Such a word before an amount may be a dish or a name, so it is asked
 // about; "bchau" or "tuannn" can only be a nickname.
 private val syllable = Regex("(ngh|ng|nh|ch|gh|gi|kh|ph|th|tr|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(ch|ng|nh|[cmnpt])?")
@@ -31,7 +31,7 @@ private val totals = words("tổng tong hết bill thảy thiệt")
 private val leadIn = foods + words("hôm nay qua mai tối sáng trưa chiều tiền ăn uống ck chuyển mọi tuần tháng ghi nợ đây nè nha nhé danh sách kèo")
 private val notNames = continuation + titles + connectors + words(
     "hôm nay mai qua tối sáng trưa chiều tổng cộng chia đều cảm ơn mọi người cả nhà nhóm nhớ giúp stk vcb tcb mb acb momo " +
-    "homestay phòng bill hóa hoá đơn mình tui tao tớ ok oke okie dạ vâng ừ thanks thank cho của là thì nhưng mà chốt " +
+    "homestay phòng bill hóa hoá đơn mình tui tao tớ tôi ok oke okie dạ vâng ừ thanks thank cho của là thì nhưng mà chốt " +
     "bữa này nay kia đợt buổi chuyến quỹ tính phần món đồ khoản đóng góp thu chi gồm anh_em hehe haha nhanh lẹ deadline hạn trước sau xong giờ ai_cũng nhé_cả xin chào hello hi đây đó vậy thế rồi chưa không ko lại nợ thiếu ứng bao mời khao danh sách kèo quán tất tiệc " +
     "sinh nhật đặt mua hết ai ạ ơi nha nhé ngân hàng số tài khoản đi về ăn_uống tuần tháng thứ lần đợt " +
     "ghi thảy thiệt hại gửi_xe karaoke buffet pizza grabfood shopee note ps fyi mn ae team lớp công ty " +
@@ -154,10 +154,13 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
         val drafts = reader.read()
         val payer = settlePayer(drafts)
         reader.selfCheck(drafts, payer)
+        val own = reader.own.fold(0L) { a, b -> a + (b.vnd ?: 0).coerceAtMost(Long.MAX_VALUE / 4 - a) }
         val pieces = pieces(text, savedPeople, otherNames)
         // Without any money there is nothing to weigh up, and "Huy giống Lan" is a relation the model has no word for.
-        val opinion = second?.takeIf { pieces.any { it.money != null } && !plain(pieces) && drafts.none { it.role == UNRESOLVED_RELATION } }?.read(pieces)?.let { opinion(pieces, it, text) } ?: return finish(drafts, payer)
-        return finish(settle(drafts, opinion, text), opinion.payer ?: payer)
+        val opinion = second?.takeIf { pieces.any { it.money != null } && !plain(pieces) && drafts.none { it.role == UNRESOLVED_RELATION } }?.read(pieces)?.let { opinion(pieces, it, text) } ?: return finish(drafts, payer, own)
+        // The model never learned that "mình 45k" is nobody else's, and would hand it to whoever stands next to it.
+        val mine = reader.own.map { t[it.from].start }.toSet()
+        return finish(settle(drafts, Opinion(opinion.lines.filter { it.at.from !in mine }, opinion.unclear, opinion.payer), text), opinion.payer ?: payer, own)
     }
 
     /** "Phúc trả 200k" is the whole bill when other people's parts follow it, otherwise a payment. */
@@ -187,7 +190,7 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
         return payer
     }
 
-    private fun finish(drafts: List<Draft>, payer: String?): TextParseResult {
+    private fun finish(drafts: List<Draft>, payer: String?, ownShare: Long): TextParseResult {
         // "Khoa còn nợ 100k" is the debt itself when the message names no other; otherwise it is only there to compare.
         val debts = drafts.filter { it.role == OBLIGATION }.mapNotNull { it.who?.key }.toSet()
         for (d in drafts) {
@@ -249,7 +252,8 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
                 description = d.description, amountVnd = d.value, role = d.role, needsReview = d.reason != null,
                 reviewReason = d.reason, discrepancyVnd = d.discrepancy, quantityAmbiguity = d.ambiguity)
         }
-        return TextParseResult(lines, owed, claimed, lines.any { it.needsReview }, payer)
+        return TextParseResult(lines, owed, claimed, lines.any { it.needsReview }, payer,
+            drafts.maxOfOrNull { it.ownShare }?.takeIf { it > 0 } ?: ownShare)
     }
 
     /** "Huy giống Lan": copies Lan's amount when she has exactly one clear item. Still needs the user's confirmation. */
@@ -283,6 +287,8 @@ private class Reader(private val text: String, private val t: List<Token>, priva
     private val leftOut = HashSet<String>()
     private val explained = HashSet<Int>()
     private var allMoney = listOf<Amount>()
+    /** "mình 45k": nobody's debt as long as the writer paid. */
+    val own = mutableListOf<Amount>()
 
     private fun w(i: Int) = t.getOrNull(i)?.w ?: ""
     private fun raw(from: Int, to: Int) = if (from < to) text.substring(t[from].start, t[to - 1].end) else ""
@@ -517,7 +523,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                     for (k in i + 1..minOf(i + 3, s.to - 1))
                         if (t[k].kind == Kind.NUM && k !in skip) { s.shares = t[k].text.toIntOrNull(); break }
                 }
-                "mình", "t", "tui", "tớ", "tao" -> {
+                "mình", "t", "tui", "tớ", "tao", "tôi" -> {
                     s.me = true
                     if (previous in listOf("với", "và", "cả", "cùng", "thêm") || s.split && previous == "cho") s.withMe = true
                 }
@@ -894,6 +900,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
         // "mình 45k" is the writer's own share.
         if (s.me && people.isEmpty() && !s.distributive && !s.withMe && !s.total && w(s.from) in me) {
             explained += values.map { it.from }
+            own += values
             return
         }
 

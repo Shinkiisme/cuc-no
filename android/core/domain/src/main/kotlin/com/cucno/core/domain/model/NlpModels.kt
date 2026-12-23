@@ -40,5 +40,7 @@ data class TextParseResult(
     val totalClaimedPaymentsVnd: Long,
     val hasUnresolvedLines: Boolean,
     /** Who the message says paid the bill ("Phúc trả 200k ăn tối"); null when it does not say. */
-    val payerName: String? = null
+    val payerName: String? = null,
+    /** What the writer had themselves ("mình 45k"); only a debt when somebody else paid. */
+    val ownShareVnd: Long = 0L
 )

@@ -24,6 +24,17 @@ class VietnameseTextParserTest {
         assertEquals("Chia đều", parser.parse("240k chia đều Minh, Huy").lines.last().description)
     }
 
+    @Test fun theWritersOwnShareIsKeptApart() {
+        for (me in listOf("Tôi", "mình", "tui")) {
+            val r = parser.parse("Lan trả 260k tiền lẩu. $me 45k, Minh 60k, Huy 50k")
+            assertEquals(me, "Lan", r.payerName)
+            assertEquals(me, 45_000L, r.ownShareVnd)
+            assertEquals(me, listOf("Minh", "Huy"), r.lines.filter { it.role == OBLIGATION }.map { it.personName })
+        }
+        assertEquals(60_000L, parser.parse("Lan trả 240k tiền lẩu, chia đều Minh, Huy, Vy và mình").ownShareVnd)
+        assertEquals(0L, parser.parse("Minh 45k, Huy 50k").ownShareVnd)
+    }
+
     @Test fun aNameThatWentMissingDoesNotShiftTheAmounts() {
         val people = listOf("Huy", "Lan").map { Person(it, it, createdAtMillis = 0) }
         val lines = parser.parse("mi bốn mươi lăm nghìn Huy năm mươi nghìn Lan sáu mươi lăm nghìn", people).lines
