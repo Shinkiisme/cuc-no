@@ -16,8 +16,6 @@ data class OnnxModelAsset(
 object ModelManifest {
     const val YUNET_VERSION = "yunet-2023mar"
     const val RECOGNIZER_VERSION = FaceRecognitionConfig.MODEL_VERSION
-    /** The app module still asks for the templates by this name. */
-    const val SFACE_VERSION = RECOGNIZER_VERSION
 
     val yunet = OnnxModelAsset(
         name = "YuNet",

@@ -474,6 +474,7 @@ class LedgerRepositoryImpl(
         val record = FaceTemplateRecord(id(), personId, modelVersion, embedding.copyOf(), createdAtMillis)
         val bytes = ByteBuffer.allocate(Math.multiplyExact(embedding.size, 4)).order(ByteOrder.LITTLE_ENDIAN)
         bytes.asFloatBuffer().put(record.embedding)
+        templates.deleteOthers(modelVersion)
         templates.insert(FaceTemplateEntity(record.id, personId, modelVersion,
             templateCipher.encrypt(bytes.array()), createdAtMillis))
         record

@@ -11,7 +11,11 @@ import com.cucno.core.domain.model.DetectedFaceBox
 import com.cucno.core.domain.model.FaceLandmark
 import com.cucno.core.domain.model.FaceRecognitionConfig
 import com.cucno.core.domain.model.NormalizedRect
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -34,6 +38,7 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
     private val lock = Mutex()
     private var detector: FaceDetectorYN? = null
     private var recognizer: Net? = null
+    private var idle: Job? = null
 
     private fun ensureInitialized() {
         if (detector != null && recognizer != null) return
@@ -45,12 +50,9 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
     }
 
     override suspend fun detectAndExtract(imageUri: String): List<DetectedFaceBox> =
-        withContext(Dispatchers.Default) {
-            lock.withLock {
-                ensureInitialized()
-                val bitmap = decodeUpright(context.contentResolver, Uri.parse(imageUri))
-                try { run(bitmap) } finally { bitmap.recycle() }
-            }
+        withModels {
+            val bitmap = decodeUpright(context.contentResolver, Uri.parse(imageUri))
+            try { run(bitmap) } finally { bitmap.recycle() }
         }
 
     /**
@@ -58,12 +60,24 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
      * made for the faces [wanted] asks for.
      */
     suspend fun look(frame: Bitmap, wanted: (NormalizedRect) -> Boolean): List<DetectedFaceBox> =
-        withContext(Dispatchers.Default) {
-            lock.withLock {
+        withModels { run(frame, wanted) }
+
+    private suspend fun <T> withModels(use: () -> T): T = withContext(Dispatchers.Default) {
+        lock.withLock {
+            idle?.cancel()
+            try {
                 ensureInitialized()
-                run(frame, wanted)
+                use()
+            } finally {
+                // The recogniser takes about 360 MB. OpenCV only frees a net when Java collects it.
+                idle = CoroutineScope(Dispatchers.Default).launch {
+                    delay(KEEP_MILLIS)
+                    lock.withLock { recognizer = null }
+                    Runtime.getRuntime().gc()
+                }
             }
         }
+    }
 
     private fun run(bitmap: Bitmap, wanted: (NormalizedRect) -> Boolean = { true }): List<DetectedFaceBox> {
         val w = bitmap.width
@@ -196,5 +210,6 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
         const val MAX_DIMENSION = 1280
         const val SCORE_THRESHOLD = 0.6f
         const val FACE_SIZE = 112.0
+        const val KEEP_MILLIS = 30_000L
     }
 }

@@ -168,11 +168,12 @@ class LedgerRepositoryTest {
     @Test fun faceFromAnOlderModelIsNotLearned() = runBlocking {
         val before = summary()
         repo.saveFaceTemplate("P01", "sface-2021dec-int8", floatArrayOf(1f, 2f))
+        assertTrue(repo.observeFaceTemplateCounts().first().isEmpty())
         repo.saveFaceTemplate("P02", FaceRecognitionConfig.MODEL_VERSION, floatArrayOf(1f))
         assertEquals(mapOf("P02" to 1), repo.observeFaceTemplateCounts().first())
         assertEquals("P02", repo.getAllFaceTemplates(FaceRecognitionConfig.MODEL_VERSION).single().personId)
         assertEquals(before, summary())
-        assertEquals(1, repo.deleteFaceTemplatesForPerson("P01"))
+        assertTrue(repo.getAllFaceTemplates("sface-2021dec-int8").isEmpty())
     }
 
     @Test fun aggregateOverflowRollsBackNewPeopleAndItems() = runBlocking {

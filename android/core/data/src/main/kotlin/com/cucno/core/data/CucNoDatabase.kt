@@ -156,6 +156,8 @@ data class TemplateCount(val personId: String, val count: Int)
 interface TemplateDao {
     @Insert suspend fun insert(row: FaceTemplateEntity)
     @Query("DELETE FROM face_templates WHERE personId=:id") suspend fun delete(id: String): Int
+    /** What an earlier recogniser learned is of no use to this one, and faces are not kept for nothing. */
+    @Query("DELETE FROM face_templates WHERE modelVersion<>:model") suspend fun deleteOthers(model: String)
     @Query("SELECT * FROM face_templates WHERE modelVersion=:model") suspend fun templates(model: String): List<FaceTemplateEntity>
     @Query("SELECT personId, COUNT(*) AS count FROM face_templates WHERE modelVersion=:model GROUP BY personId")
     fun counts(model: String): Flow<List<TemplateCount>>

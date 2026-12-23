@@ -849,7 +849,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** One camera frame of the scan screen. */
     suspend fun lookAt(frame: Bitmap, wanted: (NormalizedRect) -> Boolean) = graph.faceEngine.look(frame, wanted)
 
-    suspend fun faceTemplates() = repository.getAllFaceTemplates(ModelManifest.SFACE_VERSION)
+    suspend fun faceTemplates() = repository.getAllFaceTemplates(ModelManifest.RECOGNIZER_VERSION)
 
     /** Who the scan screen found, as if they had been named in a photo: the split page and face learning take it from there. */
     fun fromScan(names: List<String>, faces: Map<String, DetectedFaceBox>, remember: Boolean) {
@@ -899,7 +899,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
             }
             try {
                 val faces = graph.faceEngine.detectAndExtract(uri.toString())
-                val templates = repository.getAllFaceTemplates(ModelManifest.SFACE_VERSION)
+                val templates = repository.getAllFaceTemplates(ModelManifest.RECOGNIZER_VERSION)
                 val suggestions = FaceMatcher.match(faces, templates, people.value.associateBy { it.id })
                 val clear = suggestions.zip(faces).filter { (_, face) -> graph.enrollment.isClear(face) }.associate { (s, face) -> s.faceIndex to face }
                 _photo.update { it.copy(image = image, loading = false, suggestions = suggestions, clear = clear,
