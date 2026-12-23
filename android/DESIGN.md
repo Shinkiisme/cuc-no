@@ -48,6 +48,7 @@ Four ways in (group photo, bill, message or voice, by hand), all ending in "Chia
 - "Như hôm qua" (`Offer`) stands on top of an empty page, and goes with the first thing typed.
 - "Ai ứng?" is a row of faces with "Tôi" already picked. Whoever else is picked, the order turns into "Ai chuyển cho ai", with as few transfers as possible.
 - "“Béo” là ai?" asks once about a name nobody goes by, and only when it is clear the message is about people the app knows.
+- "Giơ máy lên" drops a lump with its part of the bill on every head the app knows; a stranger gets "Ai đây?", and "Chọn tay" is the way on without a camera.
 - Two people who owe each other see one card on the person's page with the sum already done. One tap, one undo.
 - "Tháng 12, ai cục nhất?" is on the home page for the first ten days of a month, until it has been opened. The picture hides amounts unless the user turns them on.
 

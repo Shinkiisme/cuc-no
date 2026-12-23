@@ -27,6 +27,7 @@ import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.MonthRecap
+import com.cucno.core.domain.model.NormalizedRect
 import com.cucno.core.domain.model.NotificationDraft
 import com.cucno.core.domain.model.NotificationParseOutcome
 import com.cucno.core.domain.model.ParsedBankCredit
@@ -826,6 +827,23 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Faces the user named that the app would not have recognised by itself. */
     fun newFaces(photo: PhotoState): Map<Int, String> = photo.assignments.filter { (index, _) ->
         index in photo.clear && photo.suggestions.firstOrNull { it.faceIndex == index }?.status != FaceSuggestionStatus.SUGGESTED
+    }
+
+    /** One camera frame of the scan screen. */
+    suspend fun lookAt(frame: Bitmap, wanted: (NormalizedRect) -> Boolean) = graph.faceEngine.look(frame, wanted)
+
+    suspend fun faceTemplates() = repository.getAllFaceTemplates(ModelManifest.SFACE_VERSION)
+
+    /** Who the scan screen found, as if they had been named in a photo: the split page and face learning take it from there. */
+    fun fromScan(names: List<String>, faces: Map<String, DetectedFaceBox>, remember: Boolean) {
+        photoJob?.cancel()
+        val seen = faces.filterKeys { it in names }.entries.toList()
+        _photo.value = PhotoState(
+            assignments = seen.indices.associateWith { seen[it].key },
+            clear = seen.indices.associateWith { seen[it].value },
+            extras = names - faces.keys,
+            remember = remember
+        )
     }
 
     private suspend fun learnFaces() {

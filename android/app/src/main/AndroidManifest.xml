@@ -8,6 +8,10 @@
     <!-- Only asked for when the user switches on "Báo khi có tiền về". -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- To find faces at the table and to photograph a bill. Pictures from the preview are never saved. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:name=".CucNoApplication"
         android:allowBackup="false"
