@@ -62,6 +62,7 @@ import com.cucno.feature.notification.NotificationSimulator
 import com.cucno.feature.notification.RawNotificationFields
 import com.cucno.feature.notification.VietnameseBankNotificationParser
 import com.cucno.feature.voice.Speech
+import com.cucno.feature.voice.dishesIn
 import java.io.File
 import java.io.IOException
 import java.io.Serializable
@@ -131,6 +132,9 @@ data class SplitDraft(
 }
 
 data class Heard(val text: String = "", val level: Float = 0f, val finishing: Boolean = false)
+
+/** Dishes [who] may have asked for, to be settled by a tap. Empty when nothing could be made out. */
+data class Doubt(val who: String, val dishes: List<String>)
 
 data class PhotoState(
     val uri: Uri? = null,
@@ -722,25 +726,25 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var stopListening = false
 
     /** Needs the microphone permission. The words end up in the message box, where they are read like any other message. */
-    fun listen() {
+    fun listen() = hear(people.value.map { it.displayName } + _photo.value.participants) { speech ->
+        hearings = hearings + speech
+        setPasteText(listOf(_pasteText.value.trim(), speech.text).filter(String::isNotEmpty).joinToString("\n"))
+    }
+
+    private fun hear(names: List<String>, dishes: List<String> = emptyList(), onSpeech: (Speech) -> Unit) {
         if (_heard.value != null) return
         stopListening = false
         _heard.value = Heard()
         viewModelScope.launch {
             try {
-                val names = people.value.map { it.displayName } + _photo.value.participants
                 val speech = graph.speech.listen(names, { stopListening }, onLevel = { v -> _heard.update { it?.copy(level = v) } },
-                    onHeard = { t -> _heard.update { it?.copy(text = t) } })
-                if (speech.text.isBlank()) notify("Chưa nghe được gì. Nói gần máy hơn.")
-                else {
-                    hearings = hearings + speech
-                    setPasteText(listOf(_pasteText.value.trim(), speech.text).filter(String::isNotEmpty).joinToString("\n"))
-                }
+                    onHeard = { t -> _heard.update { it?.copy(text = t) } }, dishes = dishes)
+                if (speech.text.isBlank()) notify("Chưa nghe được gì. Nói gần máy hơn.") else onSpeech(speech)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
                 // Microphone taken by a call, or the speech library cannot load on this phone.
-                notify("Máy này chưa nghe được. Gõ hoặc dán giúp.")
+                notify("Máy này chưa nghe được. Gõ hoặc chạm giúp.")
             } finally {
                 _heard.value = null
             }
@@ -796,19 +800,56 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     fun updateBill(change: (BillState) -> BillState) = _bill.update { it?.let(change) }
-    fun clearBill() { _bill.value = null; _billBrush.value = null; _billError.value = null }
+    fun clearBill() { _bill.value = null; _billBrush.value = null; _billError.value = null; _doubt.value = null }
     /** Picks who the next dish is for, bringing them to the table first. Tapping somebody who has had nothing sends them away again. */
     fun pickEater(name: String) {
         val s = _bill.value ?: return
         if (name == EVERYBODY) { _billBrush.value = name; return }
         if (_billBrush.value == name && s.owners.values.none { name in it }) { _bill.value = s.withoutEater(name); _billBrush.value = null; return }
-        val next = s.withEater(name)
+        aimAt(name)
+    }
+    /** The next dishes are for [name], whom the camera is pointed at; null while it is not clear who that is. */
+    fun aimAt(name: String?) {
+        val s = _bill.value ?: return
+        val next = if (name == null) s else s.withEater(name)
         _bill.value = next
-        _billBrush.value = next.eaters.first { it.equals(name, true) }
+        _billBrush.value = next.eaters.firstOrNull { it.equals(name, true) }
     }
     fun giveItem(itemId: String) {
-        val who = _billBrush.value ?: return notify("Chọn người ở dưới trước đã")
-        updateBill { it.toggle(itemId, if (who == EVERYBODY) it.eaters else listOf(who)) }
+        val who = _billBrush.value ?: return notify("Chọn người trước đã")
+        _doubt.value = null
+        updateBill { if (who == EVERYBODY) it.toggleAll(itemId) else it.toggle(itemId, who) }
+    }
+    /** One more portion of something they already have. */
+    fun giveMore(itemId: String) = updateBill { s -> _billBrush.value?.let { s.give(itemId, it) } ?: s }
+
+    private val _doubt = MutableStateFlow<Doubt?>(null)
+    /** What was said but not made out for certain. */
+    val doubt: StateFlow<Doubt?> = _doubt.asStateFlow()
+
+    /** What [who] had, said aloud. Only what is certain is written down, the rest is asked. */
+    fun hearDishes(who: String) {
+        val menu = _bill.value?.bill?.items?.map { it.name }?.filter(String::isNotBlank)?.distinct() ?: return
+        _doubt.value = null
+        hear(emptyList(), menu) { speech ->
+            val heard = dishesIn(speech, menu)
+            val eater = if (heard.everybody) EVERYBODY else who
+            updateBill { heard.sure.entries.fold(it) { s, (dish, portions) -> s.giveNamed(menu[dish], eater, portions) } }
+            if (heard.maybe.isNotEmpty() || heard.sure.isEmpty()) _doubt.value = Doubt(eater, heard.maybe.map(menu::get))
+        }
+    }
+
+    /** The user says which dish it was. */
+    fun settleDoubt(dish: String) {
+        val who = _doubt.value?.who ?: return
+        _doubt.value = null
+        updateBill { it.giveNamed(dish, who, 1) }
+    }
+
+    /** The bill can have the same dish on two lines; the one with a portion left goes first. */
+    private fun BillState.giveNamed(dish: String, who: String, portions: Int): BillState {
+        val item = bill.items.filter { it.name == dish }.let { same -> same.firstOrNull { free(it) > 0 } ?: same.firstOrNull() } ?: return this
+        return if (who != EVERYBODY) give(item.id, who, portions) else if (item.id in shared) this else toggleAll(item.id)
     }
 
     fun transferBillToSplit() {

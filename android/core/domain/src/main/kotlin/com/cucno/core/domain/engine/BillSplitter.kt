@@ -34,8 +34,8 @@ class BillSplitter {
      * Turns a bill into what each person owes: their items (less their share of any discount), then one line per
      * positive charge. The lines add up to items + charges exactly; 0 đ lines are left out.
      *
-     * [owners] maps item id to the people sharing it. Charges cannot be shared out fairly while part of the bill
-     * belongs to nobody, so every item needs an owner.
+     * [owners] maps item id to the people sharing it; somebody named twice carries two parts. Charges cannot be shared
+     * out fairly while part of the bill belongs to nobody, so every item needs an owner.
      *
      * @throws IllegalArgumentException when an item has no owner, an item amount is negative, the discount exceeds
      * the whole bill, or there are charges but no items.
@@ -47,13 +47,13 @@ class BillSplitter {
     ): List<SplitAllocationLine> {
         val sharers = bill.items.map { item ->
             require(item.amountVnd >= 0) { "Negative item ${item.id}" }
-            owners[item.id].orEmpty().distinctBy { it.personId }
+            owners[item.id].orEmpty().groupBy { it.personId }.values
                 .also { require(it.isNotEmpty()) { "Item ${item.id} has no owner" } }
         }
         val extras = mutableMapOf<String, Int>()
         val shares = bill.items.zip(sharers).flatMap { (item, people) ->
-            val parts = apportion(item.amountVnd, List(people.size) { 1L }, people.map { it.personId }, extras)
-            people.zip(parts) { person, part -> Share(person, item.name, part) }
+            val parts = apportion(item.amountVnd, people.map { it.size.toLong() }, people.map { it.first().personId }, extras)
+            people.zip(parts) { same, part -> Share(same.first(), item.name, part) }
         }
         val ordered = shares.map { it.amount }
         val (discounts, fees) = bill.charges.partition { it.amountVnd < 0 }

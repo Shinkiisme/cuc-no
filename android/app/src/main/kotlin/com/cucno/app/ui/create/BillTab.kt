@@ -72,6 +72,7 @@ import com.cucno.app.ui.components.TextButton
 import com.cucno.app.ui.components.VndText
 import com.cucno.app.ui.components.cta
 import com.cucno.app.ui.components.looksFor
+import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.theme.ChiliInk
 import com.cucno.app.ui.theme.FieldShape
 import com.cucno.app.ui.theme.Ink
@@ -128,7 +129,8 @@ fun BillTab(vm: CucNoViewModel) {
     MutedText(if (brush == null) "Chọn người ở dưới, rồi chạm món họ ăn. Ăn chung cũng được." else "Chạm món ${when (brush) { ME_NAME -> "bạn"; CucNoViewModel.EVERYBODY -> "cả nhóm"; else -> brush }} ăn.", Modifier.padding(horizontal = 4.dp))
     val looks = s.eaters.zip(looksFor(s.eaters)).toMap()
     ListCard(s.bill.items, dividerInset = 4.dp) { item ->
-        ItemRow(item, s.owners[item.id].orEmpty().mapNotNull { n -> looks[n]?.let { n to it } }, onEdit = { editing = item }) { vm.giveItem(item.id) }
+        ItemRow(item, s.owners[item.id].orEmpty().mapNotNull { n -> looks[n]?.let { n to it } }, s.free(item),
+            onMore = { vm.giveMore(item.id) }.takeIf { brush?.let { s.had(item.id, it) > 0 } == true && s.free(item) > 0 }, onEdit = { editing = item }) { vm.giveItem(item.id) }
     }
     AddButton("Thêm món") { editing = BillItem(UUID.randomUUID().toString(), "", 1, 0L) }
 
@@ -154,7 +156,6 @@ fun BillTab(vm: CucNoViewModel) {
 
     editing?.let { item ->
         LineDialog("Món", item.name, item.amountVnd, item.quantity.takeIf { it > 1 }?.let { "Giá của cả $it phần" }, canRemove = s.bill.items.any { it.id == item.id },
-            extra = if (item.quantity > 1) ({ FilledTonalButton(onClick = { editing = null; vm.updateBill { it.apart(item) } }) { Text("Tách làm ${item.quantity} phần") } }) else null,
             onRemove = { editing = null; vm.updateBill { it.remove(item.id) } }, onDismiss = { editing = null }) { name, amount ->
             editing = null; vm.updateBill { it.edit(item.copy(name = name, amountVnd = amount, reviewReason = null)) }
         }
@@ -170,10 +171,10 @@ fun BillTab(vm: CucNoViewModel) {
 }
 
 @Composable
-private fun ItemRow(item: BillItem, owners: List<Pair<String, Int>>, onEdit: () -> Unit, onGive: () -> Unit) {
+private fun ItemRow(item: BillItem, owners: List<Pair<String, Int>>, free: Int, onMore: (() -> Unit)?, onEdit: () -> Unit, onGive: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(FieldShape).clickable(onClickLabel = "Tính cho người đang chọn", role = Role.Button, onClick = onGive)
-            .semantics { stateDescription = if (owners.isEmpty()) "Chưa có ai" else owners.joinToString { it.first } }.heightIn(min = 64.dp).padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+            .semantics { stateDescription = if (owners.isEmpty()) "Chưa có ai" else owners.joinToString { it.first } + if (free > 0) ", còn $free phần" else "" }.heightIn(min = 64.dp).padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -186,8 +187,10 @@ private fun ItemRow(item: BillItem, owners: List<Pair<String, Int>>, onEdit: () 
                 // Six fit on the narrowest phone next to the price.
                 owners.take(6).forEach { (_, look) -> Hop(look) }
                 if (owners.size > 6) MutedText("+${owners.size - 6}")
+                if (owners.isNotEmpty() && free > 0) MutedText("còn $free", color = SunInk)
             }
         }
+        if (onMore != null) TextButton(onClick = onMore, modifier = Modifier.semantics { contentDescription = "Thêm một phần ${item.name}" }) { Text("+1") }
         VndText(item.amountVnd)
         IconButton(onClick = onEdit) { SymbolIcon(Symbols.Edit, 34.dp, description = "Sửa ${item.name}") }
     }
@@ -202,16 +205,31 @@ private fun Hop(look: Int) {
     Box(Modifier.size(30.dp), contentAlignment = Alignment.BottomCenter) { Buddy(look, 30.dp * size.coerceAtLeast(0f)) }
 }
 
-/** The people, in reach of the thumb. They get rounder with every dish; the one picked is who the next tap is for. */
+/** What is left to do, in reach of the thumb. */
 @Composable
-fun BillFooter(vm: CucNoViewModel) {
+fun BillFooter(vm: CucNoViewModel, nav: AppNavigator) {
     val s = vm.bill.collectAsStateWithLifecycle().value ?: return
+    Eaters(vm, s, vm::pickEater)
+    val done = s.left.isEmpty()
+    Leftovers(s) { vm.updateBill(BillState::shareRest) }
+    // The callout with the details can be out of sight; this cannot.
+    s.offBy?.takeIf { it != 0L && done }?.let {
+        Text("${MainUiFormatting.offBy(it)} so với hóa đơn", style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = ChiliInk, modifier = Modifier.padding(horizontal = 4.dp))
+    }
+    MainButton(onClick = { if (done) vm.transferBillToSplit() else nav.dishes() }, enabled = s.bill.items.isNotEmpty()) {
+        Text(if (done) "Sang Chia tiền" else "Chĩa vào ai, nói món đó")
+    }
+}
+
+/** The people at the table. They get rounder with every dish; the one picked is who the next dish is for. */
+@Composable
+fun Eaters(vm: CucNoViewModel, s: BillState, onPick: (String) -> Unit) {
     val everyone by vm.everyone.collectAsStateWithLifecycle()
     val brush by vm.billBrush.collectAsStateWithLifecycle()
     val payer = vm.split.collectAsStateWithLifecycle().value.payerName.trim().ifEmpty { ME_NAME }
     var adding by remember { mutableStateOf(false) }
     // A discount bigger than the bill has no shares; moving on says so.
-    val shares = remember(s) { runCatching(s::lines).getOrDefault(emptyList()).groupBy { it.personId }.mapValues { (_, l) -> MoneyVnd.safeSumVnd(l.map { it.amountVnd }) } }
+    val shares = remember(s) { runCatching(s::shares).getOrDefault(emptyMap()) }
     val most = shares.values.maxOrNull() ?: 0L
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         looksFor(s.eaters).forEachIndexed { i, look ->
@@ -219,25 +237,27 @@ fun BillFooter(vm: CucNoViewModel) {
             val share = shares[name] ?: 0L
             val on = brush == name
             val size by animateFloatAsState(if (most == 0L) 40f else 34f + 22f * (share.toFloat() / most), spring(0.5f, Spring.StiffnessLow), label = "fed")
-            Eater(name, if (share > 0) MainUiFormatting.shortVnd(share) else " ", on, { vm.pickEater(name) }) { Buddy(look, size.dp) }
+            Eater(name, if (share > 0) MainUiFormatting.shortVnd(share) else " ", on, { onPick(name) }) { Buddy(look, size.dp) }
         }
-        if (s.eaters.size > 1) Eater("Cả nhóm", " ", brush == CucNoViewModel.EVERYBODY, { vm.pickEater(CucNoViewModel.EVERYBODY) }) {
+        if (s.eaters.size > 1) Eater("Cả nhóm", " ", brush == CucNoViewModel.EVERYBODY, { onPick(CucNoViewModel.EVERYBODY) }) {
             Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.Bottom) { looksFor(s.eaters).take(3).forEach { Buddy(it, 30.dp) } }
         }
         AddButton("Thêm") { adding = true }
         // Saved people wait here; one tap and they are at the table, another takes them off again.
         val away = remember(everyone, s.eaters, payer) { (listOf(payer) + everyone.map { it.displayName }).distinctBy(String::lowercase).filter { n -> s.eaters.none { it.equals(n, true) } }.take(12) }
-        looksFor(away).forEachIndexed { i, look -> Eater(away[i], " ", false, { vm.pickEater(away[i]) }, Modifier.alpha(0.5f)) { Buddy(look, 40.dp) } }
+        looksFor(away).forEachIndexed { i, look -> Eater(away[i], " ", false, { onPick(away[i]) }, Modifier.alpha(0.5f)) { Buddy(look, 40.dp) } }
     }
-    val left = s.left.size
-    // The callout with the details can be out of sight; this cannot.
-    s.offBy?.takeIf { it != 0L && left == 0 }?.let {
-        Text("${MainUiFormatting.offBy(it)} so với hóa đơn", style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = ChiliInk, modifier = Modifier.padding(horizontal = 4.dp))
+    if (adding) PersonPickerDialog("Ai nữa?", null, everyone, null, onPick = { it?.let(onPick); adding = false }, onDismiss = { adding = false })
+}
+
+/** Portions nobody has taken. Once every dish has somebody, one tap lets them carry the rest too. */
+@Composable
+fun Leftovers(s: BillState, onShare: () -> Unit) {
+    val left = s.left.ifEmpty { return }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Còn ${left.sumOf(s::free)} phần${left.singleOrNull()?.let { " ${it.name}" }.orEmpty()} chưa ai nhận", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.merge(TabularNumbers), color = SunInk)
+        if (left.none { s.owners[it.id].isNullOrEmpty() }) TextButton(onClick = onShare) { Text("Cùng chịu") }
     }
-    MainButton(onClick = vm::transferBillToSplit, enabled = left == 0 && s.bill.items.isNotEmpty()) {
-        Text(if (left > 0) "Còn $left món chưa ai nhận" else "Sang Chia tiền")
-    }
-    if (adding) PersonPickerDialog("Ai nữa?", null, everyone, null, onPick = { it?.let(vm::pickEater); adding = false }, onDismiss = { adding = false })
 }
 
 @Composable

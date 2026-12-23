@@ -114,6 +114,7 @@ class AppNavigator(private val nav: NavHostController) {
     fun person(sessionId: String, personId: String) = nav.navigate("person/$sessionId/$personId")
     fun spend(sessionId: String) = nav.navigate("spend/$sessionId")
     fun scan() = nav.navigate("scan")
+    fun dishes() = nav.navigate("dishes")
     fun turn() = nav.navigate("turn")
     fun month(month: YearMonth) = nav.navigate("month/$month")
     fun tab(route: String) = nav.navigate(route) {
@@ -189,6 +190,7 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoVi
                 }
                 composable("spend/{sessionId}") { e -> SpendScreen(vm, e.arguments?.getString("sessionId").orEmpty(), navigator) }
                 composable("scan") { ScanScreen(vm, navigator) }
+                composable("dishes") { ScanScreen(vm, navigator, dishes = true) }
                 composable("turn") { TurnScreen(vm, navigator) }
                 composable("month/{month}") { e -> MonthScreen(vm, YearMonth.parse(e.arguments?.getString("month")), navigator) }
                 composable("person/{sessionId}/{personId}") { e ->

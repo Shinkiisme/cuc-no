@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +71,7 @@ import com.cucno.app.ui.components.Symbols
 import com.cucno.app.ui.components.TextButton
 import com.cucno.app.ui.components.looksFor
 import com.cucno.app.ui.computeSplit
+import com.cucno.app.ui.create.BillState
 import com.cucno.app.ui.create.PersonPickerDialog
 import com.cucno.app.ui.create.RememberFaces
 import com.cucno.app.ui.navigation.AppNavigator
@@ -103,17 +106,31 @@ class ScanModel : ViewModel() {
     var table by mutableStateOf(listOf<String>())
     var remember by mutableStateOf(false)
     var front by mutableStateOf(false)
+    val aim = Aim()
+    /** The face the phone is pointed at, as it was when that was noticed: the box is not kept up to date. */
+    var aimed by mutableStateOf<LiveFaces.Seen?>(null)
+    /** The last one the dishes were turned to because of the phone, not a finger. */
+    var turnedTo: Any? = null
+    /** When something was last tapped below the picture. */
+    var touched = 0L
+    /** The bill as last drawn, to tell which dishes are new. */
+    var bill: BillState? = null
     /** Why there is nothing to see, when it is not a matter of permission. */
     var broken by mutableStateOf<String?>(null)
 
     fun refresh() {
         table = faces.table
     }
+
+    fun touch() { touched = SystemClock.elapsedRealtime() }
 }
 
-/** Point the phone at the table: everybody it knows gets their part of the bill dropped on their head. */
+/**
+ * Point the phone at the table: everybody it knows gets their part of the bill dropped on their head.
+ * With [dishes] the photographed bill is shared out by pointing at one person after another and saying what they had.
+ */
 @Composable
-fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
+fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator, dishes: Boolean = false) {
     val context = LocalContext.current
     val model: ScanModel = viewModel()
     val draft by vm.split.collectAsStateWithLifecycle()
@@ -121,6 +138,7 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val people by vm.people.collectAsStateWithLifecycle()
     val orders by vm.orders.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val bill = vm.bill.collectAsStateWithLifecycle().value.takeIf { dishes }
     val standIn = remember { standInFrame(context) }
     val scope = rememberCoroutineScope()
     // The clock lies on the picture here, which is mostly dark.
@@ -145,20 +163,32 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
     // Once the bill is in the book the form is empty again, but everybody keeps their part on their head.
     var written by rememberSaveable { mutableStateOf<Long?>(null) }
     val amount = written ?: draft.equalTotalText.takeIf { draft.mode == SplitMode.EQUAL }?.let(MainUiFormatting::parseVndInput)
+    // What everybody had, still on their heads after the bill has gone into the book.
+    var eaten by rememberSaveable { mutableStateOf(HashMap<String, Long>()) }
+    if (bill != null) LaunchedEffect(bill) {
+        val before = model.bill ?: bill
+        // Only what is new falls; several at once come one after another.
+        bill.bill.items.flatMap { item -> bill.eaters.filter { bill.had(item.id, it) > before.had(item.id, it) }.map { it to item.name } }
+            .groupBy({ it.first }, { it.second }).forEach { (who, had) -> had.forEachIndexed { i, dish -> model.sprites.falling += Falling(who, dish, 320f + 90f * i) } }
+        model.bill = bill
+        eaten = HashMap(runCatching(bill::shares).getOrDefault(emptyMap()))
+    }
+    // The order was not saved, or it needs another look: the next page has it.
+    if (dishes && bill == null && written == null && !busy) LaunchedEffect(Unit) { nav.back() }
     val names = listOf(ME_NAME) + model.table
     // Everybody at the table and me share it equally.
     val parts: Map<String, Long> = remember(amount, names, everyone) {
         if (amount == null) emptyMap() else (computeSplit(SplitDraft(mode = SplitMode.EQUAL, equalTotalText = amount.toString(), equalNames = names), everyone) as? SplitComputationResult.Valid)
             ?.lines?.associate { it.displayName to it.amountVnd }.orEmpty()
     }
-    val owed: Map<String, Long> = if (amount != null) parts else remember(model.table, people, orders) {
+    val owed: Map<String, Long> = if (dishes) model.table.associateWith { name -> eaten.entries.firstOrNull { it.key.equals(name, true) }?.value ?: 0L } else if (amount != null) parts else remember(model.table, people, orders) {
         model.table.associateWith { name -> people.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.let { maxOf(0L, owesMe(orders, it.id)) } ?: 0L }
     }
 
     suspend fun look(bitmap: Bitmap, frame: Frame) {
         try {
             val templates = model.templates ?: vm.faceTemplates().also { model.templates = it }
-            val faces = vm.lookAt(bitmap) { model.faces.wants(it, SystemClock.elapsedRealtime()) }
+            val faces = vm.lookAt(bitmap) { model.faces.wants(it, SystemClock.elapsedRealtime(), model.aimed?.id) }
             val known = FaceMatcher.match(faces, templates, vm.people.value.associateBy { it.id })
             model.faces.update(faces, known, SystemClock.elapsedRealtime())
             model.frame = frame
@@ -176,6 +206,8 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
     var adding by remember { mutableStateOf(false) }
     var hasFront by remember { mutableStateOf(false) }
 
+    var sheet by remember { mutableIntStateOf(0) }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(FaceInk)) {
         val tallest = maxHeight * 0.6f
         if (seeing) {
@@ -183,7 +215,10 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 Image(standIn.asImageBitmap(), "Ảnh thử", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 LaunchedEffect(standIn) { while (model.broken == null) { look(standIn, Frame(standIn.width, standIn.height, 0, false)); delay(100) } }
             } else ScanCamera(model.front, { hasFront = it }, ::look, { model.broken = "Không mở được máy ảnh." }, Modifier.fillMaxSize())
-            ScanOverlay(model, owed, amount != null, looksFor(model.table), onTap = { if (written == null) picking = it })
+            ScanOverlay(model, owed, amount != null || dishes, looksFor(model.table), middle = ((constraints.maxHeight - sheet) / 2f).takeIf { bill != null }, onTap = {
+                // The first tap says who it is about, the second that the name is wrong.
+                if (bill != null && it.name != null && vm.billBrush.value != it.name) { model.touch(); vm.aimAt(it.name) } else if (written == null) picking = it
+            })
         } else Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 72.dp)
             .clip(RoundedCornerShape(24.dp)).background(Card).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(when {
@@ -210,12 +245,23 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
             Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said })
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = tallest)
-            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Card).verticalScroll(rememberScrollState())
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = tallest).onSizeChanged { sheet = it.height }
+            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Card).then(if (bill != null) Modifier else Modifier.verticalScroll(rememberScrollState()))
             .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (bill != null) {
+                DishSheet(vm, model, bill, onWho = { picking = it }) {
+                    if (model.remember) vm.fromScan(model.table, model.faces.learnable.filterKeys { it in model.table }, true)
+                    val total = bill.total
+                    val right = (bill.offBy ?: 0L) == 0L
+                    vm.transferBillToSplit()
+                    // Still there when the discount is bigger than the bill.
+                    if (right && vm.bill.value == null) vm.saveSplit { written = total }
+                }
+                return@Column
+            }
             if (amount != null) Text(when {
-                written != null -> "Ghi rồi. " + eachShare(parts.values.toList())
+                written != null -> "Ghi rồi." + if (dishes) "" else " " + eachShare(parts.values.toList())
                 names.size == 1 -> "${MainUiFormatting.shortVnd(amount)}, ai ăn cùng?"
                 else -> "${MainUiFormatting.shortVnd(amount)} chia ${names.size}"
             }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge.merge(TabularNumbers), color = Ink)
@@ -260,6 +306,7 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
         PersonPickerDialog("Ai đây?", null, people, seen.name,
             onPick = { name ->
                 if (name == null) seen.name?.let(model.faces::remove) else model.faces.name(seen, name)
+                if (dishes) seen.name?.let { old -> vm.updateBill { if (name == null) it.withoutEater(old) else it.instead(old, name) } }
                 model.refresh(); picking = null
             },
             onDismiss = {

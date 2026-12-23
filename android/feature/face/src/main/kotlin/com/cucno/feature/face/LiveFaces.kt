@@ -44,9 +44,11 @@ class LiveFaces(private val config: FaceRecognitionConfig = FaceRecognitionConfi
     /** Faces the user named that are sharp enough to be remembered, if they agree. */
     @get:Synchronized val learnable: Map<String, DetectedFaceBox> get() = learn.filterKeys { it in atTable }
 
-    /** Whether the slow vector is worth making for the face at [box]. */
-    @Synchronized fun wants(box: NormalizedRect, now: Long): Boolean {
-        val t = tracks.filter { near(it.box, box) > 0f }.maxByOrNull { near(it.box, box) } ?: return true
+    /** Whether the slow vector is worth making for the face at [box]. While it is open who [first] is, the others wait. */
+    @Synchronized fun wants(box: NormalizedRect, now: Long, first: Int? = null): Boolean {
+        val t = tracks.filter { near(it.box, box) > 0f }.maxByOrNull { near(it.box, box) }
+        if (t?.id != first && tracks.any { it.id == first && it.name == null && !it.stranger && !it.ignored && it.seen == framed }) return false
+        if (t == null) return true
         return when {
             t.ignored || t.byHand -> false
             t.stranger -> now - t.checked >= ASK_AGAIN_MS

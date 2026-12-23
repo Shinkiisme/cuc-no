@@ -40,6 +40,15 @@ class LiveFacesTest {
         assertEquals(listOf("Huy"), faces.table)
     }
 
+    @Test fun theFacePointedAtIsLookedAtFirst() {
+        frame(left to null, right to null)
+        val first = faces.shown().first { it.box == left }.id
+        assertTrue(faces.wants(left, now, first))
+        assertFalse(faces.wants(right, now, first))
+        repeat(3) { frame(left to "Huy", right to null) }
+        assertTrue("known now, so the others get their turn", faces.wants(right, now, first))
+    }
+
     @Test fun slowFramesStillKnowAFace() {
         repeat(3) { now += 1_500; faces.forget(now); frame(left to "Huy") }
         assertEquals("Huy", faces.shown().single().name)

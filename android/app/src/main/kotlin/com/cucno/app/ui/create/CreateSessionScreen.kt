@@ -150,7 +150,7 @@ fun CreateSessionScreen(vm: CucNoViewModel, nav: AppNavigator, onSaved: () -> Un
         Tabs(labels, tab, Modifier.padding(top = 8.dp), onSelect = vm::setCreateTab)
     }, footer = when {
         tab == CucNoViewModel.TAB_SPLIT -> ({ SplitFooter(vm, onSaved) })
-        tab == CucNoViewModel.TAB_BILL && bill != null -> ({ BillFooter(vm) })
+        tab == CucNoViewModel.TAB_BILL && bill != null -> ({ BillFooter(vm, nav) })
         else -> null
     }, top = "$tab $reading") {
         item(key = tab) {
