@@ -200,6 +200,7 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
         }
         SplitMode.CUSTOM_ITEMS -> {
             val rows = draft.rows.filter { it.personName.isNotBlank() || it.amountText.isNotBlank() }
+            if (rows.isEmpty()) return SplitComputationResult.ValidationError("Chưa ghi món nào")
             if (rows.any { it.personName.isBlank() }) return SplitComputationResult.ValidationError("Có dòng chưa có tên")
             val items = rows.map {
                 SplitItemInput(it.id, it.personId ?: resolver.id(it.personName), it.personName.trim(),

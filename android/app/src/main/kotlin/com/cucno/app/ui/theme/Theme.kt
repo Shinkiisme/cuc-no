@@ -74,6 +74,12 @@ val Crust = Color(0xFF2B1A05)
 val FrameKnown = Color(0xFF9ED38A)
 val FrameAsk = Color(0xFFF2BE4E)
 
+// The monthly picture leaves the phone: the same by day and by night.
+val PosterTop = Color(0xFFCFE2FA)
+val PosterLow = Color(0xFF9EC4F3)
+val PosterInk = Color(0xFF16233F)
+val PosterQuiet = Color(0xFF34466B)
+
 private fun colors() = lightColorScheme(
     primary = Action,
     onPrimary = OnAction,

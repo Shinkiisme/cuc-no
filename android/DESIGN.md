@@ -16,7 +16,7 @@ The app is called **Cục Nợ**: everybody in it is a lump ("cục") as big as 
 ## Words
 
 - **Short.** A hint is one line, two at most, broken after a sentence. If the screen already shows it, it is not written.
-- **Everyday words, one per thing**: đơn (an order), tiền về (money that came in), trừ nợ (give that money to a debt), hoàn tác, trả dư, của ai. Never đợt thu, phân bổ, chờ gán or giao dịch.
+- **Everyday words, one per thing**: đơn (an order), tiền về (money that came in), trừ nợ (give that money to a debt), hoàn tác, trả dư, của ai, ứng (paid the bill for the others), khoản (one thing that was paid for), cấn trừ. Never đợt thu, phân bổ, chờ gán or giao dịch.
 - **Buttons say what happens**: "Trừ nợ Huy", "Lưu đơn", "Xóa đơn".
 - **An error says what to do next**: "Không mở được ảnh này. Chọn ảnh khác."
 - **An empty section is not shown**, instead of a card saying it is empty.
@@ -27,6 +27,7 @@ The app is called **Cục Nợ**: everybody in it is a lump ("cục") as big as 
 `components/Symbols.kt` has all of them; there is no icon library. They are drawn like the people, in one flat colour with one shade.
 
 - **The outline still says what it does.** A squid with an ink nib edits, two crossed dough sticks close, a bean sprout is a check mark, a pyramid cake warns. If a drawing needs explaining, it is the wrong drawing.
+- **Nothing is underlined**, not when pressed, focused or chosen.
 - **Eyes open is on, eyes closed is off**: tabs, main buttons, switches (raw egg / fried egg), choices (bean). Never the only sign: the open tab is also bold and taller, a switch also moves and darkens, a disabled button is also grey.
 - **A word stands next to it**, except for five that need none in their place: more, add, edit, close and the arrow of a list. Those have a description for TalkBack.
 - **One face per decision.** Only `MainButton`, the next step across the screen, has a face. Quiet buttons, dialogs, list rows and status chips have none, so a screen is never a crowd.
@@ -42,12 +43,22 @@ A pale floor (`Table` to `TableLow`) with the header and whoever stands on it; a
 
 Four ways in (group photo, bill, message or voice, by hand), all ending in "Chia tiền", where the user checks and saves. Whatever was read is a proposal: each line can be changed, an uncertain one says why in yellow, and nothing is saved from the reading itself.
 
+**Features come by themselves.** There is no menu of them and no mode to pick; each shows up where it is of use and is gone when it is not:
+
+- "Như hôm qua" (`Offer`) stands on top of an empty page, and goes with the first thing typed.
+- "Ai ứng?" is a row of faces with "Tôi" already picked. Whoever else is picked, the order turns into "Ai chuyển cho ai", with as few transfers as possible.
+- "“Béo” là ai?" asks once about a name nobody goes by, and only when it is clear the message is about people the app knows.
+- Two people who owe each other see one card on the person's page with the sum already done. One tap, one undo.
+- "Tháng 12, ai cục nhất?" is on the home page for the first ten days of a month, until it has been opened. The picture hides amounts unless the user turns them on.
+
+Then:
+
 - **Bill**: people stand in reach of the thumb; pick one, tap what they ate, and they land on the dish and grow. Saved people wait in the same row, faded. The button counts the dishes nobody has taken yet. Under the list the sum is held against the total on the bill.
 - **Voice**: somebody listens and bounces with the sound; the words appear as they are heard and end up in the message box.
 
 ## Colour
 
-`theme/Theme.kt` is the only place with colours. Ink navy is the main action and all large figures; `Link` blue is text that can be tapped; red, green and yellow only mean owed, settled and waiting. At night the floor is darker than the sheet; bodies keep their pastel colours and faces stay dark.
+`theme/Theme.kt` is the only place with colours. Ink navy is the main action and all large figures; `Link` blue is text that can be tapped; red, green and yellow only mean owed, settled and waiting. At night the floor is darker than the sheet; bodies keep their pastel colours and faces stay dark. The monthly picture is the same by day and by night, because it is sent to other people.
 
 ## Type
 

@@ -67,6 +67,13 @@ This document defines the multi-module architecture, ownership boundaries, and n
    - `guessOrder` looks through every order and stays quiet when only the amount fits or two fits are equal. The user's tap is still the confirmation of rule 2.
    - One transfer for several people is suggested only when their debts add up to exactly that amount.
    - Account numbers for VietQR live in the app's private preferences, never in the ledger backup, logs or notifications.
+11. **Several people who paid**:
+   - The phone's owner is a person like any other, with the fixed id `ME` ("me") and the name "Tôi". `Obligation.creditorId` null means the money is owed to them, `Payment.receiverId` null means they got it, so everything written before version 2 of the database keeps its meaning.
+   - The payer's own part is stored too (`personId == creditorId`, or `ME` when the owner paid) and nobody owes it.
+   - An order only the owner paid for is counted by `LedgerCalculator`. As soon as somebody else paid for something, `SessionLedgerSummary.group` holds a `GroupLedger`: what everybody paid minus what they had, settled with the fewest transfers that make it even (exact up to 14 people, close to it above). `personSummaries` then has only those who owe the owner.
+   - Ticking a transfer and setting off debts write ordinary payments with ids that start with `settled:`. All payments of one tap are undone together, in every order it touched.
+   - The database is at version 2 (`AutoMigration` 1 to 2, checked by updating an installed 1.7.0 in place). Backups are written as version 2 and read as 1 or 2.
+12. **Names the app has learned** are ordinary aliases of a person. One is only written after the user said who it is, and an alias belongs to one person at a time.
 
 ## Two readers of messages
 
@@ -76,6 +83,7 @@ This document defines the multi-module architecture, ownership boundaries, and n
 - The model is sure (0.9): its answer. Not sure: the rules' answer, as a question. Contradictions, such as more people named than counted, are always a question.
 - "Huy giống Lan", messages over 160 words, and what somebody owed, sent and has left (the three check each other): rules only.
 - Common given names with a capital count as people before anybody is saved.
+- What the writer had and what the payer had are nobody's debt, so they are not lines: `ownShareVnd` and `payerShareVnd` carry them, and the app shows them as rows of "Tôi" and of the payer.
 
 Marked on messages neither had been trained or tuned on (right / asks / silently wrong):
 

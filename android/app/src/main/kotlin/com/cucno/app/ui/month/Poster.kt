@@ -14,6 +14,10 @@ import androidx.compose.ui.graphics.toArgb
 import com.cucno.app.ui.components.Pose
 import com.cucno.app.ui.components.drawBuddy
 import com.cucno.app.ui.components.formOf
+import com.cucno.app.ui.theme.PosterInk
+import com.cucno.app.ui.theme.PosterLow
+import com.cucno.app.ui.theme.PosterQuiet
+import com.cucno.app.ui.theme.PosterTop
 import kotlin.math.min
 
 /** Somebody on the poster: their name and the lines under it. */
@@ -30,19 +34,13 @@ private const val Wide = 360f
 private const val Tall = 450f
 const val PosterRatio = Wide / Tall
 
-// The poster is a picture that leaves the phone: the same by day and by night.
-private val SkyTop = Color(0xFFCFE2FA)
-private val SkyLow = Color(0xFF9EC4F3)
-private val Words = Color(0xFF16233F)
-private val Quiet = Color(0xFF34466B)
-
 private const val Ground = 268f
 
 /** The whole poster, as wide as the canvas: the screen and the picture that is sent are both this. */
 fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
-    drawRect(Brush.verticalGradient(listOf(SkyTop, SkyLow)))
+    drawRect(Brush.verticalGradient(listOf(PosterTop, PosterLow)))
     scale(size.width / Wide, Offset.Zero) {
-        fun line(text: String, x: Float, y: Float, size: Float, room: Float, weight: Int = 640, color: Color = Words) {
+        fun line(text: String, x: Float, y: Float, size: Float, room: Float, weight: Int = 640, color: Color = PosterInk) {
             val pen = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.LINEAR_TEXT_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
                 typeface = font
                 fontVariationSettings = "'wght' $weight, 'opsz' ${if (size > 24f) 40 else 15}"
@@ -60,7 +58,7 @@ fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
             val unit = min(body / form.wide, body / (form.tall * if (form.hair > 0) 1.15f else 1f))
             drawBuddy(who.look, Pose(), x, Ground, unit * form.wide, unit * form.tall, night = false)
             line(who.name, x, Ground + 32f, 18f, room, 740)
-            who.lines.forEachIndexed { i, text -> line(text, x, Ground + 54f + i * 18f, 14f, room, color = Quiet) }
+            who.lines.forEachIndexed { i, text -> line(text, x, Ground + 54f + i * 18f, 14f, room, color = PosterQuiet) }
             who.amount?.let { line(it, x, Ground + 56f + who.lines.size * 18f + 6f, 19f, room, 740) }
         }
         line(poster.title, Wide / 2, 56f, 30f, Wide - 32f, 740)
@@ -69,6 +67,6 @@ fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
         person(poster.biggest, Wide / 2 + shift, 164f, 132f)
         poster.fastest?.let { person(it, 56f + shift, 76f, 100f) }
         poster.slowest?.let { person(it, Wide - 56f + shift, 76f, 100f) }
-        line(poster.foot, Wide / 2, Tall - 24f, 14f, Wide - 32f, 740, Quiet)
+        line(poster.foot, Wide / 2, Tall - 24f, 14f, Wide - 32f, 740, PosterQuiet)
     }
 }
