@@ -92,6 +92,7 @@ import com.cucno.app.ui.components.rememberCrowd
 import com.cucno.app.ui.components.toEdges
 import com.cucno.app.ui.components.toneColors
 import com.cucno.app.ui.canRepeat
+import com.cucno.app.ui.balances
 import com.cucno.app.ui.groupMessage
 import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.navigation.CreateRoute
@@ -108,6 +109,7 @@ import com.cucno.app.ui.theme.Muted
 import com.cucno.app.ui.theme.SunInk
 import com.cucno.app.ui.theme.SunWash
 import com.cucno.app.ui.theme.TabularNumbers
+import com.cucno.app.ui.turn.TurnOffer
 import com.cucno.core.domain.model.CollectionSession
 import com.cucno.core.domain.model.GroupLedger
 import com.cucno.core.domain.model.MoneyVnd
@@ -161,6 +163,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
             if (loaded && sessions.isEmpty()) Alone()
         }
     }) {
+        if (vm.settings.spent != null) item { SpentOffer(vm, nav) }
         val d = data
         if (d == null) {
             item {
@@ -177,6 +180,8 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
         recap?.takeIf { vm.settings.recapSeen != "$it" }?.let { month -> item {
             Offer("Tháng ${month.monthValue}, ai cục nhất?", "Có ảnh gửi nhóm", "Xem", { nav.month(month) }) { Buddy(2, 50.dp) }
         } }
+        // Whoever is behind on the bills pays the next one.
+        if (balances(orders).any { it.value < 0 }) item { TurnOffer(vm, nav) }
         val names = people.associateBy { it.id }
         val group = d.summary.group
         val rows = d.summary.personSummaries.sortedByDescending { it.remainingVnd }

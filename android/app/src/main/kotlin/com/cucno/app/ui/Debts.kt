@@ -74,6 +74,23 @@ fun bothWays(orders: List<SessionLedgerSummary>, personId: String): BothWays? {
     return BothWays(they, me, mine.map { it.first }, upTo(theirs) + upTo(mine.map { it.second }))
 }
 
+/** What everybody is owed over all [orders], less what they owe themselves: below zero is behind. */
+fun balances(orders: List<SessionLedgerSummary>): Map<String, Long> {
+    val out = HashMap<String, Long>()
+    fun owes(from: String, to: String, amount: Long) { out[from] = (out[from] ?: 0) - amount; out[to] = (out[to] ?: 0) + amount }
+    orders.forEach { o ->
+        val group = o.group
+        if (group != null) group.transfers.forEach { owes(it.fromId, it.toId, it.amountVnd) } else o.personSummaries.forEach { owes(it.person.id, ME, it.remainingVnd) }
+    }
+    return out
+}
+
+/** The friends I share a bill with most often lately; the latest ones when nobody stands out. */
+fun usualCrowd(orders: List<SessionLedgerSummary>): List<Person> {
+    val lately = orders.sortedByDescending { it.session.createdAtMillis }.take(10).map { o -> (o.group?.people ?: o.personSummaries.map { it.person }).filter { it.id != ME } }.filter { it.isNotEmpty() }
+    return lately.groupBy { all -> all.map { it.id }.toSet() }.values.maxByOrNull { it.size }?.first().orEmpty()
+}
+
 /** One message for the group chat when several people paid: who sends whom how much. */
 fun transferMessage(summary: SessionLedgerSummary, payTo: PayTo?): String? {
     val group = summary.group?.takeIf { it.transfers.isNotEmpty() } ?: return null

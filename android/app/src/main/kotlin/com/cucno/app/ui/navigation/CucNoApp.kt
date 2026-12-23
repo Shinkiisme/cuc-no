@@ -75,6 +75,7 @@ import com.cucno.app.ui.ledger.SpendScreen
 import com.cucno.app.ui.month.MonthScreen
 import com.cucno.app.ui.person.PersonDetailScreen
 import com.cucno.app.ui.reconcile.ReconcileScreen
+import com.cucno.app.ui.scan.ScanScreen
 import com.cucno.app.ui.settings.SettingsScreen
 import com.cucno.app.ui.theme.Card
 import com.cucno.app.ui.theme.ChiliSolid
@@ -83,6 +84,7 @@ import com.cucno.app.ui.theme.Hairline
 import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.Muted
 import com.cucno.app.ui.theme.Table
+import com.cucno.app.ui.turn.TurnScreen
 import java.time.YearMonth
 
 const val CreateRoute = "create"
@@ -101,6 +103,8 @@ class AppNavigator(private val nav: NavHostController) {
     fun reconcile(sessionId: String, paymentId: String) = nav.navigate("reconcile/$sessionId/$paymentId")
     fun person(sessionId: String, personId: String) = nav.navigate("person/$sessionId/$personId")
     fun spend(sessionId: String) = nav.navigate("spend/$sessionId")
+    fun scan() = nav.navigate("scan")
+    fun turn() = nav.navigate("turn")
     fun month(month: YearMonth) = nav.navigate("month/$month")
     fun tab(route: String) = nav.navigate(route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -153,6 +157,8 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: 
                     ReconcileScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("paymentId").orEmpty(), navigator)
                 }
                 composable("spend/{sessionId}") { e -> SpendScreen(vm, e.arguments?.getString("sessionId").orEmpty(), navigator) }
+                composable("scan") { ScanScreen(vm, navigator) }
+                composable("turn") { TurnScreen(vm, navigator) }
                 composable("month/{month}") { e -> MonthScreen(vm, YearMonth.parse(e.arguments?.getString("month")), navigator) }
                 composable("person/{sessionId}/{personId}") { e ->
                     PersonDetailScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("personId").orEmpty(), navigator)

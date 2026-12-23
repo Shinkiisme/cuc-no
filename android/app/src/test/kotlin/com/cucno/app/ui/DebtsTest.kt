@@ -9,6 +9,7 @@ import com.cucno.core.domain.model.Obligation
 import com.cucno.core.domain.model.ParsedDraftLine
 import com.cucno.core.domain.model.PayTo
 import com.cucno.core.domain.model.Person
+import com.cucno.core.domain.model.SessionLedgerSummary
 import com.cucno.core.domain.model.TextLineRole
 import com.cucno.core.domain.model.TextParseResult
 import java.time.ZoneOffset
@@ -37,6 +38,20 @@ class DebtsTest {
         assertEquals(listOf("a" to 10_000L, "c" to 20_000L, "b" to 30_000L), both.moves.map { it.sessionId to it.amountVnd })
         assertNull(bothWays(orders.take(2), "Lan"))
         assertNull(bothWays(orders, "Vy"))
+    }
+
+    @Test fun addsUpWhatEverybodyOwesOverAllOrders() {
+        val all = balances(listOf(order("a", 1, Triple("Lan", 150_000L, null), Triple("Vy", 150_000L, null)), order("b", 2, Triple(ME, 50_000L, "Lan"), Triple("Vy", 50_000L, "Lan"))))
+        assertEquals(mapOf(ME to 250_000L, "Lan" to -50_000L, "Vy" to -200_000L), all.toMap())
+        assertEquals(0L, all.values.sum())
+    }
+
+    @Test fun usualCrowdIsWhoComesMostOften() {
+        val both = arrayOf(Triple("Lan", 10_000L, null as String?), Triple("Vy", 10_000L, null))
+        fun ids(vararg orders: SessionLedgerSummary) = usualCrowd(orders.toList()).map { it.id }
+        assertEquals(listOf("Lan", "Vy"), ids(order("a", 1, *both), order("b", 2, *both), order("c", 3, Triple("Lan", 10_000L, null))))
+        assertEquals(listOf("Lan"), ids(order("a", 1, *both), order("c", 3, Triple("Lan", 10_000L, null))))
+        assertEquals(emptyList<String>(), ids())
     }
 
     @Test fun saysWhereAnOrderStands() {

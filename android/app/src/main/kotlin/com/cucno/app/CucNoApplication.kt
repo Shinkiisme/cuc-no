@@ -11,6 +11,7 @@ import com.cucno.core.data.LedgerDao
 import com.cucno.core.data.LedgerRepositoryImpl
 import com.cucno.core.domain.model.Banks
 import com.cucno.core.domain.model.PayTo
+import com.cucno.core.domain.model.Spent
 import com.cucno.core.domain.model.sameName
 import com.cucno.core.domain.repository.LedgerRepository
 import com.cucno.feature.face.FaceEnrollmentManager
@@ -35,6 +36,13 @@ class AppSettingsStore(context: Context) {
     var recapSeen: String?
         get() = recapState.value
         set(value) { recapState.value = value; prefs.edit().putString("recap_seen", value).apply() }
+
+    private val spentState = mutableStateOf(prefs.getLong("spent_amount", 0).takeIf { it > 0 }?.let { Spent(it, prefs.getLong("spent_at", 0)) })
+
+    /** The last payment nobody has said yet who it was for. */
+    var spent: Spent?
+        get() = spentState.value
+        set(value) { spentState.value = value; prefs.edit().putLong("spent_amount", value?.amountVnd ?: 0).putLong("spent_at", value?.atMillis ?: 0).apply() }
 
     private val darkState = mutableStateOf(if (prefs.contains("dark")) prefs.getBoolean("dark", false) else null)
 

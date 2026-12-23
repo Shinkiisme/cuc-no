@@ -18,6 +18,9 @@ data class ParsedBankCredit(
     val notificationKey: String
 )
 
+/** Money that just left the account; perhaps a bill for more people than one. */
+data class Spent(val amountVnd: Long, val atMillis: Long)
+
 sealed interface NotificationParseOutcome {
     data class ParsedCredit(val credit: ParsedBankCredit) : NotificationParseOutcome
     data class IgnoredDebit(val reason: String) : NotificationParseOutcome

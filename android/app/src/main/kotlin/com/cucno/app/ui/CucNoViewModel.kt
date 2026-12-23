@@ -565,6 +565,11 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (image != null) { setCreateTab(TAB_BILL); readBill(image) }
         else if (!text.isNullOrBlank()) { setPasteText(text); setCreateTab(TAB_TEXT) }
     }
+    /** A bill that has just been paid, before it is known who had some of it. */
+    fun startSpent(amountVnd: Long) {
+        clearPhoto()
+        _split.value = SplitDraft(mode = SplitMode.EQUAL, equalTotalText = amountVnd.toString(), equalNames = listOf(ME_NAME))
+    }
     fun updateSplit(transform: (SplitDraft) -> SplitDraft) = _split.update(transform)
     fun removeRow(id: String) = updateSplit { d -> d.copy(rows = d.rows.filterNot { it.id == id }) }
 
