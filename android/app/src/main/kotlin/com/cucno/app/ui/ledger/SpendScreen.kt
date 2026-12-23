@@ -2,8 +2,6 @@ package com.cucno.app.ui.ledger
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,20 +10,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
-import com.cucno.app.ui.components.BackButton
+import com.cucno.app.ui.components.BackTitle
 import com.cucno.app.ui.components.Field
 import com.cucno.app.ui.components.Lumps
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.MoneyField
 import com.cucno.app.ui.components.SectionHeader
 import com.cucno.app.ui.components.SheetScreen
-import com.cucno.app.ui.components.TableTitle
 import com.cucno.app.ui.components.TextButton
 import com.cucno.app.ui.create.PersonPickerDialog
 import com.cucno.app.ui.navigation.AppNavigator
@@ -52,12 +48,8 @@ fun SpendScreen(vm: CucNoViewModel, sessionId: String, nav: AppNavigator) {
     val amount = MainUiFormatting.parseVndInput(amountText)
 
     SheetScreen(header = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BackButton { nav.back() }
-            TableTitle("Thêm khoản")
-        }
-        Spacer(Modifier.height(14.dp))
-    }, footer = {
+        BackTitle("Thêm khoản") { nav.back() }
+    }, footerWhileTyping = true, footer = {
         val each = amount?.let { it / sharers.size.coerceAtLeast(1) }
         MainButton(onClick = { data?.let { d -> amount?.let { vm.addSpend(d, what, it, payer, sharers) { nav.back() } } } },
             enabled = !busy && amount != null && sharers.any { it != payer }) {

@@ -64,9 +64,11 @@ fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
             who.amount?.let { line(it, x, Ground + 56f + who.lines.size * 18f + 6f, 19f, room, 740) }
         }
         line(poster.title, Wide / 2, 56f, 30f, Wide - 32f, 740)
-        person(poster.biggest, Wide / 2, 164f, 132f)
-        poster.fastest?.let { person(it, 56f, 76f, 100f) }
-        poster.slowest?.let { person(it, Wide - 56f, 76f, 100f) }
+        // With somebody on one side only, the pair stands in the middle.
+        val shift = 40f * ((if (poster.slowest == null) 1 else 0) - (if (poster.fastest == null) 1 else 0))
+        person(poster.biggest, Wide / 2 + shift, 164f, 132f)
+        poster.fastest?.let { person(it, 56f + shift, 76f, 100f) }
+        poster.slowest?.let { person(it, Wide - 56f + shift, 76f, 100f) }
         line(poster.foot, Wide / 2, Tall - 24f, 14f, Wide - 32f, 740, Quiet)
     }
 }

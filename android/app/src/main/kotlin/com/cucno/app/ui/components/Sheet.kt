@@ -54,11 +54,12 @@ import com.cucno.app.ui.theme.TableLow
 
 /**
  * The one screen layout: [header] stands on the pale floor, the rows lie on a white sheet that scrolls up over it.
- * [footer] stays above the dock while the rows scroll, and steps aside for the keyboard.
+ * [footer] stays above the dock while the rows scroll, and steps aside for the keyboard
+ * unless it is only a button ([footerWhileTyping]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, top: String = "", content: LazyListScope.() -> Unit) {
+fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, top: String = "", footerWhileTyping: Boolean = false, content: LazyListScope.() -> Unit) {
     val state = rememberLazyListState()
     // A new [top] means new content under the same header: start reading it from the top.
     var shown by rememberSaveable { mutableStateOf(top) }
@@ -67,7 +68,7 @@ fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable
     val bar = WindowInsets.statusBars.getTop(density).toFloat()
     val inset = LocalBottomInset.current
     var footerPx by remember { mutableIntStateOf(0) }
-    val showFooter = footer != null && !WindowInsets.isImeVisible
+    val showFooter = footer != null && (footerWhileTyping || !WindowInsets.isImeVisible)
     val under = if (showFooter) with(density) { footerPx.toDp() } else 0.dp
     /** The top edge of the sheet; above the screen once the header has scrolled away. */
     fun edge(): Float = state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.let { (it.offset + it.size).toFloat() } ?: -200f
@@ -122,5 +123,14 @@ fun BackButton(onBack: () -> Unit) {
     TextButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp), contentPadding = PaddingValues(start = 6.dp, end = 12.dp)) {
         SymbolIcon(Symbols.Back, 40.dp)
         Text("Quay lại", Modifier.padding(start = 6.dp))
+    }
+}
+
+/** The top of a page opened from another: the way back, and where this is. */
+@Composable
+fun BackTitle(title: String, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        BackButton(onBack)
+        Text(title, Modifier.padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = Ink)
     }
 }

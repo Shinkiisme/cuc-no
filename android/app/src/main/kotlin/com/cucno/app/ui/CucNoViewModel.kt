@@ -663,10 +663,8 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
                 val spoken = hearings.filter { it.text in text }
                 parse(text).let { r -> if (spoken.isEmpty()) r else r.checkedBy(spoken.flatMap { s -> s.otherwise.map { parse(text.replace(s.text, it)) } }) }
             }
-            _draftLines.value = read.lines
+            _draftLines.value = withOwnParts(read, everyone.value)
             _draftPayer.value = read.payerName
-            saved["ownShare"] = read.ownShareVnd
-            saved["payerShare"] = read.payerShareVnd
         }
     }
 
@@ -679,17 +677,14 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         // Lines of the text before the last key press must not be used.
         reading?.takeIf { it.isActive }?.let { job -> viewModelScope.launch { job.join(); transferTextToSplit() }; return }
         val known = everyone.value.associateBy { it.id }
-        val ready = _draftLines.value.filter(MainUiFormatting::isReady).map {
+        val rows = _draftLines.value.filter(MainUiFormatting::isReady).map {
             SplitRow(personName = it.matchedPersonId?.let(known::get)?.displayName ?: it.personName ?: "",
                 description = it.description, amountText = it.amountVnd.toString(), personId = it.matchedPersonId)
         }
-        if (ready.isEmpty()) return notify("Chưa có dòng nào dùng được")
-        val payer = _draftPayer.value?.let { name -> known.values.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.displayName ?: name }
-        val dish = ready.map { it.description }.distinct().singleOrNull() ?: "Khoản nợ"
-        fun part(key: String, name: String, id: String?) = saved.get<Long>(key)?.takeIf { it > 0 }?.let { SplitRow(personName = name, description = dish, amountText = it.toString(), personId = id) }
-        val rows = ready + listOfNotNull(part("ownShare", ME_NAME, ME), payer?.let { part("payerShare", it, null) })
+        if (rows.isEmpty()) return notify("Chưa có dòng nào dùng được")
         // A bill total in the message that agrees with the lines has already done the checking.
         val checked = _draftLines.value.any { it.role == TextLineRole.BILL_TOTAL && !it.needsReview } && _draftLines.value.none { it.role != TextLineRole.PAYMENT_CLAIM && it.needsReview }
+        val payer = _draftPayer.value?.let { name -> known.values.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.displayName ?: name }
         _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, payerName = payer ?: it.payerName,
             expectedTotalText = if (checked) rows.sumOf { r -> r.amountText.toLong() }.toString() else "") }
         _createTab.value = TAB_SPLIT

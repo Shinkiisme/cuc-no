@@ -7,7 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,14 +40,13 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import com.cucno.app.R
 import com.cucno.app.ui.CucNoViewModel
-import com.cucno.app.ui.components.BackButton
+import com.cucno.app.ui.components.BackTitle
 import com.cucno.app.ui.components.EggSwitch
 import com.cucno.app.ui.components.LocalLooks
 import com.cucno.app.ui.components.Loading
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.MutedText
 import com.cucno.app.ui.components.SheetScreen
-import com.cucno.app.ui.components.TableTitle
 import com.cucno.app.ui.components.freeLook
 import com.cucno.app.ui.components.lookOf
 import com.cucno.app.ui.navigation.AppNavigator
@@ -73,7 +71,8 @@ private class Loaded(val recap: MonthRecap?)
 fun MonthScreen(vm: CucNoViewModel, month: YearMonth, nav: AppNavigator) {
     val loaded by produceState<Loaded?>(null, month) { value = Loaded(vm.recap(month)) }
     val recap = loaded?.recap
-    LaunchedEffect(recap) { if (recap != null) vm.settings.recapSeen = "$month" }
+    // Only last month's is offered on the home page; a peek at a month that is still running does not count.
+    LaunchedEffect(recap) { if (recap != null && month == YearMonth.now().minusMonths(1)) vm.settings.recapSeen = "$month" }
     var hide by rememberSaveable { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -82,11 +81,7 @@ fun MonthScreen(vm: CucNoViewModel, month: YearMonth, nav: AppNavigator) {
     val poster = recap?.let { posterOf(it, month, hide) }
 
     SheetScreen(header = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BackButton { nav.back() }
-            TableTitle("Tháng ${month.monthValue}")
-        }
-        Spacer(Modifier.height(14.dp))
+        BackTitle("Tháng ${month.monthValue}") { nav.back() }
     }) {
         when {
             loaded == null -> item { Box(Modifier.fillMaxWidth(), Alignment.Center) { Loading() } }
@@ -131,12 +126,15 @@ private fun posterOf(recap: MonthRecap, month: YearMonth, hide: Boolean): Poster
     @Composable
     fun person(p: RecapPerson, vararg lines: String) =
         PosterPerson(p.person.displayName, lookOf(p.person.id, p.person.displayName) ?: freeLook(looks.values), lines.toList(), MoneyVnd.formatVnd(p.amountVnd).takeUnless { hide })
+    // The one who owes most is often the slowest too: once on the picture is enough.
+    fun RecapPerson.again() = person.id == recap.biggest.person.id
+    val more = listOfNotNull(recap.fastest?.takeIf { it.again() }?.let { "nhanh nhất, ${durationWords(it.millis)}" }, recap.slowest?.takeIf { it.again() }?.let { "lì nhất, ${durationWords(it.millis)}" })
     return Poster(
         title = "Cục nợ của tháng ${month.monthValue}",
         foot = "Cục Nợ · ${recap.orders} đơn trong tháng",
-        biggest = person(recap.biggest, "nợ ${recap.biggest.times} lần"),
-        fastest = recap.fastest?.let { person(it, "nhanh nhất,", durationWords(it.millis)) },
-        slowest = recap.slowest?.let { person(it, "lì nhất,", durationWords(it.millis)) }
+        biggest = person(recap.biggest, "nợ ${recap.biggest.times} lần" + if (more.isEmpty()) "" else ",", *more.toTypedArray()),
+        fastest = recap.fastest?.takeUnless { it.again() }?.let { person(it, "nhanh nhất,", durationWords(it.millis)) },
+        slowest = recap.slowest?.takeUnless { it.again() }?.let { person(it, "lì nhất,", durationWords(it.millis)) }
     )
 }
 

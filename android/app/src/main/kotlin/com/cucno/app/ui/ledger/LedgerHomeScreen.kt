@@ -414,7 +414,7 @@ fun PaymentRow(payment: Payment, data: SessionData, people: Map<String, Person>,
     val owners = if (group != null) senders else own.mapNotNull { a ->
         data.summary.personSummaries.firstOrNull { ps -> ps.obligations.any { it.obligation.id == a.obligationId } }?.person?.displayName
     }.distinct()
-    val holder = owners.joinToString(", ").ifEmpty { payment.assignedPersonId?.let { people[it]?.displayName }.orEmpty() }
+    val holder = owners.joinToString(", ").ifEmpty { payment.assignedPersonId?.let { people[it]?.displayName }.orEmpty() }.takeIf { it != payment.senderName }.orEmpty()
     val source = listOfNotNull(sourceLabel(payment.source).takeUnless { payment.id.startsWith(TICKED) }, payment.txnCode?.let { "Mã $it" }, payment.note?.ifBlank { null }).joinToString(" · ")
     ListRow(
         payment.senderName ?: "Chưa rõ ai gửi", onClick = onClick,

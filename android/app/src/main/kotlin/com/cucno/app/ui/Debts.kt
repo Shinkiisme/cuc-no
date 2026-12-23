@@ -13,6 +13,7 @@ import com.cucno.core.domain.model.SessionLedgerSummary
 import com.cucno.core.domain.model.Settlement
 import com.cucno.core.domain.model.TICKED
 import com.cucno.core.domain.model.TextLineRole
+import com.cucno.core.domain.model.TextParseResult
 import com.cucno.core.domain.model.foldName
 import com.cucno.core.domain.model.sameName
 import com.cucno.core.domain.model.toId
@@ -111,7 +112,18 @@ fun nameToAsk(lines: List<ParsedDraftLine>, payer: String?, everyone: List<Perso
     if (strange(payer)) return payer
     val named = lines.filter { it.role != TextLineRole.BILL_TOTAL && it.ambiguousPersonIds.isEmpty() }
     val strangers = named.filter { it.matchedPersonId == null && strange(it.personName) }.mapNotNull { it.personName }.distinctBy(::foldName)
-    return strangers.firstOrNull()?.takeIf { strangers.size <= named.mapNotNull { it.matchedPersonId }.distinct().size }
+    return strangers.firstOrNull()?.takeIf { strangers.size <= named.mapNotNull { it.matchedPersonId }.filter { it != ME }.distinct().size }
+}
+
+/** The lines of a message, and after them what the writer and the payer had themselves, so everybody it names can be seen. */
+fun withOwnParts(read: TextParseResult, everyone: List<Person>): List<ParsedDraftLine> {
+    val dish = read.lines.filter { it.role == TextLineRole.OBLIGATION }.map { it.description }.distinct().singleOrNull() ?: "Khoản nợ"
+    fun part(name: String, id: String?, amount: Long) =
+        ParsedDraftLine("part:$name", rawClause = name, personName = name, matchedPersonId = id, description = dish, amountVnd = amount, role = TextLineRole.OBLIGATION, needsReview = false)
+    val payer = read.payerName?.let { name -> everyone.firstOrNull { MainUiFormatting.nameMatches(it, name) } ?: Person("", name, createdAtMillis = 0) }
+    return if (read.lines.isEmpty()) emptyList() else read.lines + listOfNotNull(
+        read.ownShareVnd.takeIf { it > 0 }?.let { part(ME_NAME, ME, it) },
+        payer?.takeIf { read.payerShareVnd > 0 }?.let { part(it.displayName, it.id.ifEmpty { null }, read.payerShareVnd) })
 }
 
 /** The phone's owner first, so they are always there to be picked. */

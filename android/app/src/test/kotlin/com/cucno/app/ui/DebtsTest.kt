@@ -10,6 +10,7 @@ import com.cucno.core.domain.model.ParsedDraftLine
 import com.cucno.core.domain.model.PayTo
 import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.TextLineRole
+import com.cucno.core.domain.model.TextParseResult
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,6 +65,15 @@ class DebtsTest {
         assertNull(nameToAsk(listOf(odd), ME_NAME, people, emptyList()))
         // Who paid decides who everybody owes, so that one is never skipped.
         assertEquals("Sếp", nameToAsk(listOf(odd, line("Hà 30k", "Hà")), "Sếp", people, emptyList()))
+    }
+
+    @Test fun showsEverybodyWhoSplitTheBill() {
+        val read = TextParseResult(listOf(line("Huy", "Huy")), 45_000, 0, false, payerName = "vy", ownShareVnd = 30_000, payerShareVnd = 30_001)
+        assertEquals(listOf(null to "Huy", ME to ME_NAME, vy.id to vy.displayName), withOwnParts(read, people).map { it.matchedPersonId to it.personName })
+        assertEquals(listOf(30_000L, 30_001L), withOwnParts(read, people).drop(1).map { it.amountVnd })
+        // Somebody new paid, and the message is only about the two of them.
+        assertEquals(null to "Sếp", withOwnParts(read.copy(payerName = "Sếp"), people).last().let { it.matchedPersonId to it.personName })
+        assertEquals(emptyList<ParsedDraftLine>(), withOwnParts(read.copy(lines = emptyList()), people))
     }
 
     @Test fun knowsWhatTheMessageCalledSomebody() {
