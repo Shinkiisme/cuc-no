@@ -830,8 +830,9 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** What was said but not made out for certain. */
     val doubt: StateFlow<Doubt?> = _doubt.asStateFlow()
 
-    /** What [who] had, said aloud. Only what is certain is written down, the rest is asked. */
-    fun hearDishes(who: String) {
+    /** What the one picked now had, said aloud. Only what is certain is written down, the rest is asked. */
+    fun hearDishes() {
+        val who = _billBrush.value ?: return
         val menu = _bill.value?.bill?.items?.map { it.name }?.filter(String::isNotBlank)?.distinct() ?: return
         _doubt.value = null
         hear(emptyList(), menu) { speech ->

@@ -168,10 +168,8 @@ private fun HoldToTalk(vm: CucNoViewModel, who: String?, quiet: Boolean) {
     val ready = on || heard == null && who != null
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) vm.notify("Chưa được dùng micro. Bật lại trong phần quyền của app.") }
     fun start() {
-        if (who == null) return
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.hearDishes(who) else ask.launch(Manifest.permission.RECORD_AUDIO)
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.hearDishes() else ask.launch(Manifest.permission.RECORD_AUDIO)
     }
-    val begin by rememberUpdatedState(::start)
     val now by rememberUpdatedState(ready to on)
     val loud by animateFloatAsState(heard?.level ?: 0f, spring(0.35f, Spring.StiffnessMedium), label = "voice")
     Row(
@@ -182,13 +180,13 @@ private fun HoldToTalk(vm: CucNoViewModel, who: String?, quiet: Boolean) {
                     val (may, already) = now
                     if (!may) return@awaitEachGesture
                     val from = SystemClock.uptimeMillis()
-                    if (already) vm.stopListening() else begin()
+                    if (already) vm.stopListening() else start()
                     // Also when the finger slides off the button: nobody looks at it while pointing.
                     do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
                     if (!already && SystemClock.uptimeMillis() - from > TAP_MS) vm.stopListening()
                 }
             }
-            .semantics(mergeDescendants = true) { role = Role.Button; onClick { val (may, already) = now; if (already) vm.stopListening() else if (may) begin(); may } },
+            .semantics(mergeDescendants = true) { role = Role.Button; onClick { val (may, already) = now; if (already) vm.stopListening() else if (may) start(); may } },
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
         SymbolIcon(Symbols.Mic, 40.dp, Modifier.graphicsLayer { scaleX = 1f + loud * 0.35f; scaleY = scaleX }, awake = on)
