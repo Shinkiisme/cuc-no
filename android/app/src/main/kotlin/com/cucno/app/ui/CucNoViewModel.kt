@@ -23,7 +23,10 @@ import com.cucno.core.domain.model.DetectedFaceBox
 import com.cucno.core.domain.model.FaceSuggestion
 import com.cucno.core.domain.model.FaceSuggestionStatus
 import com.cucno.core.domain.model.LedgerEvent
+import com.cucno.core.domain.model.ME
+import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
+import com.cucno.core.domain.model.MonthRecap
 import com.cucno.core.domain.model.NotificationDraft
 import com.cucno.core.domain.model.NotificationParseOutcome
 import com.cucno.core.domain.model.ParsedBankCredit
@@ -34,11 +37,14 @@ import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.PersonBalanceSummary
 import com.cucno.core.domain.model.ReminderDraft
 import com.cucno.core.domain.model.SessionLedgerSummary
+import com.cucno.core.domain.model.Settlement
 import com.cucno.core.domain.model.SplitAllocationLine
 import com.cucno.core.domain.model.SplitComputationResult
 import com.cucno.core.domain.model.SplitItemInput
 import com.cucno.core.domain.model.SplitMode
 import com.cucno.core.domain.model.SplitParticipant
+import com.cucno.core.domain.model.payerId
+import com.cucno.core.domain.model.sameName
 import com.cucno.core.domain.model.TextLineRole
 import com.cucno.core.domain.repository.MutationResult
 import com.cucno.feature.face.EnrollmentResult
@@ -58,6 +64,9 @@ import java.io.File
 import java.io.IOException
 import java.io.Serializable
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -108,14 +117,18 @@ data class SplitRow(
 
 data class SplitDraft(
     val title: String = "",
-    val payerName: String = "",
+    /** Whoever paid; [ME_NAME] is the person holding the phone. */
+    val payerName: String = ME_NAME,
     val mode: SplitMode = SplitMode.CUSTOM_ITEMS,
     val rows: List<SplitRow> = listOf(SplitRow()),
     val expectedTotalText: String = "",
     val equalTotalText: String = "",
-    val equalNames: List<String> = emptyList(),
-    val payerIncluded: Boolean = true
-) : Serializable
+    /** Everybody who shares, whoever paid among them if they had some too. */
+    val equalNames: List<String> = emptyList()
+) : Serializable {
+    val names get() = if (mode == SplitMode.EQUAL) equalNames else rows.map { it.personName.trim() }.filter(String::isNotEmpty).distinctBy(String::lowercase)
+    val isBlank get() = rows.all { it.personName.isBlank() && it.amountText.isBlank() } && equalNames.isEmpty() && equalTotalText.isBlank()
+}
 
 data class Heard(val text: String = "", val level: Float = 0f, val finishing: Boolean = false)
 
@@ -158,6 +171,7 @@ class PersonResolver(private val people: List<Person>) {
     private val fresh = mutableMapOf<String, String>()
     fun id(name: String): String {
         val key = name.trim()
+        if (key.equals(ME_NAME, true)) return ME
         return people.firstOrNull { p -> (p.aliases + p.displayName).any { it.trim().equals(key, true) } }?.id
             ?: fresh.getOrPut(key.lowercase()) { "person-" + UUID.randomUUID() }
     }
@@ -171,19 +185,18 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
         SplitMode.EQUAL -> {
             val total = MainUiFormatting.parseVndInput(draft.equalTotalText)
                 ?: return SplitComputationResult.ValidationError("Nhập tổng hóa đơn")
-            val others = draft.equalNames.map(String::trim).filter(String::isNotEmpty)
-                .map { SplitParticipant(resolver.id(it), it) }
-            if (draft.payerIncluded) {
-                splitter.splitEqual(total, listOf(SplitParticipant(resolver.id(payer), payer, isPayer = true)) + others)
-            } else {
-                // splitEqual needs exactly one payer: borrow the flag for remainder order, then make every share collectible.
-                when (val r = splitter.splitEqual(total, others.mapIndexed { i, p -> p.copy(isPayer = i == 0) })) {
-                    is SplitComputationResult.Valid -> {
-                        val lines = r.lines.map { it.copy(isPayer = false) }
-                        SplitComputationResult.Valid(lines, lines, r.grandTotalVnd, r.grandTotalVnd)
-                    }
-                    is SplitComputationResult.ValidationError -> r
+            val sharers = draft.equalNames.map(String::trim).filter(String::isNotEmpty).map { SplitParticipant(resolver.id(it), it) }.distinctBy { it.personId }
+            if (sharers.isEmpty()) return SplitComputationResult.ValidationError("Chia cho ai?")
+            val payerId = resolver.id(payer)
+            // splitEqual needs exactly one payer, also when the payer had nothing: borrow the flag, then set it right.
+            val lead = sharers.indexOfFirst { it.personId == payerId }.coerceAtLeast(0)
+            when (val r = splitter.splitEqual(total, sharers.mapIndexed { i, p -> p.copy(isPayer = i == lead) })) {
+                is SplitComputationResult.Valid -> {
+                    val lines = r.lines.map { it.copy(isPayer = it.personId == payerId) }
+                    val friends = lines.filterNot { it.isPayer }
+                    SplitComputationResult.Valid(lines, friends, r.grandTotalVnd, friends.sumOf { it.amountVnd })
                 }
+                is SplitComputationResult.ValidationError -> r
             }
         }
         SplitMode.CUSTOM_ITEMS -> {
@@ -196,7 +209,7 @@ fun computeSplit(draft: SplitDraft, people: List<Person>, resolver: PersonResolv
             // A total is only worth typing when there is a bill to compare with.
             val expected = MainUiFormatting.parseVndInput(draft.expectedTotalText)
             if (expected == null && draft.expectedTotalText.isNotBlank()) return SplitComputationResult.ValidationError("Tổng chưa đúng")
-            splitter.splitCustom(items, expected, resolver.id(payer))
+            splitter.splitCustom(items, payerPersonId = resolver.id(payer), expectedGrandTotalVnd = expected)
         }
     }
 }
@@ -224,8 +237,12 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** False until the database has answered once, so an empty ledger is not shown as "no orders yet" too early. */
     val loaded: StateFlow<Boolean> =
         repository.observeSessions().map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** The phone's owner first, then everybody saved; empty until the database has answered. */
+    val everyone: StateFlow<List<Person>> =
+        repository.observePeople().map(::withMe).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Everybody but the phone's owner. */
     val people: StateFlow<List<Person>> =
-        repository.observePeople().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        repository.observePeople().map { all -> all.filter { it.id != ME } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val pendingDrafts: StateFlow<List<NotificationDraft>> =
         repository.observePendingNotificationDrafts().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val faceCounts: StateFlow<Map<String, Int>> =
@@ -329,30 +346,59 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         repository.undoPaymentAllocations(payment.sessionId, payment.id, data.revision, action)
     }
 
-    /** [person] null creates a new person, or uses the only saved one with that name. */
-    fun addObligation(data: SessionData, person: Person?, name: String, description: String, amountVnd: Long) {
-        val same = people.value.filter { MainUiFormatting.nameMatches(it, name) }
-        if (person == null && same.size > 1) return notify("Trùng tên, chọn người trong danh sách")
-        val target = person ?: same.singleOrNull()
-        val display = target?.displayName ?: name.trim()
-        if (display.equals(data.summary.session.payerName.trim(), true)) return notify("Người ứng đâu cần trả cho chính mình")
-        mutate("Đã thêm khoản cho $display") { action ->
-            repository.addObligationsToSession(data.summary.session.id, listOf(SplitAllocationLine(
-                target?.id ?: "person-${UUID.randomUUID()}", display, false, description.trim(), amountVnd)), data.revision, action)
+    /** Something somebody paid for, shared equally by [names]. */
+    fun addSpend(data: SessionData, what: String, amountVnd: Long, payerName: String, names: List<String>, onDone: () -> Unit) {
+        val known = everyone.value
+        val resolver = PersonResolver(known)
+        val draft = SplitDraft(payerName = payerName, mode = SplitMode.EQUAL, equalTotalText = amountVnd.toString(), equalNames = names)
+        val result = computeSplit(draft, known, resolver)
+        if (result !is SplitComputationResult.Valid || result.collectibleLines.isEmpty()) return notify("Chọn thêm người chia đã")
+        val title = what.trim().ifEmpty { "Khoản" }
+        val payer = payer(payerName, resolver)
+        val turns = data.summary.group.let { g -> if (g != null) g.payers.size == 1 && g.payers[0] != (payer?.id ?: ME) else payer != null }
+        mutate(if (turns) "Có hơn một người ứng. App tính giùm rồi." else "Đã thêm $title", onDone) { action ->
+            repository.addObligationsToSession(data.summary.session.id, result.lines.map { it.copy(description = title) }, data.revision, action, payer = payer)
         }
     }
+
+    /** Null for the phone's owner. */
+    private fun payer(name: String, resolver: PersonResolver): Person? {
+        val id = resolver.id(name).takeIf { it != ME } ?: return null
+        return everyone.value.firstOrNull { it.id == id } ?: Person(id, name.trim(), createdAtMillis = System.currentTimeMillis())
+    }
+
+    /** The user says this money changed hands. */
+    fun settle(move: Settlement, onDone: () -> Unit = {}) = mutate(if (move.fromId == ME) "Tôi trả rồi" else "Đã trừ nợ ${nameOf(move.fromId)}", onDone) { action ->
+        repository.settle(listOf(move), action)
+    }
+
+    /** Sets off what two people owe each other; only ever on request. */
+    fun setOff(person: Person, both: BothWays) {
+        val left = both.theyOweVnd - both.iOweVnd
+        val rest = when { left > 0 -> "${person.displayName} còn ${MoneyVnd.formatVnd(left)}"; left < 0 -> "Tôi còn ${MoneyVnd.formatVnd(-left)}"; else -> "Hết nợ nhau" }
+        mutate("Đã cấn trừ. $rest") { action -> repository.settle(both.moves, action, netted = true) }
+    }
+
+    fun undoSettlement(payment: Payment, onDone: () -> Unit = {}) = mutate("Đã hoàn tác", onDone) { action -> repository.undoSettlement(payment.id, action) }
+
+    /** Says who sent a payment in an order where only the sum counts, not the dishes. */
+    fun assignSender(data: SessionData, payment: Payment, person: Person, onDone: () -> Unit) = mutate("Đã trừ nợ ${person.displayName}", onDone) { action ->
+        repository.verifyPaymentInScope(payment.sessionId, payment.id, data.revision, action, assignedPersonId = person.id)
+    }
+
+    private fun nameOf(id: String) = everyone.value.firstOrNull { it.id == id }?.displayName.orEmpty()
 
     fun updateObligation(data: SessionData, obligationId: String, description: String, amountVnd: Long) = mutate("Đã sửa khoản") { action ->
         repository.updateObligation(data.summary.session.id, obligationId, description, amountVnd, data.revision, action)
     }
 
-    fun voidObligation(data: SessionData, obligationId: String) = mutate("Đã xóa khoản") { action ->
-        repository.voidObligation(data.summary.session.id, obligationId, data.revision, action)
+    fun voidObligations(data: SessionData, obligationIds: List<String>) = mutate("Đã xóa khoản") { action ->
+        repository.voidObligations(data.summary.session.id, obligationIds, data.revision, action)
     }
 
     fun addAlias(person: Person, alias: String) = launchSafely {
         val name = alias.trim()
-        val owner = people.value.find { MainUiFormatting.nameMatches(it, name) }
+        val owner = everyone.value.find { MainUiFormatting.nameMatches(it, name) }
         when {
             name.isEmpty() -> Unit
             owner != null -> notify("“$name” đã là tên của ${owner.displayName}")
@@ -443,6 +489,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
             val id = checkNotNull(taken.value).id
             payment = taken.value
             val before = checkNotNull(repository.observeSessionSummary(guess.sessionId).first())
+            if (before.group != null) return@mutate repository.verifyPaymentInScope(guess.sessionId, id, taken.newRevision, action, assignedPersonId = guess.candidate.personId)
             val verified = repository.verifyPaymentInScope(guess.sessionId, id, taken.newRevision, "$action-verify")
             if (verified !is MutationResult.Success) return@mutate verified
             repository.confirmAllocations(guess.sessionId, id, guess.candidate.assignments, verified.newRevision, action)
@@ -453,6 +500,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Cash in hand, or money the app never saw: records it and clears the person's debts, oldest first. */
     fun markPaid(data: SessionData, ps: PersonBalanceSummary, amountVnd: Long, onPaid: () -> Unit = {}) = mutate("Đã trừ nợ ${ps.person.displayName}", onPaid) { action ->
         val id = data.summary.session.id
+        if (data.summary.group != null) return@mutate repository.settle(listOf(Settlement(id, ps.person.id, ME, amountVnd)), action)
         val payment = repository.createManualOrPastedPayment(id, amountVnd, senderName = ps.person.displayName, note = "Trả tận tay", verifyInScopeImmediately = true)
         val before = checkNotNull(repository.observeSessionSummary(id).first())
         val open = before.personSummaries.first { it.person.id == ps.person.id }.obligations.filter { it.remainingVnd > 0 }
@@ -506,7 +554,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     // ---------- Create: split ----------
 
     // Unsaved input lives in the saved state: Android may kill the app while the user copies a message elsewhere.
-    private val _split = saved.getMutableStateFlow("split", SplitDraft(payerName = settings.payerName))
+    private val _split = saved.getMutableStateFlow("split", SplitDraft())
     val split: StateFlow<SplitDraft> = _split.asStateFlow()
     private val _createTab = saved.getMutableStateFlow("createTab", 0)
     val createTab: StateFlow<Int> = _createTab.asStateFlow()
@@ -523,19 +571,20 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun saveSplit(onSaved: () -> Unit) {
         if (_busy.value) return
         val draft = _split.value
-        val result = computeSplit(draft, people.value)
+        val resolver = PersonResolver(everyone.value)
+        val result = computeSplit(draft, everyone.value, resolver)
         if (result !is SplitComputationResult.Valid || result.collectibleLines.isEmpty()) {
             notify("Chưa lưu được, xem lại tổng và các dòng")
             return
         }
+        val payer = payer(draft.payerName, resolver)
         _busy.value = true
         launchSafely {
             try {
                 val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { "Đơn " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()) },
-                    draft.payerName.trim(), result.collectibleLines)
+                    payer?.displayName ?: ME_NAME, result.lines, payer = payer)
                 selectSession(session.id)
-                settings.payerName = draft.payerName.trim()
-                _split.value = SplitDraft(payerName = settings.payerName)
+                _split.value = SplitDraft()
                 notify("Đã lưu “${session.title}”")
                 onSaved()
                 learnFaces()
@@ -543,6 +592,19 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
                 _busy.value = false
             }
         }
+    }
+
+    /** Fills the form with an order the group has had before; whoever is not there today is taken out by hand. */
+    fun repeatOrder(sessionId: String) = launchSafely {
+        val session = sessions.value.first { it.id == sessionId }
+        val names = everyone.value.associate { it.id to it.displayName }
+        val items = graph.ledgerDao.items(sessionId).map { it.value }.filterNot { it.isVoided }
+        // A name made up from the date says nothing about today.
+        val title = session.title.takeUnless { Regex("Đơn \\d\\d/\\d\\d").matches(it) }.orEmpty()
+        _split.value = SplitDraft(title, items.firstOrNull()?.payerId?.let(names::get) ?: ME_NAME, SplitMode.CUSTOM_ITEMS,
+            items.map { SplitRow(personName = names[it.personId].orEmpty(), description = it.description, amountText = it.amountVnd.toString(), personId = it.personId) })
+        _createTab.value = TAB_SPLIT
+        notify("Chép rồi. Ai không ăn thì bỏ ra.")
     }
 
     // ---------- Create: paste text ----------
@@ -554,6 +616,38 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     val pasteText: StateFlow<String> = _pasteText.asStateFlow()
     private val _draftLines = saved.getMutableStateFlow<List<ParsedDraftLine>>("draftLines", emptyList())
     val draftLines: StateFlow<List<ParsedDraftLine>> = _draftLines.asStateFlow()
+    private val _draftPayer = saved.getMutableStateFlow<String?>("draftPayer", null)
+    private val _newcomers = saved.getMutableStateFlow<List<String>>("newcomers", emptyList())
+    /** A name in the message nobody goes by yet; the app asks once and remembers the answer. */
+    val askWho: StateFlow<String?> = combine(_draftLines, _draftPayer, everyone, _newcomers, ::nameToAsk)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** [person] null means somebody new. */
+    fun answerWho(name: String, person: Person?) {
+        if (person == null) return _newcomers.update { it + name }
+        if (sameName(_draftPayer.value, name)) _draftPayer.value = person.displayName
+        _draftLines.update { lines -> lines.map {
+            if (it.matchedPersonId == null && it.ambiguousPersonIds.isEmpty() && sameName(it.personName, name)) it.copy(personName = person.displayName, matchedPersonId = person.id) else it
+        } }
+        learn(name, person)
+    }
+
+    /** What the user says about a line; a name they had to put right is remembered for next time. */
+    fun correctLine(line: ParsedDraftLine, person: Person?, typed: String, role: TextLineRole, amountVnd: Long?) {
+        val before = everyone.value.firstOrNull { it.id == line.matchedPersonId }
+        val heard = if (before != null) heardAs(line, before) else line.personName.takeIf { line.ambiguousPersonIds.isEmpty() }
+        editLine(line.id) { MainUiFormatting.editLine(it.copy(amountVnd = amountVnd), person, typed, role) }
+        if (person != null && heard != null && person.id != line.matchedPersonId) learn(heard, person)
+    }
+
+    private fun learn(name: String, person: Person) = launchSafely {
+        val all = everyone.value
+        if (all.any { sameName(it.displayName, name) }) return@launchSafely
+        all.filter { it.id != person.id && it.aliases.any { a -> sameName(a, name) } }
+            .forEach { repository.upsertPerson(it.copy(aliases = it.aliases.filterNot { a -> sameName(a, name) })) }
+        if (person.aliases.none { sameName(it, name) }) repository.upsertPerson(person.copy(aliases = person.aliases + name, createdAtMillis = if (person.createdAtMillis == 0L) System.currentTimeMillis() else person.createdAtMillis))
+        notify("Nhớ rồi: $name là ${person.displayName}")
+    }
 
     fun setPasteText(input: String) {
         // Saved state must stay well under Android's 1 MB limit.
@@ -564,12 +658,15 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         reading = viewModelScope.launch {
             if (text.isNotBlank()) delay(READ_AFTER_MILLIS)
             val read = withContext(Dispatchers.Default) {
-                fun parse(t: String) = parser.parse(t, people.value, _photo.value.participants)
+                // "toi" may just be the evening, so the phone's owner only takes part under the names others call them.
+                val known = everyone.value.mapNotNull { p -> if (p.id != ME) p else p.aliases.firstOrNull()?.let { p.copy(displayName = it) } }
+                fun parse(t: String) = parser.parse(t, known, _photo.value.participants.filterNot { it == ME_NAME })
                 val spoken = hearings.filter { it.text in text }
                 parse(text).let { r -> if (spoken.isEmpty()) r else r.checkedBy(spoken.flatMap { s -> s.otherwise.map { parse(text.replace(s.text, it)) } }) }
             }
             _draftLines.value = read.lines
-            saved["draftPayer"] = read.payerName
+            _draftPayer.value = read.payerName
+            saved["ownShare"] = read.ownShareVnd
         }
     }
 
@@ -581,15 +678,17 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun transferTextToSplit() {
         // Lines of the text before the last key press must not be used.
         reading?.takeIf { it.isActive }?.let { job -> viewModelScope.launch { job.join(); transferTextToSplit() }; return }
-        val known = people.value.associateBy { it.id }
-        val rows = _draftLines.value.filter(MainUiFormatting::isReady).map {
+        val known = everyone.value.associateBy { it.id }
+        val ready = _draftLines.value.filter(MainUiFormatting::isReady).map {
             SplitRow(personName = it.matchedPersonId?.let(known::get)?.displayName ?: it.personName ?: "",
                 description = it.description, amountText = it.amountVnd.toString(), personId = it.matchedPersonId)
         }
-        if (rows.isEmpty()) return notify("Chưa có dòng nào dùng được")
+        if (ready.isEmpty()) return notify("Chưa có dòng nào dùng được")
+        val own = saved.get<Long>("ownShare")?.takeIf { it > 0 }
+        val rows = ready + listOfNotNull(own?.let { SplitRow(personName = ME_NAME, description = "Khoản nợ", amountText = it.toString(), personId = ME) })
         // A bill total in the message that agrees with the lines has already done the checking.
         val checked = _draftLines.value.any { it.role == TextLineRole.BILL_TOTAL && !it.needsReview } && _draftLines.value.none { it.role != TextLineRole.PAYMENT_CLAIM && it.needsReview }
-        val payer = saved.get<String>("draftPayer")
+        val payer = _draftPayer.value?.let { name -> known.values.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.displayName ?: name }
         _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, payerName = payer ?: it.payerName,
             expectedTotalText = if (checked) rows.sumOf { r -> r.amountText.toLong() }.toString() else "") }
         _createTab.value = TAB_SPLIT
@@ -660,7 +759,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
                 val draft = graph.billReader.readBill(uri, people.value)
                 if (draft.items.isEmpty()) _billError.value = "Không đọc được món nào. Chụp thẳng, đủ sáng, rõ cột giá."
                 else {
-                    val payer = _split.value.payerName.trim().ifEmpty { WRITER }
+                    val payer = _split.value.payerName.trim().ifEmpty { ME_NAME }
                     _bill.value = BillState.of(draft, payer, _photo.value.participants)
                     _billBrush.value = _bill.value?.eaters?.firstOrNull { it != payer } ?: payer
                 }
@@ -701,10 +800,9 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         } catch (_: ArithmeticException) {
             return notify("Số tiền lớn quá")
         }
-        val payer = _split.value.payerName.trim().ifEmpty { WRITER }
         val rows = lines.map { SplitRow(personName = it.displayName, description = it.description, amountText = it.amountVnd.toString()) }
-        _split.update { it.copy(title = it.title.ifBlank { s.bill.title.orEmpty() }, payerName = payer, mode = SplitMode.CUSTOM_ITEMS, rows = rows,
-            expectedTotalText = s.due(lines, payer).toString()) }
+        _split.update { it.copy(title = it.title.ifBlank { s.bill.title.orEmpty() }, mode = SplitMode.CUSTOM_ITEMS, rows = rows,
+            expectedTotalText = s.whole(lines).toString()) }
         clearBill()
         _createTab.value = TAB_SPLIT
     }
@@ -802,8 +900,36 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun transferPhotoToSplit() {
         val names = _photo.value.participants
         if (names.isEmpty()) return notify("Chưa chọn ai")
-        _split.update { it.copy(mode = SplitMode.EQUAL, equalNames = names.filterNot { n -> n.equals(it.payerName.trim(), true) }) }
+        // Whoever holds the camera ate too.
+        _split.update { it.copy(mode = SplitMode.EQUAL, equalNames = (listOf(ME_NAME) + names).distinctBy(String::lowercase)) }
         _createTab.value = TAB_SPLIT
+    }
+
+    /** The newest order that can be had again, as long as nothing has been entered for a new one. */
+    val again: StateFlow<LastOrder?> = combine(orders, combine(_split, _pasteText, _bill, _photo) { split, text, bill, photo ->
+        split.isBlank && text.isBlank() && bill == null && photo.image == null && !photo.loading && photo.participants.isEmpty()
+    }) { orders, blank ->
+        orders.firstOrNull { it.canRepeat() }?.takeIf { blank }?.let { o ->
+            LastOrder(o.session, o.group?.people ?: o.personSummaries.map { it.person }, againHeading(o.session.createdAtMillis, System.currentTimeMillis()))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setSplitMode(mode: SplitMode) = updateSplit { d ->
+        d.copy(mode = mode, equalNames = if (mode == SplitMode.EQUAL && d.equalNames.isEmpty()) (listOf(ME_NAME) + d.names).distinctBy(String::lowercase) else d.equalNames)
+    }
+
+    // ---------- The month ----------
+
+    /** Last month, for as long as its picture is worth offering: the first days of the new one, until it has been looked at. */
+    val monthToShow: StateFlow<YearMonth?> = sessions.map {
+        val today = LocalDate.now()
+        val month = YearMonth.from(today).minusMonths(1)
+        month.takeIf { today.dayOfMonth <= 10 && settings.recapSeen != "$it" && (recap(it)?.orders ?: 0) >= 2 }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    suspend fun recap(month: YearMonth): MonthRecap? {
+        fun start(m: YearMonth) = m.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return repository.monthRecap(start(month), start(month.plusMonths(1)))
     }
 
     // ---------- Face profiles ----------
@@ -883,8 +1009,6 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         const val TAB_TEXT = 2
         const val TAB_SPLIT = 3
         const val EVERYBODY = "Cả nhóm"
-        /** Stands in for the person holding the phone until they have typed their name. */
-        const val WRITER = "Tôi"
         private const val MAX_BACKUP_CHARS = 20_000_000
         private const val DEMO_SESSION = "S1"
         private val DEMO_PEOPLE = setOf("P01", "P02", "P03", "P04")

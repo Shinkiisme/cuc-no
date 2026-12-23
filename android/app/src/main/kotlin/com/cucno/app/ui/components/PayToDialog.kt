@@ -15,14 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cucno.app.ui.theme.ChiliInk
 import com.cucno.core.domain.model.Banks
+import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.PayTo
 import com.cucno.core.domain.model.accountNumber
 import com.cucno.core.domain.model.foldName
 
-/** Where [payer] wants the money; asks for the name too when nobody has been named yet. */
+/** Where [payer] wants the money. */
 @Composable
-fun PayToDialog(payer: String, existing: PayTo?, onDismiss: () -> Unit, onSave: (payer: String, to: PayTo?) -> Unit) {
-    var name by remember { mutableStateOf(payer) }
+fun PayToDialog(payer: String, existing: PayTo?, onDismiss: () -> Unit, onSave: (to: PayTo?) -> Unit) {
     var bank by remember { mutableStateOf(existing?.bank) }
     var search by remember { mutableStateOf("") }
     var account by remember { mutableStateOf(existing?.account.orEmpty()) }
@@ -32,21 +32,20 @@ fun PayToDialog(payer: String, existing: PayTo?, onDismiss: () -> Unit, onSave: 
     val shown = (listOfNotNull(bank) + Banks.filter { foldName(search) in foldName(it.name) }.take(8)).distinct()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (payer.isBlank()) "Gửi tiền về đâu?" else "Gửi tiền cho $payer ở đâu?") },
+        title = { Text(if (payer == ME_NAME) "Gửi tiền cho tôi ở đâu?" else "Gửi tiền cho $payer ở đâu?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (payer.isBlank()) Field(name, { name = it }, "Tên bạn trong app", Modifier.fillMaxWidth())
                 Wrap { shown.forEach { b -> ChoiceChip(b.name, selected = b == bank) { bank = b } } }
                 Field(search, { search = it }, "Tìm ngân hàng khác", Modifier.fillMaxWidth())
                 Field(account, { account = it }, "Số tài khoản", Modifier.fillMaxWidth(),
                     support = if (account.isNotBlank() && number == null) "Số này chưa đúng" else null)
                 Field(owner, { owner = it }, "Tên chủ tài khoản", Modifier.fillMaxWidth())
-                if (existing != null) TextButton(onClick = { onDismiss(); onSave(payer, null) }) { Text("Bỏ tài khoản này", color = ChiliInk) }
+                if (existing != null) TextButton(onClick = { onDismiss(); onSave(null) }) { Text("Bỏ tài khoản này", color = ChiliInk) }
             }
         },
         confirmButton = {
-            Button(onClick = { onDismiss(); onSave(name, PayTo(bank!!, number!!, foldName(owner).uppercase())) },
-                enabled = bank != null && number != null && name.isNotBlank()) { Text("Lưu") }
+            Button(onClick = { onDismiss(); onSave(PayTo(bank!!, number!!, foldName(owner).uppercase())) },
+                enabled = bank != null && number != null) { Text("Lưu") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } }
     )

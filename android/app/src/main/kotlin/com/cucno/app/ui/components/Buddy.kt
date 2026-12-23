@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.theme.FaceInk
 import com.cucno.app.ui.theme.Night
@@ -214,8 +213,7 @@ fun lookOf(id: String?, name: String?): Int? {
 @Composable
 fun looksFor(names: List<String>): List<Int> {
     val taken = LocalLooks.current.values.toMutableList()
-    // Whoever fronted the money is not saved as somebody who owes, so they must not use up a look the others will get.
-    return names.map { name -> lookOf(null, name) ?: if (name == CucNoViewModel.WRITER) Queue.last() else freeLook(taken).also(taken::add) }
+    return names.map { name -> lookOf(null, name) ?: freeLook(taken).also(taken::add) }
 }
 
 @Composable

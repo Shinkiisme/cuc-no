@@ -1,5 +1,6 @@
 package com.cucno.app.ui.components
 
+import com.cucno.core.domain.model.ME
 import kotlin.random.Random
 
 /** How a mouth is drawn. None of them ever smiles at anything in particular. */
@@ -82,6 +83,8 @@ val Forms = listOf(
 
 fun formOf(look: Int): Form = Forms[look % Forms.size]
 
+private const val Cat = 12
+
 /** The order looks are handed out in: food and animals take turns. */
 internal val Queue = listOf(9, 2, 14, 0, 12, 7, 10, 1, 11, 3, 13, 5, 16, 8, 15, 6, 4)
 
@@ -97,6 +100,8 @@ fun freeLook(taken: Collection<Int>): Int {
 /** Everybody in [ids], in the order they were added, with the look they already have or a free one. */
 fun dress(ids: List<String>, saved: Map<String, Int>): Map<String, Int> {
     val looks = ids.mapNotNull { id -> saved[id]?.takeIf { it >= 0 }?.let { id to it } }.toMap(LinkedHashMap())
+    // The phone's owner is the cat, unless somebody else already is.
+    if (ME in ids && ME !in looks && Cat !in looks.values) looks[ME] = Cat
     for (id in ids) if (id !in looks) looks[id] = freeLook(looks.values)
     return looks
 }

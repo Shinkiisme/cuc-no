@@ -44,10 +44,10 @@ class BillStateTest {
     }
 
     @Test fun aBillThatDoesNotAddUpStillDoesNotAfterTheMove() {
-        fun due(stated: Long?) = BillState.of(bill.copy(statedTotalVnd = stated), "Tôi", listOf("Huy")).let { s -> s.toggle("tea", listOf("Huy")).let { it.due(it.lines(), "Tôi") } }
-        val huy = due(null)
-        assertEquals(huy, due(84_001L))
-        assertEquals(huy + 25_000L, due(84_001L + 25_000L))
+        fun whole(stated: Long?) = BillState.of(bill.copy(statedTotalVnd = stated), "Tôi", listOf("Huy")).let { s -> s.toggle("tea", listOf("Huy")).let { it.whole(it.lines()) } }
+        val all = whole(null)
+        assertEquals(all, whole(84_001L))
+        assertEquals(all + 25_000L, whole(84_001L + 25_000L))
     }
 
     @Test fun survivesTheAppBeingClosedByAndroid() {

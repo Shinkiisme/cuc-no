@@ -82,6 +82,7 @@ import com.cucno.app.ui.theme.SunInk
 import com.cucno.app.ui.theme.TabularNumbers
 import com.cucno.core.domain.model.BillCharge
 import com.cucno.core.domain.model.BillItem
+import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
 import java.util.UUID
 
@@ -120,7 +121,7 @@ fun BillTab(vm: CucNoViewModel) {
         return
     }
 
-    MutedText(if (brush == null) "Chọn người ở dưới, rồi chạm món họ ăn. Ăn chung cũng được." else "Chạm món ${when (brush) { CucNoViewModel.WRITER -> "bạn"; CucNoViewModel.EVERYBODY -> "cả nhóm"; else -> brush }} ăn.", Modifier.padding(horizontal = 4.dp))
+    MutedText(if (brush == null) "Chọn người ở dưới, rồi chạm món họ ăn. Ăn chung cũng được." else "Chạm món ${when (brush) { ME_NAME -> "bạn"; CucNoViewModel.EVERYBODY -> "cả nhóm"; else -> brush }} ăn.", Modifier.padding(horizontal = 4.dp))
     val looks = s.eaters.zip(looksFor(s.eaters)).toMap()
     ListCard(s.bill.items, dividerInset = 4.dp) { item ->
         ItemRow(item, s.owners[item.id].orEmpty().mapNotNull { n -> looks[n]?.let { n to it } }, onEdit = { editing = item }) { vm.giveItem(item.id) }
@@ -203,7 +204,7 @@ fun BillFooter(vm: CucNoViewModel) {
     val s = vm.bill.collectAsStateWithLifecycle().value ?: return
     val people by vm.people.collectAsStateWithLifecycle()
     val brush by vm.billBrush.collectAsStateWithLifecycle()
-    val payer = vm.split.collectAsStateWithLifecycle().value.payerName.trim().ifEmpty { CucNoViewModel.WRITER }
+    val payer = vm.split.collectAsStateWithLifecycle().value.payerName.trim().ifEmpty { ME_NAME }
     var adding by remember { mutableStateOf(false) }
     // A discount bigger than the bill has no shares; moving on says so.
     val shares = remember(s) { runCatching(s::lines).getOrDefault(emptyList()).groupBy { it.personId }.mapValues { (_, l) -> MoneyVnd.safeSumVnd(l.map { it.amountVnd }) } }

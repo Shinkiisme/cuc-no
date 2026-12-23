@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.role
 import com.cucno.core.domain.model.Allocation
 import com.cucno.core.domain.model.AllocationAssignment
 import com.cucno.core.domain.model.AllocationStatus
+import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.NormalizedRect
 import com.cucno.core.domain.model.NotificationDraft
@@ -20,6 +21,7 @@ import com.cucno.core.domain.model.TextLineRole
 import com.cucno.core.domain.model.foldName
 import com.cucno.core.domain.model.maybeSameName
 import com.cucno.core.domain.model.sameName
+import com.cucno.core.domain.model.toId
 import kotlin.math.abs
 
 enum class Tone { Positive, Pending, Danger, Neutral }
@@ -78,7 +80,7 @@ object MainUiFormatting {
         val time = draft.occurredAtMillis ?: draft.receivedAtMillis
         val possible = payments.filter {
             it.amountVnd == draft.amountVnd && it.verificationStatus != PaymentVerificationStatus.DUPLICATE_MERGED &&
-                it.verificationStatus != PaymentVerificationStatus.REVERSED && same(it.bankPackage, draft.bankPackage) &&
+                it.verificationStatus != PaymentVerificationStatus.REVERSED && it.toId == ME && it.assignedPersonId != ME && same(it.bankPackage, draft.bankPackage) &&
                 same(it.accountMask, draft.accountMask) && same(it.txnCode, draft.txnCode)
         }
         return possible.firstOrNull { !draft.txnCode.isNullOrBlank() && !it.txnCode.isNullOrBlank() }

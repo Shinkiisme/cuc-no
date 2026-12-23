@@ -8,6 +8,7 @@ import com.cucno.core.domain.model.AllocationStatus
 import com.cucno.core.domain.model.CollectionSession
 import com.cucno.core.domain.model.DedupStatus
 import com.cucno.core.domain.model.DraftStatus
+import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.NormalizedRect
 import com.cucno.core.domain.model.NotificationDraft
 import com.cucno.core.domain.model.Obligation
@@ -128,21 +129,25 @@ class MainUiFormattingTest {
             ReconcileInputs.fillAssignments(rows, 70_000))
     }
 
-    @Test fun equalSplitWithPayerIncluded() {
-        val draft = SplitDraft(payerName = "Phúc", mode = SplitMode.EQUAL, equalTotalText = "100000", equalNames = listOf("Minh", "Vy"))
+    @Test fun equalSplitCountsThePayerOnlyWhenTheyShare() {
+        val draft = SplitDraft(mode = SplitMode.EQUAL, equalTotalText = "100000", equalNames = listOf("Tôi", "Minh", "Vy"))
         val r = computeSplit(draft, people) as SplitComputationResult.Valid
         assertEquals(listOf(33_334L, 33_333L, 33_333L), r.lines.map { it.amountVnd })
         assertEquals(66_666L, r.collectibleTotalVnd)
-        val excluded = computeSplit(draft.copy(payerIncluded = false), people) as SplitComputationResult.Valid
-        assertEquals(100_000L, excluded.collectibleTotalVnd)
-        assertEquals(listOf("P01", "P04"), excluded.collectibleLines.map { it.personId })
+        val away = computeSplit(draft.copy(equalNames = listOf("Minh", "Vy")), people) as SplitComputationResult.Valid
+        assertEquals(100_000L, away.collectibleTotalVnd)
+        assertEquals(listOf("P01", "P04"), away.collectibleLines.map { it.personId })
+        // Somebody else paid: my share is one of the debts, theirs is not.
+        val minhPaid = computeSplit(draft.copy(payerName = "Minh"), people) as SplitComputationResult.Valid
+        assertEquals(listOf(ME, "P04"), minhPaid.collectibleLines.map { it.personId })
+        assertTrue(computeSplit(draft.copy(equalNames = emptyList()), people) is SplitComputationResult.ValidationError)
     }
 
-    @Test fun customSplitReportsDiff() {
-        val draft = SplitDraft(payerName = "Phúc", rows = listOf(SplitRow(personName = "Minh", amountText = "45000"), SplitRow(personName = "Vy", amountText = "40000")),
-            expectedTotalText = "90000")
-        val r = computeSplit(draft, people) as SplitComputationResult.ValidationError
-        assertEquals(-5_000L, r.diffVnd)
+    @Test fun customSplitComparesWithTheWholeBill() {
+        val draft = SplitDraft(rows = listOf(SplitRow(personName = "Tôi", amountText = "5000"), SplitRow(personName = "Minh", amountText = "45000"), SplitRow(personName = "Vy", amountText = "40000")),
+            expectedTotalText = "95000")
+        assertEquals(-5_000L, (computeSplit(draft, people) as SplitComputationResult.ValidationError).diffVnd)
+        assertEquals(85_000L, (computeSplit(draft.copy(expectedTotalText = "90000"), people) as SplitComputationResult.Valid).collectibleTotalVnd)
     }
 
     @Test fun parseVndInputAndFitGeometry() {
@@ -174,7 +179,7 @@ class MainUiFormattingTest {
         assertTrue(MainUiFormatting.isReady(line))
         assertTrue(listOf(line.copy(needsReview = true), line.copy(ambiguousPersonIds = listOf("P01", "P09")), line.copy(amountVnd = null))
             .none(MainUiFormatting::isReady))
-        val draft = SplitDraft(payerName = "Phúc", rows = listOf(SplitRow(personName = "Minh", amountText = "45000", personId = "P09")), expectedTotalText = "45000")
+        val draft = SplitDraft(rows = listOf(SplitRow(personName = "Minh", amountText = "45000", personId = "P09")), expectedTotalText = "45000")
         val r = computeSplit(draft, people) as SplitComputationResult.Valid
         assertEquals("P09", r.collectibleLines.single().personId)
         assertTrue(computeSplit(draft.copy(expectedTotalText = ""), people) is SplitComputationResult.Valid)

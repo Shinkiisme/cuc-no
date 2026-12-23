@@ -56,6 +56,7 @@ import com.cucno.app.ui.incoming.listenerStatus
 import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.theme.Ink
 import com.cucno.core.domain.model.ListenerConnectionState
+import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.PayTo
 import com.cucno.feature.notification.ListenerHealthMonitor
 import java.text.SimpleDateFormat
@@ -98,9 +99,9 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
             if (accounts.isNotEmpty()) ListCard(accounts, dividerInset = 4.dp) { (name, to) ->
                 ListRow(name, meta = "${to.bank.name} · ${to.account}", onClick = { account = name to to })
             }
-            if (vm.settings.payTo(vm.settings.payerName) == null) AppCard {
+            if (vm.settings.payTo(ME_NAME) == null) AppCard {
                 MutedText("Có số tài khoản thì lời nhắc kèm mã QR.\nQuét là xong, khỏi gõ.")
-                FilledTonalButton(onClick = { account = vm.settings.payerName to null }, modifier = Modifier.cta()) { Text("Thêm tài khoản") }
+                FilledTonalButton(onClick = { account = ME_NAME to null }, modifier = Modifier.cta()) { Text("Thêm tài khoản") }
             }
         }
         item { SectionHeader("Thông báo ngân hàng") }
@@ -162,11 +163,7 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
             }
         }
     }
-    account?.let { (name, to) -> PayToDialog(name, to, { account = null }) { payer, new ->
-        vm.settings.savePayTo(payer, new)
-        // The first account named here is the user's own.
-        if (vm.settings.payerName.isBlank()) vm.settings.payerName = payer.trim()
-    } }
+    account?.let { (name, to) -> PayToDialog(name, to, { account = null }) { new -> vm.settings.savePayTo(name, new) } }
     restoring?.let { uri ->
         ConfirmDialog("Thay cả sổ đang có?", "Mọi đơn trên máy sẽ bị thay bằng file này.",
             "Thay sổ", { restoring = null }) { vm.restoreBackup(uri) }

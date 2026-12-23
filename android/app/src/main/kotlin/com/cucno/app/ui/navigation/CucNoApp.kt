@@ -71,6 +71,8 @@ import com.cucno.app.ui.components.watched
 import com.cucno.app.ui.create.CreateSessionScreen
 import com.cucno.app.ui.incoming.IncomingPaymentsScreen
 import com.cucno.app.ui.ledger.LedgerHomeScreen
+import com.cucno.app.ui.ledger.SpendScreen
+import com.cucno.app.ui.month.MonthScreen
 import com.cucno.app.ui.person.PersonDetailScreen
 import com.cucno.app.ui.reconcile.ReconcileScreen
 import com.cucno.app.ui.settings.SettingsScreen
@@ -81,6 +83,7 @@ import com.cucno.app.ui.theme.Hairline
 import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.Muted
 import com.cucno.app.ui.theme.Table
+import java.time.YearMonth
 
 private const val CreateRoute = "create"
 
@@ -97,6 +100,8 @@ private val Tabs = listOf(
 class AppNavigator(private val nav: NavHostController) {
     fun reconcile(sessionId: String, paymentId: String) = nav.navigate("reconcile/$sessionId/$paymentId")
     fun person(sessionId: String, personId: String) = nav.navigate("person/$sessionId/$personId")
+    fun spend(sessionId: String) = nav.navigate("spend/$sessionId")
+    fun month(month: YearMonth) = nav.navigate("month/$month")
     fun tab(route: String) = nav.navigate(route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -124,7 +129,7 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: 
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val topLevel = Tabs.any { it.route == route }
-    val people by vm.people.collectAsStateWithLifecycle()
+    val people by vm.everyone.collectAsStateWithLifecycle()
     val drafts by vm.pendingDrafts.collectAsStateWithLifecycle()
     val paid by vm.paid.collectAsStateWithLifecycle()
     // Whoever is new gets dressed once and keeps that look until the user changes it.
@@ -147,6 +152,8 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: 
                 composable("reconcile/{sessionId}/{paymentId}") { e ->
                     ReconcileScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("paymentId").orEmpty(), navigator)
                 }
+                composable("spend/{sessionId}") { e -> SpendScreen(vm, e.arguments?.getString("sessionId").orEmpty(), navigator) }
+                composable("month/{month}") { e -> MonthScreen(vm, YearMonth.parse(e.arguments?.getString("month")), navigator) }
                 composable("person/{sessionId}/{personId}") { e ->
                     PersonDetailScreen(vm, e.arguments?.getString("sessionId").orEmpty(), e.arguments?.getString("personId").orEmpty(), navigator)
                 }

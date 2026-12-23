@@ -1,0 +1,95 @@
+package com.cucno.app.ui
+
+import com.cucno.core.domain.model.CollectionSession
+import com.cucno.core.domain.model.GroupLedger
+import com.cucno.core.domain.model.ME
+import com.cucno.core.domain.model.ME_NAME
+import com.cucno.core.domain.model.MoneyVnd
+import com.cucno.core.domain.model.ParsedDraftLine
+import com.cucno.core.domain.model.PayTo
+import com.cucno.core.domain.model.Person
+import com.cucno.core.domain.model.SessionLedgerSummary
+import com.cucno.core.domain.model.Settlement
+import com.cucno.core.domain.model.TextLineRole
+import com.cucno.core.domain.model.foldName
+import com.cucno.core.domain.model.sameName
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+/** What I still have to send to others in this order. */
+fun GroupLedger.iOweVnd() = transfers.filter { it.fromId == ME }.sumOf { it.amountVnd }
+
+/** The order in a list: what is left to collect, what I have to pay, or done. */
+fun orderStatus(s: SessionLedgerSummary): String {
+    val mine = s.group?.iOweVnd() ?: 0
+    return when {
+        s.groupRemainingVnd > 0 -> "Còn ${MoneyVnd.formatVnd(s.groupRemainingVnd)}"
+        mine > 0 -> "Tôi trả ${MoneyVnd.formatVnd(mine)}"
+        else -> "Xong"
+    }
+}
+
+/** What one person and I owe each other in different orders. [moves] sets off as much as possible, oldest orders first. */
+data class BothWays(val theyOweVnd: Long, val iOweVnd: Long, val iOweIn: List<String>, val moves: List<Settlement>) {
+    val nettedVnd get() = minOf(theyOweVnd, iOweVnd)
+}
+
+/** Null unless both sides owe something. Orders with money of unclear origin stay out of it, as with reminders. */
+fun bothWays(orders: List<SessionLedgerSummary>, personId: String): BothWays? {
+    val old = orders.sortedBy { it.session.createdAtMillis }
+    val theirs = old.mapNotNull { o -> o.personSummaries.firstOrNull { it.person.id == personId && it.canRemindIndividually }?.let { Settlement(o.session.id, personId, ME, it.remainingVnd) } }
+    val mine = old.mapNotNull { o -> o.group?.transfers?.firstOrNull { it.fromId == ME && it.toId == personId }?.let { o.session.title to Settlement(o.session.id, ME, personId, it.amountVnd) } }
+    if (theirs.isEmpty() || mine.isEmpty()) return null
+    val (they, me) = theirs.sumOf { it.amountVnd } to mine.sumOf { it.second.amountVnd }
+    fun upTo(all: List<Settlement>): List<Settlement> {
+        var left = minOf(they, me)
+        return all.mapNotNull { m -> minOf(left, m.amountVnd).takeIf { it > 0 }?.let { left -= it; m.copy(amountVnd = it) } }
+    }
+    return BothWays(they, me, mine.map { it.first }, upTo(theirs) + upTo(mine.map { it.second }))
+}
+
+/** One message for the group chat when several people paid: who sends whom how much. */
+fun transferMessage(summary: SessionLedgerSummary, payTo: PayTo?): String? {
+    val group = summary.group?.takeIf { it.transfers.isNotEmpty() } ?: return null
+    return buildString {
+        appendLine("“${summary.session.title}”, ai chuyển cho ai:")
+        group.transfers.forEach { appendLine("• ${group.name(it.fromId)} chuyển ${if (it.toId == ME) "tôi" else group.name(it.toId)} ${MoneyVnd.formatVnd(it.amountVnd)}") }
+        if (payTo != null && group.transfers.any { it.toId == ME }) appendLine("Tôi: ${payTo.bank.name} ${payTo.account} ${payTo.owner}".trimEnd())
+        append("Vậy là hết nợ.")
+    }
+}
+
+/** An order that can be had again: "Như hôm qua". */
+data class LastOrder(val session: CollectionSession, val people: List<Person>, val heading: String)
+
+fun againHeading(orderMillis: Long, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun day(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+    return when (ChronoUnit.DAYS.between(day(orderMillis), day(nowMillis))) { 0L -> "Như lúc nãy"; 1L -> "Như hôm qua"; else -> "Như lần trước" }
+}
+
+/** Orders in which only one person paid; which dish belongs to which payer would be a question again otherwise. */
+fun SessionLedgerSummary.canRepeat() = group == null || group!!.payers.size == 1
+
+/** What the message calls somebody the user knows under another name: "Béo" for Vy. */
+fun heardAs(line: ParsedDraftLine, person: Person): String? {
+    val said = " " + foldName(line.rawClause.replace(Regex("[^\\p{L}\\p{N}\\p{M}]+"), " ")) + " "
+    fun has(name: String) = foldName(name).let { it.isNotEmpty() && " $it " in said }
+    return if (has(person.displayName)) null else person.aliases.firstOrNull(::has)
+}
+
+/**
+ * The name in a message to ask about ("“Béo” là ai?"), or null. A stranger who paid is always asked about, because everything hangs on it.
+ * Others only when they are no more than the people already known: in a message full of strangers they are simply new.
+ */
+fun nameToAsk(lines: List<ParsedDraftLine>, payer: String?, everyone: List<Person>, newcomers: List<String>): String? {
+    fun strange(name: String?) = !name.isNullOrBlank() && newcomers.none { sameName(it, name) } && everyone.none { MainUiFormatting.nameMatches(it, name) }
+    if (strange(payer)) return payer
+    val named = lines.filter { it.role != TextLineRole.BILL_TOTAL && it.ambiguousPersonIds.isEmpty() }
+    val strangers = named.filter { it.matchedPersonId == null && strange(it.personName) }.mapNotNull { it.personName }.distinctBy(::foldName)
+    return strangers.firstOrNull()?.takeIf { strangers.size <= named.mapNotNull { it.matchedPersonId }.distinct().size }
+}
+
+/** The phone's owner first, so they are always there to be picked. */
+fun withMe(people: List<Person>): List<Person> = listOf(people.firstOrNull { it.id == ME } ?: Person(ME, ME_NAME, createdAtMillis = 0)) + people.filter { it.id != ME }

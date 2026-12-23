@@ -243,7 +243,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
         }
     }
     if (paying && ps != null) PaidDialog(ps.person.displayName, ps.remainingVnd, { paying = false }) { amount -> data?.let { vm.markPaid(it, ps, amount) } }
-    if (addingAccount) PayToDialog(payer, null, { addingAccount = false }) { name, to -> vm.settings.savePayTo(name, to) }
+    if (addingAccount) PayToDialog(payer, null, { addingAccount = false }) { vm.settings.savePayTo(payer, it) }
     if (renaming && person != null) NameDialog("Đổi tên", "Tên", person.displayName, { renaming = false }) { vm.renamePerson(person, it) }
     if (deleting && person != null) ConfirmDialog("Xóa ${person.displayName}?", "Tên ngân hàng và mẫu mặt đã nhớ cũng mất.",
         "Xóa", { deleting = false }) { vm.deletePerson(person) { nav.back() } }
@@ -256,7 +256,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
     }
     voiding?.let { item ->
         ConfirmDialog("Xóa khoản này?", "${item.description} ${MoneyVnd.formatVnd(item.amountVnd)} sẽ bị bỏ khỏi đơn.",
-            "Xóa khoản", { voiding = null }) { d?.let { vm.voidObligation(it, item.id) } }
+            "Xóa khoản", { voiding = null }) { d?.let { vm.voidObligations(it, listOf(item.id)) } }
     }
     if (confirmDelete) ConfirmDialog("Xóa mẫu mặt?",
         "App sẽ quên mặt ${person?.displayName ?: "người này"}. Nợ vẫn còn nguyên.",

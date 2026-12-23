@@ -122,7 +122,6 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val orders by vm.orders.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val current = data
@@ -131,10 +130,6 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     if (deleting && session != null) ConfirmDialog("Xóa đơn này?",
         "Nợ và tiền về trong “${session.title}” sẽ mất hẳn.",
         "Xóa đơn", { deleting = false }) { vm.deleteSession(session) }
-    if (adding && current != null) ObligationDialog(null, people, onDismiss = { adding = false }) { person, name, description, amount ->
-        adding = false
-        vm.addObligation(current, person, name, description, amount)
-    }
 
     val crowd = rememberCrowd(session?.id)
     // Another order starts at its top, and its people walk in.
@@ -174,7 +169,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 }, crowd,
                 when { first != null -> "Của ai?"; most != null -> "Nhắc ${most.person.displayName}"; else -> null },
                 onAction = { if (first != null) nav.reconcile(first.sessionId, first.id) else if (most != null) nav.person(d.summary.session.id, most.person.id) },
-                onAdd = { adding = true }
+                onAdd = { nav.spend(d.summary.session.id) }
             )
         }
         items(waiting.drop(1), key = { "u-" + it.id }) { p ->

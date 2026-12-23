@@ -83,6 +83,7 @@ import com.cucno.app.ui.components.EggSwitch
 import com.cucno.app.ui.components.Field
 import com.cucno.app.ui.components.FilledTonalButton
 import com.cucno.app.ui.components.LabeledAmount
+import com.cucno.app.ui.components.Lumps
 import com.cucno.app.ui.components.Lineup
 import com.cucno.app.ui.components.ListCard
 import com.cucno.app.ui.components.ListRow
@@ -531,13 +532,7 @@ private fun SplitTab(vm: CucNoViewModel) {
     } else {
         AppCard {
             MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
-            Row(Modifier.fillMaxWidth().toggleable(draft.payerIncluded, role = Role.Switch) { v -> vm.updateSplit { it.copy(payerIncluded = v) } }.heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Tính cả ${draft.payerName.ifBlank { "người ứng" }}", style = MaterialTheme.typography.bodyMedium,
-                    color = Ink, modifier = Modifier.weight(1f))
-                EggSwitch(draft.payerIncluded)
-            }
-            if (draft.equalNames.isNotEmpty()) Wrap { draft.equalNames.forEach { name -> RemovableChip(name) { vm.updateSplit { it.copy(equalNames = it.equalNames - name) } } } }
+            Lumps(draft.equalNames, { true }, many = true) { name -> vm.updateSplit { it.copy(equalNames = it.equalNames - name) } }
         }
         val result = remember(draft, people) { computeSplit(draft, people) }
         if (result is SplitComputationResult.Valid) AppCard {

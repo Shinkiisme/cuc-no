@@ -29,10 +29,12 @@ import kotlinx.coroutines.launch
 class AppSettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("cucno_app_settings", Context.MODE_PRIVATE)
 
-    /** Who paid last time; almost always the phone's owner, so it prefills the next order. */
-    var payerName: String
-        get() = prefs.getString("payer_name", "").orEmpty()
-        set(value) = prefs.edit().putString("payer_name", value).apply()
+    private val recapState = mutableStateOf(prefs.getString("recap_seen", null))
+
+    /** The last month whose picture has been looked at, as "2026-11"; it is offered only once. */
+    var recapSeen: String?
+        get() = recapState.value
+        set(value) { recapState.value = value; prefs.edit().putString("recap_seen", value).apply() }
 
     private val darkState = mutableStateOf(if (prefs.contains("dark")) prefs.getBoolean("dark", false) else null)
 
