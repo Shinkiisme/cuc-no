@@ -28,6 +28,7 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.opencv) // Already packed for faces; here it runs the Vietnamese recogniser.
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.coroutines.android)
 

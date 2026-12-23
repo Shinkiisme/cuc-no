@@ -31,9 +31,12 @@ import kotlinx.coroutines.withContext
 
 class BillPhotoReader(context: Context) {
     private val resolver = context.applicationContext.contentResolver
+    private val accents = AccentReader(context)
 
     /** Boxes are in pixels of the straightened, possibly scaled-down picture. Throws when the photo cannot be read. */
-    suspend fun read(uri: Uri): List<OcrLine> = withPicture(uri) { bitmap, recognizer -> level(recognize(recognizer, bitmap)) }
+    suspend fun read(uri: Uri): List<OcrLine> = withPicture(uri) { bitmap, recognizer ->
+        level(accented(bitmap, recognize(recognizer, bitmap)))
+    }
 
     /**
      * Reads the bill, and when what was read does not add up to the printed total, reads it once more
@@ -42,21 +45,39 @@ class BillPhotoReader(context: Context) {
     suspend fun readBill(uri: Uri, people: List<Person>): BillDraft = withPicture(uri) { bitmap, recognizer ->
         val lines = recognize(recognizer, bitmap)
         val first = BillParser.parse(level(lines), people)
-        if (first.addsUp() || lines.isEmpty()) return@withPicture first
-        ensureActive()
-        val closer = try {
-            closer(bitmap, lines)
-        } catch (_: OutOfMemoryError) {
-            return@withPicture first
-        }
+        var closer: Bitmap? = null
         try {
-            val second = BillParser.parse(level(recognize(recognizer, closer)), people)
-            // The first reading wins a tie.
-            maxOf(first, second, compareBy<BillDraft>({ it.addsUp() }, { it.statedTotalVnd != null }, { it.items.size })
-                .thenByDescending { draft -> draft.items.count { it.reviewReason != null } })
+            var best = Triple(first, bitmap, lines)
+            if (!first.addsUp() && lines.isNotEmpty()) {
+                ensureActive()
+                closer = try {
+                    closer(bitmap, lines)
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                closer?.let { picture ->
+                    val again = recognize(recognizer, picture)
+                    val second = BillParser.parse(level(again), people)
+                    // The first reading wins a tie.
+                    if (better(first, second) === second) best = Triple(second, picture, again)
+                }
+            }
+            // Accents last, once, on the reading that won.
+            val (draft, picture, read) = best
+            better(BillParser.parse(level(accented(picture, read)), people), draft)
         } finally {
-            closer.recycle()
+            closer?.recycle()
         }
+    }
+
+    private fun better(a: BillDraft, b: BillDraft) = maxOf(
+        a, b, compareBy<BillDraft>({ it.addsUp() }, { it.statedTotalVnd != null }, { it.items.size })
+            .thenByDescending { draft -> draft.items.count { it.reviewReason != null } }
+    )
+
+    private fun CoroutineScope.accented(picture: Bitmap, lines: List<Tilted>) = lines.map {
+        ensureActive()
+        Tilted(accents.reread(picture, it), it.x, it.y, it.width, it.height, it.angle)
     }
 
     private suspend fun <T> withPicture(uri: Uri, use: CoroutineScope.(Bitmap, TextRecognizer) -> T): T =
