@@ -66,17 +66,21 @@ fun PayRequest.picture(context: Context, qr: Bitmap): Bitmap {
 }
 
 /** Opens the phone's share sheet with the picture. */
-fun PayRequest.share(context: Context, qr: Bitmap, message: String) {
+fun PayRequest.share(context: Context, qr: Bitmap, message: String) =
+    context.startActivity(pictureChooser(context, picture(context, qr), "Gửi mã QR", message))
+
+/** Writes [picture] to the cache, recycles it and returns the share sheet that offers it. */
+fun pictureChooser(context: Context, picture: Bitmap, title: String, message: String? = null): Intent {
     val folder = File(context.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
     val file = File(folder, "CucNo.png")
-    val picture = picture(context, qr)
-    file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    file.outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     picture.recycle()
     val uri: Uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, message)
+    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    message?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
     send.clipData = ClipData.newRawUri(null, uri) // Lets the share sheet show a preview.
-    context.startActivity(Intent.createChooser(send, "Gửi mã QR"))
+    return Intent.createChooser(send, title)
 }
 
 fun shareText(context: Context, text: String) = context.startActivity(
