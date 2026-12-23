@@ -231,13 +231,13 @@ class LedgerRepositoryTest {
     @Test fun editAndVoidItemsRespectAllocatedMoney() = runBlocking {
         // O5 is Vy's 40k with 30k already allocated.
         assertTrue(repo.updateObligation("S1","O5","Cơm",29000,session.revision,"low") is ValidationError)
-        assertTrue(repo.voidObligation("S1","O5",session.revision,"paid") is ValidationError)
+        assertTrue(repo.voidObligations("S1",listOf("O5"),session.revision,"paid") is ValidationError)
         val edited = repo.updateObligation("S1","O5"," Cơm gà ",35000,session.revision,"edit") as Success
         assertEquals("Cơm gà", edited.value.description)
         assertEquals(5000L, summary().personSummaries.last().remainingVnd)
         assertEquals(55000L, summary().groupRemainingVnd)
-        assertTrue(repo.voidObligation("S1","O3",session.revision,"stale") is RevisionConflict)
-        assertTrue(repo.voidObligation("S1","O3",edited.newRevision,"void") is Success)
+        assertTrue(repo.voidObligations("S1",listOf("O3"),session.revision,"stale") is RevisionConflict)
+        assertTrue(repo.voidObligations("S1",listOf("O3"),edited.newRevision,"void") is Success)
         assertEquals(listOf("Minh","Lan","Vy"), summary().personSummaries.map { it.person.displayName })
         assertEquals(160000L, summary().totalObligationsVnd)
         assertTrue(repo.updateObligation("S1","O3","Cơm",1000,summary().session.revision,"gone") is ValidationError)
@@ -315,7 +315,7 @@ class LedgerRepositoryTest {
         val item = secondSession()
         rejects { repo.deletePerson("P09") }
         val voided = db.ledgerDao().items(item.id).single { it.value.personId == "P09" }.value
-        repo.voidObligation(item.id, voided.id, item.revision, "v")
+        repo.voidObligations(item.id, listOf(voided.id), item.revision, "v")
         assertEquals("Người này còn trong một đơn, chưa xóa được", rejects { repo.deletePerson("P09") })
         repo.upsertPerson(Person("P10","Bo",createdAtMillis = 0))
         val payment = repo.createManualOrPastedPayment("S1",1000)
@@ -360,7 +360,7 @@ class LedgerRepositoryTest {
         val files = listOf(
             "", "[]", "{", file.dropLast(10),
             broken("cucno-backup", "something-else"),
-            broken("\"version\":1", "\"version\":2"),
+            broken("\"version\":2", "\"version\":3"),
             broken("\"amountVnd\":45000", "\"amountVnd\":0"),
             broken("\"amountVnd\":45000", "\"amountVnd\":44000"), // obligation below its allocation
             broken("\"amountVnd\":75000", "\"amountVnd\":74000"), // payment below its allocations
@@ -387,6 +387,98 @@ class LedgerRepositoryTest {
         repo.restoreBackup(file)
         assertEquals("P01", repo.getAllFaceTemplates("m").single().personId)
         assertNull(db.ledgerDao().person("P10"))
+    }
+
+    private fun line(id: String, name: String, amount: Long, payer: Boolean = false) = SplitAllocationLine(id, name, payer, "Lẩu", amount)
+    private val lan2 = Person("P03", "Lan", createdAtMillis = 0)
+    /** Lan paid 260k; 45k of it was mine. */
+    private suspend fun lanPaid() = repo.createSessionWithObligations("Lẩu", "Lan",
+        listOf(line("P03", "Lan", 65_000, true), line(ME, "Tôi", 45_000), line("P01", "Minh", 150_000)), payer = lan2)
+    private suspend fun group(id: String) = repo.observeSessionSummary(id).first()!!.group!!
+
+    @Test fun whatIOweIsSettledAndTakenBack() = runBlocking {
+        val order = lanPaid()
+        assertEquals(260_000L, group(order.id).totalVnd)
+        assertEquals("Tôi", db.ledgerDao().person(ME)!!.value.displayName)
+        val mine = Settlement(order.id, ME, "P03", 45_000)
+        assertTrue(repo.settle(listOf(mine.copy(amountVnd = 45_001)), "much") is ValidationError)
+        val paid = (repo.settle(listOf(mine), "pay") as Success).value.single()
+        assertEquals(AlreadyProcessed("pay"), repo.settle(listOf(mine), "pay"))
+        assertEquals(listOf(Transfer("P01", "P03", 150_000)), group(order.id).transfers)
+        assertTrue(repo.settle(listOf(mine), "again") is ValidationError)
+        // Money that I sent is not money that came in.
+        assertEquals(DedupStatus.UNIQUE, repo.ingestNotificationCredit(credit("in", null, 45_000, "TOI")).dedupStatus)
+        assertTrue(repo.undoSettlement(paid.id, "undo") is Success)
+        assertTrue(repo.undoSettlement(paid.id, "undo2") is ValidationError)
+        assertEquals(2, group(order.id).transfers.size)
+        rejects { repo.deletePerson("P03") }
+        repo.restoreBackup(repo.exportBackup())
+        assertEquals(2, group(order.id).transfers.size)
+    }
+
+    @Test fun twoDebtsAreSetOffTogether() = runBlocking {
+        val order = lanPaid()
+        val both = listOf(Settlement("S1", "P03", ME, 45_000), Settlement(order.id, ME, "P03", 45_000))
+        // All or nothing: the second one asks for too much, so the first must not stay.
+        assertTrue(repo.settle(listOf(both[0], both[1].copy(amountVnd = 50_000)), "bad", netted = true) is ValidationError)
+        assertEquals(3, db.ledgerDao().payments("S1").size)
+        val before = summary()
+        val done = (repo.settle(both, "net", netted = true) as Success).value
+        assertTrue(done.all { it.id.startsWith(NETTED) })
+        assertEquals(5_000L, summary().personSummaries.single { it.person.id == "P03" }.remainingVnd)
+        assertTrue(group(order.id).transfers.none { it.fromId == ME })
+        assertTrue(repo.undoSettlement(done[1].id, "undo") is Success)
+        assertEquals(before.personSummaries, summary().personSummaries)
+        assertEquals(1, group(order.id).transfers.count { it.fromId == ME })
+    }
+
+    @Test fun somebodyElsePayingLaterChangesTheOrder() = runBlocking {
+        val lines = listOf("P01" to "Minh", "P02" to "Huy", "P03" to "Lan", "P04" to "Vy").map { (id, name) -> line(id, name, 120_000) }
+        assertNull(summary().group)
+        val added = repo.addObligationsToSession("S1", lines + line("new", "Thanh", 120_000, true), session.revision, "a", payer = Person("new", "Thanh", createdAtMillis = 0)) as Success
+        assertEquals("new", added.value.first().creditorId)
+        assertEquals("Thanh", db.ledgerDao().person("new")!!.value.displayName)
+        // Minh had paid me everything, and T3's stranger is now known to be the one who paid.
+        assertEquals(-120_000L, group("S1").balances["P01"])
+        assertTrue(repo.voidObligations("S1", added.value.map { it.id }, summary().session.revision, "v") is Success)
+        assertNull(summary().group)
+        assertEquals(60_000L, summary().groupRemainingVnd)
+    }
+
+    @Test fun recapOfTheMonth() = runBlocking {
+        val t = session.createdAtMillis
+        assertEquals("P01", repo.monthRecap(t, t + 1)!!.biggest.person.id)
+        assertNull(repo.monthRecap(t + 1, t + 2))
+    }
+
+    @Test fun backupsAndBooksOfTheFirstVersionStillOpen() = runBlocking {
+        val before = summary()
+        val old = repo.exportBackup().replaceFirst("\"version\":2", "\"version\":1").replace(",\"creditorId\":null", "").replace(",\"receiverId\":null", "")
+        assertFalse("creditorId" in old)
+        repo.restoreBackup(old)
+        assertEquals(before, summary())
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val schema = org.json.JSONObject(java.io.File("schemas/com.cucno.core.data.CucNoDatabase/1.json").readText()).getJSONObject("database")
+        context.openOrCreateDatabase("old.db", 0, null).use { book ->
+            val tables = schema.getJSONArray("entities")
+            for (i in 0 until tables.length()) {
+                val table = tables.getJSONObject(i)
+                fun run(sql: String) = book.execSQL(sql.replace("\${TABLE_NAME}", table.getString("tableName")))
+                run(table.getString("createSql"))
+                table.optJSONArray("indices")?.let { all -> for (k in 0 until all.length()) run(all.getJSONObject(k).getString("createSql")) }
+            }
+            schema.getJSONArray("setupQueries").let { all -> for (i in 0 until all.length()) book.execSQL(all.getString(i)) }
+            book.execSQL("INSERT INTO people VALUES('p','Minh','[]',1)")
+            book.execSQL("INSERT INTO sessions VALUES('s','Cơm','Phúc',1,1)")
+            book.execSQL("INSERT INTO obligations(id,sessionId,personId,description,amountVnd,createdAtMillis,isVoided) VALUES('o','s','p','Cơm',45000,1,0)")
+            book.version = 1
+        }
+        val migrated = CucNoDatabase.create(context, "old.db")
+        val s = LedgerRepositoryImpl(migrated, AesTemplateCipher(KeyGenerator.getInstance("AES").generateKey())).observeSessionSummary("s").first()!!
+        assertEquals(45_000L, s.groupRemainingVnd)
+        assertNull(s.group)
+        migrated.close()
     }
 
     @Test fun peopleKeepTheOrderTheyWereEntered() = runBlocking {

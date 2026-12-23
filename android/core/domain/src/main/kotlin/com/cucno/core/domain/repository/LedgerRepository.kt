@@ -4,6 +4,7 @@ import com.cucno.core.domain.model.AllocationAssignment
 import com.cucno.core.domain.model.CollectionSession
 import com.cucno.core.domain.model.FaceTemplateRecord
 import com.cucno.core.domain.model.LedgerEvent
+import com.cucno.core.domain.model.MonthRecap
 import com.cucno.core.domain.model.NotificationDraft
 import com.cucno.core.domain.model.Obligation
 import com.cucno.core.domain.model.ParsedBankCredit
@@ -13,6 +14,7 @@ import com.cucno.core.domain.model.PaymentSource
 import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.ReminderDraft
 import com.cucno.core.domain.model.SessionLedgerSummary
+import com.cucno.core.domain.model.Settlement
 import com.cucno.core.domain.model.SplitAllocationLine
 import kotlinx.coroutines.flow.Flow
 
@@ -50,11 +52,13 @@ interface LedgerRepository {
     /** Replaces all ledger data, or nothing when the file is rejected. */
     suspend fun restoreBackup(json: String)
 
+    /** [payer] null is the phone's owner. A line marked as the payer's is their own part: kept, but owed by nobody. */
     suspend fun createSessionWithObligations(
         title: String,
         payerName: String,
-        collectibleLines: List<SplitAllocationLine>,
-        createdAtMillis: Long = System.currentTimeMillis()
+        lines: List<SplitAllocationLine>,
+        createdAtMillis: Long = System.currentTimeMillis(),
+        payer: Person? = null
     ): CollectionSession
 
     suspend fun addObligationsToSession(
@@ -62,7 +66,8 @@ interface LedgerRepository {
         lines: List<SplitAllocationLine>,
         expectedRevision: Long,
         actionId: String,
-        createdAtMillis: Long = System.currentTimeMillis()
+        createdAtMillis: Long = System.currentTimeMillis(),
+        payer: Person? = null
     ): MutationResult<List<Obligation>>
 
     /** Rejected when the new amount is below what is already allocated to the item. */
@@ -75,13 +80,13 @@ interface LedgerRepository {
         actionId: String
     ): MutationResult<Obligation>
 
-    /** Keeps the row for history; rejected while money is still allocated to it. */
-    suspend fun voidObligation(
+    /** Keeps the rows for history; rejected while money is still allocated to any of them. */
+    suspend fun voidObligations(
         sessionId: String,
-        obligationId: String,
+        obligationIds: List<String>,
         expectedRevision: Long,
         actionId: String
-    ): MutationResult<Obligation>
+    ): MutationResult<List<Obligation>>
 
     suspend fun ingestNotificationCredit(credit: ParsedBankCredit): NotificationDraft
 
@@ -145,6 +150,14 @@ interface LedgerRepository {
         expectedRevision: Long,
         actionId: String
     ): MutationResult<SessionLedgerSummary>
+
+    /** Debts the user says are paid, all or none; [netted] when no money moved. [undoSettlement] with any of the returned payments takes all of them back. */
+    suspend fun settle(moves: List<Settlement>, actionId: String, netted: Boolean = false): MutationResult<List<Payment>>
+
+    suspend fun undoSettlement(paymentId: String, actionId: String): MutationResult<List<Payment>>
+
+    /** Orders made in [fromMillis] until just before [untilMillis]; null when nobody owed anything. */
+    suspend fun monthRecap(fromMillis: Long, untilMillis: Long, nowMillis: Long = System.currentTimeMillis()): MonthRecap?
 
     suspend fun generateReminderDraft(
         sessionId: String,

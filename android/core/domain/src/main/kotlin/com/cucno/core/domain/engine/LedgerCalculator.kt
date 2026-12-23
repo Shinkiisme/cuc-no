@@ -11,8 +11,11 @@ class LedgerCalculator {
         session: CollectionSession, people: List<Person>, obligations: List<Obligation>,
         payments: List<Payment>, allocations: List<Allocation>
     ): SessionLedgerSummary {
-        val items = obligations.filter { it.sessionId == session.id && !it.isVoided }.associateBy { it.id }
-        val incoming = payments.filter { it.sessionId == session.id }
+        val shares = obligations.filter { it.sessionId == session.id && !it.isVoided }
+        if (shares.any { it.payerId != ME }) return GroupCalculator().calculate(session, people, shares, payments, allocations)
+        val others = people.filter { it.id != ME }
+        val items = shares.filterNot { it.isOwnShare }.associateBy { it.id }
+        val incoming = payments.filter { it.sessionId == session.id && it.toId == ME && it.assignedPersonId != ME }
         val verified = incoming.filter { it.verificationStatus == PaymentVerificationStatus.VERIFIED_IN_SCOPE }
             .associateBy { it.id }
         val active = allocations.filter {
@@ -28,7 +31,7 @@ class LedgerCalculator {
         var awaiting = 0L
         var unknownCredit = 0L
         fun owner(payment: Payment) = byPayment[payment.id]?.firstOrNull()?.let { items.getValue(it.obligationId).personId }
-            ?: payment.assignedPersonId ?: people.singleOrNull { it.matchesSender(payment.senderName) }?.id
+            ?: payment.assignedPersonId ?: others.singleOrNull { it.matchesSender(payment.senderName) }?.id
         // Known owners claim their own debt first; unknown money can only cover what is still open after that.
         for (payment in verified.values.sortedBy { owner(it) == null }) {
             val links = byPayment[payment.id].orEmpty()
@@ -55,10 +58,10 @@ class LedgerCalculator {
             if (undecided) {
                 val possible = open.filterValues { it >= rest }.keys
                 blocked += possible.ifEmpty { open.filterValues { it > 0 }.keys }
-                blocked += people.filter { it.matchesSender(payment.senderName) }.map { it.id }
+                blocked += others.filter { it.matchesSender(payment.senderName) }.map { it.id }
             }
         }
-        val summaries = people.filter { it.id in byPerson || (surplus[it.id] ?: 0) > 0 }.map { person ->
+        val summaries = others.filter { it.id in byPerson || (surplus[it.id] ?: 0) > 0 }.map { person ->
             val rows = byPerson[person.id].orEmpty()
             val remaining = open[person.id] ?: 0
             val extra = surplus[person.id] ?: 0

@@ -10,7 +10,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal const val BACKUP_FORMAT = "cucno-backup"
-internal const val BACKUP_VERSION = 1
+/** 2 added who paid and who got the money. An older app would read those debts as owed to its owner, so it has to refuse the file. */
+internal const val BACKUP_VERSION = 2
 
 @Serializable
 internal data class Backup(
@@ -46,7 +47,7 @@ internal fun decodeBackup(json: String): Backup {
     require(read { root["format"]?.jsonPrimitive?.content } == BACKUP_FORMAT) { "Đây không phải bản sao của app" }
     val version = read { requireNotNull(root["version"]).jsonPrimitive.int }
     require(version <= BACKUP_VERSION) { "File từ bản app mới hơn. Cập nhật app trước đã." }
-    require(version == BACKUP_VERSION) { UNREADABLE }
+    require(version >= 1) { UNREADABLE }
     val backup = read { backupJson.decodeFromJsonElement<Backup>(root) }
     try {
         backup.check()
@@ -76,9 +77,11 @@ private fun Backup.check() {
     val items = obligations.associateBy { it.id }
     val incoming = payments.associateBy { it.id }
     val allocationIds = allocations.map { it.id }.toSet()
-    rule(obligations.all { it.amountVnd > 0 && it.sessionId in sessionIds && it.personId in personIds })
+    rule(obligations.all { it.amountVnd > 0 && it.sessionId in sessionIds && it.personId in personIds &&
+        (it.creditorId == null || it.creditorId in personIds) })
     rule(payments.all {
-        it.amountVnd > 0 && it.sessionId in sessionIds && (it.assignedPersonId == null || it.assignedPersonId in personIds)
+        it.amountVnd > 0 && it.sessionId in sessionIds && (it.assignedPersonId == null || it.assignedPersonId in personIds) &&
+            (it.receiverId == null || it.receiverId in personIds)
     })
     rule(ledgerEvents.all { it.sessionId in sessionIds })
     rule(notificationDrafts.all { it.amountVnd > 0 && (it.linkedPaymentId == null || it.linkedPaymentId in incoming) })

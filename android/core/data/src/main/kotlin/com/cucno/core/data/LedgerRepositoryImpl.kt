@@ -2,6 +2,8 @@ package com.cucno.core.data
 
 import androidx.room.withTransaction
 import com.cucno.core.domain.engine.LedgerCalculator
+import com.cucno.core.domain.engine.RecapOrder
+import com.cucno.core.domain.engine.monthRecap
 import com.cucno.core.domain.model.*
 import com.cucno.core.domain.repository.LedgerRepository
 import com.cucno.core.domain.repository.MutationResult
@@ -146,64 +148,71 @@ class LedgerRepositoryImpl(
         }
     }
 
-    private suspend fun addItems(sessionId: String, lines: List<SplitAllocationLine>, time: Long): List<Obligation> {
-        require(lines.isNotEmpty() && lines.all { !it.isPayer && it.amountVnd > 0 }) { "Xem lại các khoản" }
+    private suspend fun ensure(id: String, name: String, time: Long) {
+        if (ledger.person(id) == null) upsertPerson(Person(id, name, createdAtMillis = time))
+    }
+
+    private suspend fun addItems(sessionId: String, lines: List<SplitAllocationLine>, time: Long, payer: Person?): List<Obligation> {
+        require(lines.isNotEmpty() && lines.all { it.amountVnd > 0 } && lines.any { !it.isPayer && it.personId != (payer?.id ?: ME) }) { "Xem lại các khoản" }
         MoneyVnd.safeSumVnd(lines.map { it.amountVnd })
+        if (payer != null) ensure(payer.id, payer.displayName, time)
         val items = lines.map {
-            if (ledger.person(it.personId) == null)
-                upsertPerson(Person(it.personId, it.displayName, createdAtMillis = time))
-            Obligation(id(), sessionId, it.personId, it.description, it.amountVnd, time)
+            val who = if (it.isPayer) payer?.id ?: ME else it.personId
+            ensure(who, if (who == ME) ME_NAME else it.displayName, time)
+            Obligation(id(), sessionId, who, it.description, it.amountVnd, time, creditorId = payer?.id?.takeIf { id -> id != ME })
         }
         ledger.insertItems(items.map(::ObligationEntity))
         return items
     }
 
     override suspend fun createSessionWithObligations(
-        title: String, payerName: String, collectibleLines: List<SplitAllocationLine>, createdAtMillis: Long
+        title: String, payerName: String, lines: List<SplitAllocationLine>, createdAtMillis: Long, payer: Person?
     ) = database.withTransaction {
         require(title.isNotBlank() && payerName.isNotBlank())
         val session = CollectionSession(id(), title, payerName, createdAtMillis)
         ledger.insert(CollectionSessionEntity(session))
-        addItems(session.id, collectibleLines, createdAtMillis)
+        addItems(session.id, lines, createdAtMillis, payer)
         record(session, id(), "CREATE_SESSION", title)
     }
 
     override suspend fun addObligationsToSession(
-        sessionId: String, lines: List<SplitAllocationLine>, expectedRevision: Long, actionId: String, createdAtMillis: Long
+        sessionId: String, lines: List<SplitAllocationLine>, expectedRevision: Long, actionId: String, createdAtMillis: Long, payer: Person?
     ) = mutate(sessionId, expectedRevision, actionId, "ADD_ITEMS", "Thêm ${lines.size} khoản") {
-        val items = addItems(sessionId, lines, createdAtMillis)
+        val items = addItems(sessionId, lines, createdAtMillis, payer)
         summary(it) // Reject aggregate overflow before commit.
         items
     }
 
-    private suspend fun changeItem(
-        sessionId: String, obligationId: String, revision: Long, actionId: String, type: String,
-        change: (item: Obligation, allocatedVnd: Long) -> Obligation
-    ) = mutate(sessionId, revision, actionId, type, obligationId) {
-        val item = requireNotNull(ledger.items(sessionId).map { row -> row.value }.find { row -> row.id == obligationId && !row.isVoided }) {
+    private suspend fun change(sessionId: String, obligationId: String, edit: (item: Obligation, allocatedVnd: Long) -> Obligation): Obligation {
+        val item = requireNotNull(ledger.items(sessionId).map { it.value }.find { it.id == obligationId && !it.isVoided }) {
             "Khoản này không còn trong đơn"
         }
-        val allocated = MoneyVnd.safeSumVnd(ledger.allocations(sessionId).map { row -> row.value }
-            .filter { row -> row.obligationId == obligationId && row.status == AllocationStatus.ACTIVE }.map { row -> row.amountVnd })
-        val updated = change(item, allocated)
-        ledger.update(ObligationEntity(updated))
-        summary(it) // Reject aggregate overflow before commit.
-        updated
+        val allocated = MoneyVnd.safeSumVnd(ledger.allocations(sessionId).map { it.value }
+            .filter { it.obligationId == obligationId && it.status == AllocationStatus.ACTIVE }.map { it.amountVnd })
+        return edit(item, allocated).also { ledger.update(ObligationEntity(it)) }
     }
 
     override suspend fun updateObligation(
         sessionId: String, obligationId: String, description: String, amountVnd: Long, expectedRevision: Long, actionId: String
-    ) = changeItem(sessionId, obligationId, expectedRevision, actionId, "EDIT_ITEM") { item, allocated ->
-        require(description.isNotBlank() && amountVnd > 0) { "Cần tên món và số tiền" }
-        require(amountVnd >= allocated) { "Khoản này đã trả ${MoneyVnd.formatVnd(allocated)}. Hoàn tác tiền đó rồi hãy giảm." }
-        item.copy(description = description.trim(), amountVnd = amountVnd)
+    ) = mutate(sessionId, expectedRevision, actionId, "EDIT_ITEM", obligationId) {
+        val updated = change(sessionId, obligationId) { item, allocated ->
+            require(description.isNotBlank() && amountVnd > 0) { "Cần tên món và số tiền" }
+            require(amountVnd >= allocated) { "Khoản này đã trả ${MoneyVnd.formatVnd(allocated)}. Hoàn tác tiền đó rồi hãy giảm." }
+            item.copy(description = description.trim(), amountVnd = amountVnd)
+        }
+        summary(it) // Reject aggregate overflow before commit.
+        updated
     }
 
-    override suspend fun voidObligation(
-        sessionId: String, obligationId: String, expectedRevision: Long, actionId: String
-    ) = changeItem(sessionId, obligationId, expectedRevision, actionId, "VOID_ITEM") { item, allocated ->
-        require(allocated == 0L) { "Khoản này đã có người trả. Hoàn tác tiền đó rồi hãy xóa." }
-        item.copy(isVoided = true)
+    override suspend fun voidObligations(
+        sessionId: String, obligationIds: List<String>, expectedRevision: Long, actionId: String
+    ) = mutate(sessionId, expectedRevision, actionId, "VOID_ITEM", obligationIds.joinToString()) {
+        obligationIds.map { id ->
+            change(sessionId, id) { item, allocated ->
+                require(allocated == 0L) { "Khoản này đã có người trả. Hoàn tác tiền đó rồi hãy xóa." }
+                item.copy(isVoided = true)
+            }
+        }
     }
 
     override suspend fun createManualOrPastedPayment(
@@ -309,6 +318,62 @@ class LedgerRepositoryImpl(
             })
         }
         summary(before.copy(revision = Math.incrementExact(before.revision)))
+    }
+
+    override suspend fun settle(moves: List<Settlement>, actionId: String, netted: Boolean) = transaction {
+        if (ledger.processed(actionId)) return@transaction AlreadyProcessed(actionId)
+        require(moves.isNotEmpty() && actionId.isNotBlank()) { "Không có gì để trừ" }
+        val now = System.currentTimeMillis()
+        val payments = moves.mapIndexed { i, move ->
+            val session = session(move.sessionId)
+            val before = summary(session)
+            val from = requireNotNull(ledger.person(move.fromId)?.value) { "Không thấy người này" }
+            val payment = Payment("${if (netted) NETTED else TICKED}$actionId:$i", session.id, move.amountVnd, PaymentSource.MANUAL,
+                senderName = from.displayName, note = if (netted) "Cấn trừ" else "Trả rồi", receivedAtMillis = now,
+                verificationStatus = PaymentVerificationStatus.VERIFIED_IN_SCOPE, assignedPersonId = from.id, receiverId = move.toId.takeIf { it != ME })
+            ledger.insert(PaymentEntity(payment))
+            val group = before.group
+            val owed = if (group != null) minOf(-(group.balances[move.fromId] ?: 0), group.balances[move.toId] ?: 0)
+                else before.personSummaries.find { it.person.id == move.fromId && move.toId == ME }?.remainingVnd ?: 0
+            require(move.amountVnd in 1..owed) { "Nhiều hơn số còn nợ" }
+            if (group == null) {
+                var left = move.amountVnd
+                val open = before.personSummaries.first { it.person.id == move.fromId }.obligations.filter { it.remainingVnd > 0 }.sortedBy { it.obligation.createdAtMillis }
+                ledger.insertAllocations(open.mapNotNull {
+                    val part = minOf(left, it.remainingVnd)
+                    left -= part
+                    if (part == 0L) null else AllocationEntity(Allocation(id(), payment.id, it.obligation.id, part, 1, AllocationStatus.ACTIVE, now))
+                })
+            }
+            record(session, "$actionId:$i", if (netted) "NET" else "SETTLE", payment.id)
+            payment
+        }
+        ledger.insert(ProcessedActionEntity(actionId))
+        Success(payments, session(moves[0].sessionId).revision)
+    }
+
+    override suspend fun undoSettlement(paymentId: String, actionId: String) = transaction {
+        if (ledger.processed(actionId)) return@transaction AlreadyProcessed(actionId)
+        // Only what the user ticked off can vanish; money the bank reported stays in the book.
+        val together = if (paymentId.startsWith(TICKED)) ledger.paymentsFrom(paymentId.substringBeforeLast(':') + ":").map { it.value }
+            .filter { it.verificationStatus == PaymentVerificationStatus.VERIFIED_IN_SCOPE } else emptyList()
+        require(together.isNotEmpty()) { "Cái này hoàn tác rồi" }
+        val now = System.currentTimeMillis()
+        val undone = together.mapIndexed { i, payment ->
+            ledger.reverse(payment.id, now)
+            val gone = payment.copy(verificationStatus = PaymentVerificationStatus.REVERSED)
+            ledger.update(PaymentEntity(gone))
+            record(session(payment.sessionId), "$actionId:$i", "UNDO", payment.id)
+            gone
+        }
+        ledger.insert(ProcessedActionEntity(actionId))
+        Success(undone, session(together[0].sessionId).revision)
+    }
+
+    override suspend fun monthRecap(fromMillis: Long, untilMillis: Long, nowMillis: Long) = database.withTransaction {
+        monthRecap(ledger.allSessions().map { it.value }.filter { it.createdAtMillis in fromMillis until untilMillis }.map { s ->
+            RecapOrder(summary(s), ledger.items(s.id).map { it.value }, ledger.payments(s.id).map { it.value }, ledger.allocations(s.id).map { it.value })
+        }, nowMillis)
     }
 
     override suspend fun generateReminderDraft(sessionId: String, personId: String, payTo: PayTo?) = transaction {
@@ -434,7 +499,7 @@ class LedgerRepositoryImpl(
     override suspend fun seedPhucDemoScenario() = database.withTransaction {
         ledger.session("S1")?.let { return@withTransaction it.value }
         val time = System.currentTimeMillis()
-        val session = CollectionSession("S1", "Cơm trưa & trà sữa", "Phúc", time)
+        val session = CollectionSession("S1", "Cơm trưa & trà sữa", ME_NAME, time)
         ledger.insert(CollectionSessionEntity(session))
         listOf(Person("P01", "Minh", listOf("Nguyễn Văn Minh"), time),
             Person("P02", "Huy", createdAtMillis = time), Person("P03", "Lan", createdAtMillis = time),

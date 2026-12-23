@@ -27,7 +27,9 @@ data class Obligation(
     val description: String,
     val amountVnd: Long,
     val createdAtMillis: Long,
-    val isVoided: Boolean = false
+    val isVoided: Boolean = false,
+    /** Who paid and gets the money back; null is the person holding the phone. */
+    val creditorId: String? = null
 )
 
 enum class PaymentSource {
@@ -59,7 +61,9 @@ data class Payment(
     val receivedAtMillis: Long,
     val verificationStatus: PaymentVerificationStatus,
     val assignedPersonId: String? = null,
-    val isOverpaymentSurplus: Boolean = false
+    val isOverpaymentSurplus: Boolean = false,
+    /** Who got it; null is the person holding the phone. */
+    val receiverId: String? = null
 )
 
 enum class AllocationStatus {
@@ -164,7 +168,9 @@ data class SessionLedgerSummary(
     val groupRemainingVnd: Long,
     val personSummaries: List<PersonBalanceSummary>,
     val unassignedInScopePayments: List<Payment>,
-    val pendingReviewPayments: List<Payment>
+    val pendingReviewPayments: List<Payment>,
+    /** Set when somebody else paid for something. [personSummaries] then holds only who has to send money to the phone's owner, without single dishes. */
+    val group: GroupLedger? = null
 )
 
 data class FaceTemplateRecord(

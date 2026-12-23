@@ -72,7 +72,7 @@ interface LedgerDao {
 
     @Query("SELECT * FROM people ORDER BY createdAtMillis, rowid") fun people(): Flow<List<PersonEntity>>
     @Query("SELECT * FROM people WHERE id=:id") suspend fun person(id: String): PersonEntity?
-    @Query("SELECT * FROM people WHERE id IN (SELECT personId FROM obligations WHERE sessionId=:sessionId UNION SELECT assignedPersonId FROM payments WHERE sessionId=:sessionId) ORDER BY createdAtMillis, rowid")
+    @Query("SELECT * FROM people WHERE id IN (SELECT personId FROM obligations WHERE sessionId=:sessionId UNION SELECT creditorId FROM obligations WHERE sessionId=:sessionId UNION SELECT assignedPersonId FROM payments WHERE sessionId=:sessionId UNION SELECT receiverId FROM payments WHERE sessionId=:sessionId) ORDER BY createdAtMillis, rowid")
     suspend fun participants(sessionId: String): List<PersonEntity>
     @Query("SELECT * FROM sessions ORDER BY createdAtMillis DESC") fun sessions(): Flow<List<CollectionSessionEntity>>
     @Query("SELECT * FROM sessions WHERE id=:id") suspend fun session(id: String): CollectionSessionEntity?
@@ -82,6 +82,7 @@ interface LedgerDao {
     suspend fun items(sessionId: String): List<ObligationEntity>
     @Query("SELECT * FROM payments WHERE sessionId=:sessionId") suspend fun payments(sessionId: String): List<PaymentEntity>
     @Query("SELECT * FROM payments WHERE id=:id") suspend fun payment(id: String): PaymentEntity?
+    @Query("SELECT * FROM payments WHERE substr(id,1,length(:start))=:start ORDER BY rowid") suspend fun paymentsFrom(start: String): List<PaymentEntity>
     @Query("SELECT * FROM allocations WHERE paymentId IN (SELECT id FROM payments WHERE sessionId=:sessionId)")
     suspend fun allocations(sessionId: String): List<AllocationEntity>
     @Query("UPDATE allocations SET status='REVERSED', reversedAtMillis=:time WHERE paymentId=:id AND status='ACTIVE'")
@@ -94,7 +95,7 @@ interface LedgerDao {
     suspend fun invalidate(sessionId: String)
 
     @Query("UPDATE sessions SET title=:title WHERE id=:id") suspend fun rename(id: String, title: String)
-    @Query("SELECT EXISTS(SELECT 1 FROM obligations WHERE personId=:id UNION ALL SELECT 1 FROM payments WHERE assignedPersonId=:id)")
+    @Query("SELECT EXISTS(SELECT 1 FROM obligations WHERE personId=:id OR creditorId=:id UNION ALL SELECT 1 FROM payments WHERE assignedPersonId=:id OR receiverId=:id)")
     suspend fun referenced(id: String): Boolean
     @Query("DELETE FROM people WHERE id=:id") suspend fun deletePerson(id: String)
 
@@ -142,6 +143,7 @@ interface NotificationDao {
     /** Senders of near-identical transfers, compared in Kotlin since SQLite cannot fold accents.
      *  With a [code], only rows lacking one can be the same transfer; coded rows are compared by code. */
     @Query("""SELECT COALESCE(senderName,'') FROM payments WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
+          AND receiverId IS NULL AND verificationStatus!='REVERSED'
           AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000
         UNION ALL SELECT COALESCE(senderName,'') FROM notification_drafts WHERE amountVnd=:amount AND (:code IS NULL OR txnCode IS NULL)
           AND ABS(COALESCE(occurredAtMillis,receivedAtMillis)-:time)<=600000""")
@@ -161,7 +163,7 @@ interface TemplateDao {
 @Database(entities = [PersonEntity::class, CollectionSessionEntity::class, ObligationEntity::class,
     PaymentEntity::class, AllocationEntity::class, ProcessedActionEntity::class, LedgerEventEntity::class,
     ReminderDraftEntity::class, FaceTemplateEntity::class, NotificationDraftEntity::class],
-    version = 1, exportSchema = true)
+    version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @TypeConverters(AliasConverter::class)
 abstract class CucNoDatabase : RoomDatabase() {
     abstract fun ledgerDao(): LedgerDao
