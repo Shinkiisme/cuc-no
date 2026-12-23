@@ -1,6 +1,7 @@
 package com.cucno.feature.voice
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -54,7 +55,7 @@ class SpeechReader(private val context: Context) {
     private suspend fun record(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): Speech = coroutineScope {
         // Recording starts at once; the model loads meanwhile and catches up. It is stored as soon as it exists, even if we are cancelled.
         val loading = async(Dispatchers.Default) { kept ?: recognizer(First).also { kept = it } }
-        val loadingSecond = async(Dispatchers.Default) { loading.await(); second ?: recognizer(Second).also { second = it } }
+        val loadingSecond = async(Dispatchers.Default) { val first = loading.await(); second ?: if (roomy()) recognizer(Second).also { second = it } else first }
         val sound = FloatArray(SampleRate * MaxSeconds)
         var filled = 0
         var partial = launch { }
@@ -94,6 +95,9 @@ class SpeechReader(private val context: Context) {
             withContext(kotlinx.coroutines.NonCancellable) { partial.join() }
         }
     }
+
+    /** Both models at work take about 600 MB; a phone short of memory would close the app, so there the first checks itself. */
+    private fun roomy() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo).availMem > 1_000_000_000
 
     internal fun recognizer(model: String) = OfflineRecognizer(context.assets, OfflineRecognizerConfig(
         modelConfig = OfflineModelConfig(
