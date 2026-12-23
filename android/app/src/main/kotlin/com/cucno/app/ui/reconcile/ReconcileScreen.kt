@@ -40,6 +40,7 @@ import com.cucno.app.ui.components.EmptyState
 import com.cucno.app.ui.components.Field
 import com.cucno.app.ui.components.FilledTonalButton
 import com.cucno.app.ui.components.LabeledAmount
+import com.cucno.app.ui.components.Lumps
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.MoneyFigure
 import com.cucno.app.ui.components.MutedText
@@ -61,10 +62,13 @@ import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.LeafInk
 import com.cucno.core.domain.engine.ReconciliationEngine
 import com.cucno.core.domain.model.AllocationAssignment
+import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.Payment
 import com.cucno.core.domain.model.PaymentVerificationStatus
+import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.ReconciliationCandidate
+import com.cucno.core.domain.model.TICKED
 
 @Composable
 fun ReconcileScreen(vm: CucNoViewModel, sessionId: String, paymentId: String, nav: AppNavigator) {
@@ -82,7 +86,7 @@ fun ReconcileScreen(vm: CucNoViewModel, sessionId: String, paymentId: String, na
 
     SheetScreen(header = {
         BackButton { nav.back() }
-        PaymentHeader(payment, own.isNotEmpty())
+        PaymentHeader(payment, own.isNotEmpty() || d.summary.group?.done.orEmpty().any { it.payment.id == payment.id })
     }) {
         when (payment.verificationStatus) {
             PaymentVerificationStatus.PENDING_REVIEW -> item {
@@ -96,12 +100,19 @@ fun ReconcileScreen(vm: CucNoViewModel, sessionId: String, paymentId: String, na
                 }
             }
             PaymentVerificationStatus.VERIFIED_IN_SCOPE -> when {
+                payment.id.startsWith(TICKED) -> item {
+                    AppCard {
+                        if (own.isEmpty()) MutedText(payment.note.orEmpty()) else own.forEach { LabeledAmount(obligationName[it.obligationId] ?: "Khoản", it.amountVnd) }
+                        FilledTonalButton(onClick = { vm.undoSettlement(payment) { nav.back() } }, enabled = !busy) { Text("Hoàn tác") }
+                    }
+                }
                 payment.isOverpaymentSurplus -> item {
                     Callout(Tone.Pending, "Tiền trả dư",
                         body = "Không bù cho nợ của ai.") {
                         FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Không phải trả dư") }
                     }
                 }
+                d.summary.group != null -> senderSection(this, vm, d, payment, busy, people, nav)
                 own.isEmpty() -> confirmSection(this, vm, d, payment, busy, nav)
                 else -> {
                     item { SectionHeader("Đã trừ cho") }
@@ -113,12 +124,7 @@ fun ReconcileScreen(vm: CucNoViewModel, sessionId: String, paymentId: String, na
                     }
                     val holders = d.summary.personSummaries.filter { ps -> ps.obligations.any { ob -> own.any { it.obligationId == ob.obligation.id } } }
                     MainUiFormatting.rememberSenderFor(payment, holders.map { it.person }, people)?.let { p ->
-                        item {
-                            Callout(Tone.Neutral, "Nhớ “${payment.senderName}” là ${p.displayName}?",
-                                body = "Trả hộ một lần thì thôi.") {
-                                FilledTonalButton(onClick = { vm.addAlias(p, payment.senderName.orEmpty()) }, enabled = !busy) { Text("Nhớ tên này") }
-                            }
-                        }
+                        item { RememberSender(vm, payment, p, busy) }
                     }
                     reassignSection(this, vm, d, payment, busy, obligationName, nav)
                 }
@@ -151,6 +157,33 @@ private fun PaymentHeader(p: Payment, allocated: Boolean) {
     }
 }
 
+/** In an order several people paid for only the sender counts, not what the money was for. */
+private fun senderSection(
+    scope: androidx.compose.foundation.lazy.LazyListScope, vm: CucNoViewModel, d: SessionData, payment: Payment, busy: Boolean, people: List<Person>, nav: AppNavigator
+) = with(scope) {
+    val g = checkNotNull(d.summary.group)
+    val from = g.done.filter { it.payment.id == payment.id }.map { it.fromId }
+    // Whoever still has something to send comes first.
+    val choices = g.people.filter { it.id != ME }.sortedByDescending { p -> g.transfers.any { it.fromId == p.id } }.associateBy { it.displayName }
+    item { SectionHeader(if (from.isEmpty()) "Ai gửi?" else "Người gửi") }
+    item { Lumps(choices.keys.toList(), { choices[it]?.id in from }) { name -> if (!busy && choices[name]?.id !in from) vm.assignSender(d, payment, choices.getValue(name)) {} } }
+    MainUiFormatting.rememberSenderFor(payment, choices.values.filter { it.id in from }, people)?.let { p -> item { RememberSender(vm, payment, p, busy) } }
+    item { NotThis(vm, d, payment, busy) }
+}
+
+@Composable
+private fun RememberSender(vm: CucNoViewModel, payment: Payment, p: Person, busy: Boolean) {
+    Callout(Tone.Neutral, "Nhớ “${payment.senderName}” là ${p.displayName}?", body = "Trả hộ một lần thì thôi.") {
+        FilledTonalButton(onClick = { vm.addAlias(p, payment.senderName.orEmpty()) }, enabled = !busy) { Text("Nhớ tên này") }
+    }
+}
+
+@Composable
+private fun NotThis(vm: CucNoViewModel, d: SessionData, payment: Payment, busy: Boolean) = Wrap {
+    FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Trả dư") }
+    TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Không phải", color = ChiliInk) }
+}
+
 private fun confirmSection(
     scope: androidx.compose.foundation.lazy.LazyListScope, vm: CucNoViewModel, d: SessionData,
     payment: Payment, busy: Boolean, nav: AppNavigator
@@ -173,12 +206,7 @@ private fun confirmSection(
     items(result.groups, key = { it.id }) { c -> CandidateCard(c, d, "Trừ nợ ${c.personName}", busy) { vm.confirmAllocations(d, payment, c.assignments) { nav.back() } } }
     item { SectionHeader("Tự chọn") }
     item { ManualPicker(vm, d, payment, busy, nav) }
-    item {
-        Wrap {
-            FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = true) }, enabled = !busy) { Text("Trả dư") }
-            TextButton(onClick = { vm.markOutOfScope(d, payment) }, enabled = !busy) { Text("Không phải", color = ChiliInk) }
-        }
-    }
+    item { NotThis(vm, d, payment, busy) }
 }
 
 private fun reassignSection(

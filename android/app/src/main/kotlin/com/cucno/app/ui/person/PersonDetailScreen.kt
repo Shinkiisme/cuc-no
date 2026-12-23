@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,13 +41,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cucno.app.ui.BothWays
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.PayRequest
+import com.cucno.app.ui.StatusLabel
 import com.cucno.app.ui.Tone
 import com.cucno.app.ui.qr
 import com.cucno.app.ui.share
 import com.cucno.app.ui.shareText
+import com.cucno.app.ui.bothWays
 import com.cucno.app.ui.components.AlertDialog
 import com.cucno.app.ui.components.AppCard
 import com.cucno.app.ui.components.BackButton
@@ -81,15 +85,20 @@ import com.cucno.app.ui.components.anotherLook
 import com.cucno.app.ui.components.cta
 import com.cucno.app.ui.components.toEdges
 import com.cucno.app.ui.ledger.ObligationDialog
+import com.cucno.app.ui.ledger.Transfers
 import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.theme.ChiliInk
 import com.cucno.app.ui.theme.FieldShape
 import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.LeafInk
 import com.cucno.app.ui.theme.Muted
+import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.MoneyVnd
+import com.cucno.core.domain.model.NETTED
 import com.cucno.core.domain.model.Obligation
+import com.cucno.core.domain.model.PaymentVerificationStatus
 import com.cucno.core.domain.model.ReminderDraft
+import com.cucno.core.domain.model.toId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -97,11 +106,15 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, nav: AppNavigator) {
     val data by remember(sessionId) { vm.sessionData(sessionId) }.collectAsStateWithLifecycle(remember(sessionId) { vm.shownData(sessionId) })
-    val people by vm.people.collectAsStateWithLifecycle()
+    val people by vm.everyone.collectAsStateWithLifecycle()
     val counts by vm.faceCounts.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val faceBusy by vm.faceBusy.collectAsStateWithLifecycle()
     val ps = data?.summary?.personSummaries?.firstOrNull { it.person.id == personId }
+    val group = data?.summary?.group
+    // In an order several people paid for, one can owe others than me.
+    val owes = if (group != null) group.transfers.filter { it.fromId == personId }.sumOf { it.amountVnd } else ps?.remainingVnd ?: 0
+    val clear = owes == 0L && (if (group != null) group.done.any { it.fromId == personId } else ps != null)
     val person = ps?.person ?: people.firstOrNull { it.id == personId }
     val reminder = data?.reminders.orEmpty().filter { it.personId == personId }.maxByOrNull { it.createdAtMillis }
     val orders by vm.orders.collectAsStateWithLifecycle()
@@ -137,28 +150,37 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
         // The remark has its own line above the head, so it never moves the body.
         Text(crowd.line, style = MaterialTheme.typography.titleSmall, color = Muted, textAlign = TextAlign.Center, maxLines = 2,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 44.dp).clearAndSetSemantics {})
-        if (look != null && person != null) CloseUp(crowd, Seat(personId, person.displayName, look, ps?.remainingVnd ?: 0, MoneyVnd.formatVnd(ps?.remainingVnd ?: 0), paid = ps != null && ps.remainingVnd <= 0),
+        if (look != null && person != null) CloseUp(crowd, Seat(personId, person.displayName, look, owes, MoneyVnd.formatVnd(owes), paid = clear),
             Modifier.height(224.dp).toEdges())
     }) {
         item {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(person?.displayName ?: "Không thấy người này", style = MaterialTheme.typography.headlineMedium, color = Ink, modifier = Modifier.weight(1f).semantics { heading() })
-                    if (person != null) TextButton(onClick = { renaming = true }) { Text("Đổi tên") }
+                    if (person != null && personId != ME) TextButton(onClick = { renaming = true }) { Text("Đổi tên") }
                 }
-                if (ps != null) {
-                    if (ps.remainingVnd > 0) {
-                        Text("Còn nợ", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                            MoneyFigure(ps.remainingVnd, style = MaterialTheme.typography.displayMedium)
-                            FilledTonalButton(onClick = { paying = true }, enabled = !busy) { Text("Trả rồi") }
-                        }
+                if (owes > 0) {
+                    Text("Còn nợ", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                        MoneyFigure(owes, style = MaterialTheme.typography.displayMedium)
+                        if (ps != null) FilledTonalButton(onClick = { paying = true }, enabled = !busy) { Text("Trả rồi") }
                     }
-                    val s = MainUiFormatting.personStatus(ps)
-                    if (s.tone != Tone.Danger) StatusChip(s.text, s.tone, Modifier.padding(top = 4.dp)) // "Còn …" would repeat the figure above
                 }
+                val s = ps?.let(MainUiFormatting::personStatus) ?: StatusLabel("Xong", Tone.Positive).takeIf { clear }
+                if (s != null && s.tone != Tone.Danger) StatusChip(s.text, s.tone, Modifier.padding(top = 4.dp)) // "Còn …" would repeat the figure above
             }
         }
+        if (person != null && personId != ME) bothWays(orders, personId)?.let { both -> item { BothWaysCard(person.displayName, both, busy) { vm.setOff(person, both) } } }
+        val netted = data?.payments.orEmpty().filter { it.id.startsWith(NETTED) && it.verificationStatus == PaymentVerificationStatus.VERIFIED_IN_SCOPE && personId in listOf(it.assignedPersonId, it.receiverId) }
+        items(netted.distinctBy { it.id.substringBeforeLast(':') }, key = { it.id }) { p ->
+            Callout(Tone.Positive, "Đã cấn trừ ${MoneyVnd.formatVnd(netted.filter { it.id.substringBeforeLast(':') == p.id.substringBeforeLast(':') && it.toId == p.toId }.sumOf { it.amountVnd })}") {
+                FilledTonalButton(onClick = { vm.undoSettlement(p) }, enabled = !busy) { Text("Hoàn tác") }
+            }
+        }
+        val d = data
+        // What this person owes me has its own button above.
+        if (d != null && group != null && (group.transfers.any { personId in listOf(it.fromId, it.toId) && it.toId != ME } || group.done.any { personId in listOf(it.fromId, it.toId) }))
+            item { Transfers(vm, nav, d, group, busy) { from, to, done -> personId in listOf(from, to) && (done || to != ME || personId == ME) } }
         if (ps != null) {
             justPaid?.let { money -> item {
                 Callout(Tone.Pending, "${money.senderName ?: ps.person.displayName} vừa gửi ${MoneyVnd.formatVnd(money.amountVnd)}", body = "Xem trước rồi hãy nhắc.") {
@@ -179,7 +201,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
                     ReminderCard(draft, payTo?.let { PayRequest(sessionId, data?.summary?.session?.title.orEmpty(), personId, ps.person.displayName, ps.remainingVnd, it) })
                 } }
             }
-            item {
+            if (group == null) item {
                 AppCard {
                     LabeledAmount("Tổng nợ", ps.totalOwedVnd)
                     LabeledAmount("Đã trả", ps.allocatedVnd, color = LeafInk)
@@ -203,23 +225,26 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
                 }
             }
         }
-        val elsewhere = orders.filter { it.session.id != sessionId }
-            .mapNotNull { o -> o.personSummaries.firstOrNull { it.person.id == personId && it.remainingVnd > 0 }?.let { o.session to it.remainingVnd } }
+        val elsewhere = orders.filter { it.session.id != sessionId }.flatMap { o ->
+            val left = o.group?.transfers?.filter { it.fromId == personId }?.sumOf { it.amountVnd } ?: o.personSummaries.firstOrNull { it.person.id == personId }?.remainingVnd ?: 0
+            val mine = o.group?.transfers.orEmpty().filter { it.fromId == ME && it.toId == personId }.sumOf { it.amountVnd }
+            listOf(Triple(o.session, "Còn ", left), Triple(o.session, "Tôi nợ ", mine)).filter { it.third > 0 }
+        }
         if (elsewhere.isNotEmpty()) item { SectionHeader("Đơn khác") }
         if (elsewhere.isNotEmpty()) item {
-            ListCard(elsewhere, dividerInset = 4.dp) { (session, owed) ->
-                ListRow(session.title, onClick = { nav.person(session.id, personId) }, titleEnd = { VndText(owed, prefix = "Còn ", color = ChiliInk) })
+            ListCard(elsewhere, dividerInset = 4.dp) { (session, words, owed) ->
+                ListRow(session.title, onClick = { nav.person(session.id, personId) }, titleEnd = { VndText(owed, prefix = words, color = if (words == "Còn ") ChiliInk else Ink) })
             }
         }
-        if (person != null) item { SectionHeader("Tên trên ngân hàng") }
+        if (person != null) item { SectionHeader("Tên khác") }
         if (person != null) item {
             AppCard {
-                MutedText("Tiền từ tên này, app đoán là của ${person.displayName}.")
+                MutedText(if (personId == ME) "Thấy tên này trong tin nhắn, app biết là tôi." else "Thấy tên này trong tin nhắn hay ngân hàng, app đoán là ${person.displayName}.")
                 if (person.aliases.isNotEmpty()) Wrap {
                     person.aliases.forEach { name -> RemovableChip(name) { vm.removeAlias(person, name) } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Field(alias, { alias = it }, "Tên tài khoản", Modifier.weight(1f))
+                    Field(alias, { alias = it }, "Tên khác", Modifier.weight(1f))
                     TextButton(onClick = { vm.addAlias(person, alias); alias = "" }, enabled = alias.isNotBlank()) { Text("Thêm") }
                 }
             }
@@ -228,7 +253,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
         item {
             AppCard {
                 if ((counts[personId] ?: 0) > 0) Text("Đã có ${counts[personId]} mẫu", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Để app đoán trong ảnh nhóm. Không giữ ảnh, chỉ lưu trên máy này. Hỏi ${person?.displayName ?: "người này"} trước đã.")
+                MutedText("Để app đoán trong ảnh nhóm. Không giữ ảnh, chỉ lưu trên máy này." + if (personId == ME) "" else " Hỏi ${person?.displayName ?: "người này"} trước đã.")
                 FilledTonalButton(
                     onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     enabled = !faceBusy && person != null, modifier = Modifier.cta()
@@ -238,7 +263,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
                 }
             }
         }
-        if (person != null && ps == null) item {
+        if (person != null && personId != ME && ps == null && group?.people?.any { it.id == personId } != true) item {
             TextButton(onClick = { deleting = true }, modifier = Modifier.cta()) { Text("Xóa người này", color = ChiliInk) }
         }
     }
@@ -249,7 +274,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
         "Xóa", { deleting = false }) { vm.deletePerson(person) { nav.back() } }
     val d = data
     editing?.let { item ->
-        ObligationDialog(item, emptyList(), onDismiss = { editing = null }) { _, _, description, amount ->
+        ObligationDialog(item, onDismiss = { editing = null }) { description, amount ->
             editing = null
             d?.let { vm.updateObligation(it, item.id, description, amount) }
         }
@@ -261,6 +286,22 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
     if (confirmDelete) ConfirmDialog("Xóa mẫu mặt?",
         "App sẽ quên mặt ${person?.displayName ?: "người này"}. Nợ vẫn còn nguyên.",
         "Xóa", { confirmDelete = false }) { vm.deleteFaceTemplates(personId) }
+}
+
+/** Two debts in opposite directions, and one button that sets them off. */
+@Composable
+private fun BothWaysCard(name: String, both: BothWays, busy: Boolean, onSetOff: () -> Unit) {
+    val left = both.theyOweVnd - both.iOweVnd
+    AppCard {
+        LabeledAmount("$name nợ tôi", both.theyOweVnd, labelColor = Ink)
+        Column {
+            LabeledAmount("Tôi nợ $name", both.iOweVnd, labelColor = Ink)
+            MutedText(both.iOweIn.joinToString(", "))
+        }
+        FilledTonalButton(onClick = onSetOff, enabled = !busy, modifier = Modifier.cta()) {
+            Text("Cấn trừ, " + when { left > 0 -> "$name còn ${MoneyVnd.formatVnd(left)}"; left < 0 -> "tôi còn ${MoneyVnd.formatVnd(-left)}"; else -> "hết nợ nhau" })
+        }
+    }
 }
 
 /** Filled in with everything they owe, since that is what most people pay. */

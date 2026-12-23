@@ -58,7 +58,7 @@ fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
         fun person(who: PosterPerson, x: Float, body: Float, room: Float) {
             val form = formOf(who.look)
             val unit = min(body / form.wide, body / (form.tall * if (form.hair > 0) 1.15f else 1f))
-            drawBuddy(who.look, Pose(), x, Ground, unit * form.wide, unit * form.tall)
+            drawBuddy(who.look, Pose(), x, Ground, unit * form.wide, unit * form.tall, night = false)
             line(who.name, x, Ground + 32f, 18f, room, 740)
             who.lines.forEachIndexed { i, text -> line(text, x, Ground + 54f + i * 18f, 14f, room, color = Quiet) }
             who.amount?.let { line(it, x, Ground + 56f + who.lines.size * 18f + 6f, 19f, room, 740) }

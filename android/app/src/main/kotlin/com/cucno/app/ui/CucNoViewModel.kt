@@ -38,7 +38,6 @@ import com.cucno.core.domain.model.PersonBalanceSummary
 import com.cucno.core.domain.model.ReminderDraft
 import com.cucno.core.domain.model.SessionLedgerSummary
 import com.cucno.core.domain.model.Settlement
-import com.cucno.core.domain.model.SplitAllocationLine
 import com.cucno.core.domain.model.SplitComputationResult
 import com.cucno.core.domain.model.SplitItemInput
 import com.cucno.core.domain.model.SplitMode

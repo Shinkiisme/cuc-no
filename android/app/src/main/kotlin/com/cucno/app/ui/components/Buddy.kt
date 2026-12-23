@@ -97,7 +97,7 @@ val CoinFace = Color(0xFFFFCB45)
 fun Pose.heightOf(h: Float) = max(h - oy, h * 0.22f)
 
 /** One person standing at ([x], [y]). The caller has already scaled the canvas to dp. */
-fun DrawScope.drawBuddy(look: Int, pose: Pose, x: Float, y: Float, w: Float, h: Float, paid: Boolean = false, k: Float = 1f) {
+fun DrawScope.drawBuddy(look: Int, pose: Pose, x: Float, y: Float, w: Float, h: Float, paid: Boolean = false, k: Float = 1f, night: Boolean = Night) {
     val form = formOf(look)
     val figure = figureOf(look)
     val tall = max(h * (1f - pose.melt * 0.62f) - pose.oy * k, h * 0.22f)
@@ -119,7 +119,7 @@ fun DrawScope.drawBuddy(look: Int, pose: Pose, x: Float, y: Float, w: Float, h: 
                 scratch.rewind()
                 scratch.moveTo(lean, -tall + h * 0.03f)
                 scratch.quadraticTo(lean, -tall - h * 0.1f * l, lean + (w * 0.06f - lean * 0.25f) * l, -tall - h * 0.15f * l)
-                drawPath(scratch, if (Night) Color(0xFFAAB6D6) else FaceInk, style = Stroke(max(1.6f, w * 0.022f), cap = StrokeCap.Round))
+                drawPath(scratch, if (night) Color(0xFFAAB6D6) else FaceInk, style = Stroke(max(1.6f, w * 0.022f), cap = StrokeCap.Round))
             }
         }
         matrix.reset()

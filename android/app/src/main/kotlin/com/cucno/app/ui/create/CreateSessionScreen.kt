@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.ImageGeometry
-import com.cucno.app.ui.LastOrder
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.PersonResolver
 import com.cucno.app.ui.PhotoState
@@ -95,6 +94,7 @@ import com.cucno.app.ui.components.Lumps
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.MoneyField
 import com.cucno.app.ui.components.MutedText
+import com.cucno.app.ui.components.Offer
 import com.cucno.app.ui.components.PersonBuddy
 import com.cucno.app.ui.components.PersonPicker
 import com.cucno.app.ui.components.Pose
@@ -126,7 +126,6 @@ import com.cucno.app.ui.theme.FrameKnown
 import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.LeafInk
 import com.cucno.app.ui.theme.Muted
-import com.cucno.app.ui.theme.Soft
 import com.cucno.app.ui.theme.SunInk
 import com.cucno.app.ui.theme.TabularNumbers
 import com.cucno.core.domain.model.FaceSuggestionStatus
@@ -156,7 +155,7 @@ fun CreateSessionScreen(vm: CucNoViewModel, nav: AppNavigator, onSaved: () -> Un
     }, top = "$tab $reading") {
         item(key = tab) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                again?.let { AgainCard(it) { vm.repeatOrder(it.session.id) } }
+                again?.let { last -> Offer(last.heading, last.session.title, "Chép", { vm.repeatOrder(last.session.id) }) { Cluster(last.people.map { it.displayName }, 26.dp) } }
                 when (tab) {
                     CucNoViewModel.TAB_PHOTO -> PhotoTab(vm, nav)
                     CucNoViewModel.TAB_BILL -> BillTab(vm)
@@ -165,20 +164,6 @@ fun CreateSessionScreen(vm: CucNoViewModel, nav: AppNavigator, onSaved: () -> Un
                 }
             }
         }
-    }
-}
-
-/** The newest order once more, offered while nothing has been entered. */
-@Composable
-private fun AgainCard(last: LastOrder, onCopy: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(CardShape).background(Soft).padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Cluster(last.people.map { it.displayName }, 26.dp)
-        Column(Modifier.weight(1f)) {
-            Text(last.heading, style = MaterialTheme.typography.titleSmall, color = Ink)
-            MutedText(last.session.title)
-        }
-        Button(onClick = onCopy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Chép") }
     }
 }
 
@@ -420,7 +405,7 @@ private fun AskWho(name: String, lines: List<ParsedDraftLine>, everyone: List<Pe
     val choices = free.associateBy { p -> if (free.count { it.displayName.equals(p.displayName, true) } > 1) (listOf(p.displayName) + p.aliases).joinToString(" · ") else p.displayName }
     AppCard {
         Text("“$name” là ai?", style = MaterialTheme.typography.titleSmall, color = Ink)
-        Lumps(choices.keys.toList(), { false }) { onPick(choices[it]) }
+        Lumps(choices.keys.toList(), null) { onPick(choices[it]) }
         AddButton("Người mới") { onPick(null) }
     }
 }
@@ -550,8 +535,8 @@ private fun SplitTab(vm: CucNoViewModel) {
     val draft by vm.split.collectAsStateWithLifecycle()
     val everyone by vm.everyone.collectAsStateWithLifecycle()
     val orders by vm.orders.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
-    var addingPayer by remember { mutableStateOf(false) }
+    /** What to do with the name picked from the list of everybody. */
+    var asking by remember { mutableStateOf<((String) -> Unit)?>(null) }
     // The one item being edited; the others stay folded into a line.
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // Somebody new who is tapped off stays in the row, to be tapped back.
@@ -565,10 +550,8 @@ private fun SplitTab(vm: CucNoViewModel) {
 
     Field(draft.title, { v -> vm.updateSplit { it.copy(title = v) } }, "Tên đơn", Modifier.fillMaxWidth())
     SectionHeader("Ai ứng?")
-    Lumps(around, { it.equals(payer, true) }, onAdd = { addingPayer = true }) { name ->
-        dropped = dropped + payer
-        vm.updateSplit { it.copy(payerName = name) }
-    }
+    val pay = { name: String -> dropped = dropped + payer; vm.updateSplit { it.copy(payerName = name) } }
+    Lumps(around, { it.equals(payer, true) }, onAdd = { asking = pay }, onPick = pay)
     val modes = listOf(SplitMode.CUSTOM_ITEMS to "Theo món", SplitMode.EQUAL to "Chia đều")
     SectionHeader("Ai ăn gì") {
         Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == draft.mode }) { i -> vm.setSplitMode(modes[i].first) }
@@ -576,21 +559,20 @@ private fun SplitTab(vm: CucNoViewModel) {
     if (items) {
         if (draft.rows.isNotEmpty()) ListCard(draft.rows, dividerInset = 4.dp) { row ->
             val done = row.personName.isNotBlank() && MainUiFormatting.parseVndInput(row.amountText) != null
-            if (row.id == open || !done) SplitRowEditor(row, done, onChange = { updated ->
+            val change = { updated: SplitRow ->
                 open = row.id
                 vm.updateSplit { d -> d.copy(rows = d.rows.map { if (it.id == row.id) updated else it }) }
-            }, onDone = { open = null }, onRemove = { vm.removeRow(row.id) })
+            }
+            if (row.id == open || !done) SplitRowEditor(row, around.filter { name -> draft.names.none { it.equals(name, true) } }, done, change,
+                onAsk = { asking = { change(row.copy(personName = it, personId = null)) } }, onDone = { open = null }, onRemove = { vm.removeRow(row.id) })
             else SplitRowLine(row, looks[row.personName.trim().lowercase()], onOpen = { open = row.id }, onRemove = { vm.removeRow(row.id) })
         }
-        Wrap {
-            AddButton("Thêm dòng") { SplitRow().let { added -> open = added.id; vm.updateSplit { it.copy(rows = it.rows + added) } } }
-            AddButton("Thêm người") { adding = true }
-        }
+        AddButton("Thêm dòng") { SplitRow().let { added -> open = added.id; vm.updateSplit { it.copy(rows = it.rows + added) } } }
         MoneyField(draft.expectedTotalText, "Tổng hóa đơn (nếu có)") { v -> vm.updateSplit { it.copy(expectedTotalText = v) } }
     } else {
         AppCard {
             MoneyField(draft.equalTotalText, "Tổng hóa đơn") { v -> vm.updateSplit { it.copy(equalTotalText = v) } }
-            Lumps(around, { name -> draft.equalNames.any { it.equals(name, true) } }, many = true, onAdd = { adding = true }) { name ->
+            Lumps(around, { name -> draft.equalNames.any { it.equals(name, true) } }, many = true, onAdd = { asking = { name -> if (draft.names.none { it.equals(name, true) }) vm.updateSplit { it.copy(equalNames = it.equalNames + name) } } }) { name ->
                 dropped = dropped + name
                 vm.updateSplit { d ->
                     val without = d.equalNames.filterNot { it.equals(name, true) }
@@ -604,24 +586,7 @@ private fun SplitTab(vm: CucNoViewModel) {
         }
     }
 
-    if (addingPayer) PersonPickerDialog("Ai ứng?", null, everyone, null, onDismiss = { addingPayer = false }, onPick = { name ->
-        addingPayer = false
-        if (name != null) {
-            dropped = dropped + payer
-            vm.updateSplit { it.copy(payerName = name) }
-        }
-    })
-    if (adding) PersonPickerDialog("Thêm người", null, everyone, null, onDismiss = { adding = false }, onPick = { name ->
-        adding = false
-        if (name != null && draft.names.none { it.equals(name, true) }) vm.updateSplit { d ->
-            if (!items) d.copy(equalNames = d.equalNames + name)
-            else {
-                // A blank first line is a form waiting to be filled, so it is used before a new one is added.
-                val blank = d.rows.firstOrNull { it.personName.isBlank() }
-                if (blank != null) d.copy(rows = d.rows.map { if (it.id == blank.id) it.copy(personName = name) else it }) else d.copy(rows = d.rows + SplitRow(personName = name))
-            }
-        }
-    })
+    asking?.let { then -> PersonPickerDialog("Ai đây?", null, everyone, null, onDismiss = { asking = null }, onPick = { name -> asking = null; name?.let(then) }) }
 }
 
 /** The total and the save button, always in reach. */
@@ -676,8 +641,9 @@ private fun SplitRowLine(row: SplitRow, look: Int?, onOpen: () -> Unit, onRemove
 }
 
 @Composable
-private fun SplitRowEditor(row: SplitRow, done: Boolean, onChange: (SplitRow) -> Unit, onDone: () -> Unit, onRemove: () -> Unit) {
+private fun SplitRowEditor(row: SplitRow, others: List<String>, done: Boolean, onChange: (SplitRow) -> Unit, onAsk: () -> Unit, onDone: () -> Unit, onRemove: () -> Unit) {
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (row.personName.isBlank()) Lumps(others, null, onAdd = onAsk) { onChange(row.copy(personName = it, personId = null)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(row.personName, { onChange(row.copy(personName = it, personId = null)) }, "Người", Modifier.weight(1f))
             Field(row.description, { onChange(row.copy(description = it)) }, "Món", Modifier.weight(1f))

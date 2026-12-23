@@ -7,8 +7,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
@@ -39,7 +41,6 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import com.cucno.app.R
 import com.cucno.app.ui.CucNoViewModel
-import com.cucno.app.ui.components.AppCard
 import com.cucno.app.ui.components.BackButton
 import com.cucno.app.ui.components.EggSwitch
 import com.cucno.app.ui.components.LocalLooks
@@ -53,6 +54,7 @@ import com.cucno.app.ui.components.lookOf
 import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.pictureChooser
 import com.cucno.app.ui.theme.CardShape
+import com.cucno.app.ui.theme.FieldShape
 import com.cucno.app.ui.theme.Ink
 import com.cucno.core.domain.model.MonthRecap
 import com.cucno.core.domain.model.MoneyVnd
@@ -80,8 +82,11 @@ fun MonthScreen(vm: CucNoViewModel, month: YearMonth, nav: AppNavigator) {
     val poster = recap?.let { posterOf(it, month, hide) }
 
     SheetScreen(header = {
-        BackButton { nav.back() }
-        TableTitle("Tháng ${month.monthValue}")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BackButton { nav.back() }
+            TableTitle("Tháng ${month.monthValue}")
+        }
+        Spacer(Modifier.height(14.dp))
     }) {
         when {
             loaded == null -> item { Box(Modifier.fillMaxWidth(), Alignment.Center) { Loading() } }
@@ -93,12 +98,10 @@ fun MonthScreen(vm: CucNoViewModel, month: YearMonth, nav: AppNavigator) {
                     }
                 }
                 item {
-                    AppCard {
-                        Row(Modifier.fillMaxWidth().toggleable(hide, role = Role.Switch, onValueChange = { hide = it }).heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Giấu số tiền", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Ink)
-                            EggSwitch(hide)
-                        }
+                    Row(Modifier.fillMaxWidth().clip(FieldShape).toggleable(hide, role = Role.Switch, onValueChange = { hide = it }).heightIn(min = 56.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Giấu số tiền", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Ink)
+                        EggSwitch(hide)
                     }
                 }
                 item {
@@ -126,14 +129,14 @@ fun MonthScreen(vm: CucNoViewModel, month: YearMonth, nav: AppNavigator) {
 private fun posterOf(recap: MonthRecap, month: YearMonth, hide: Boolean): Poster {
     val looks = LocalLooks.current
     @Composable
-    fun person(p: RecapPerson, lines: List<String>, amount: String? = null) =
-        PosterPerson(p.person.displayName, lookOf(p.person.id, p.person.displayName) ?: freeLook(looks.values), lines, amount)
+    fun person(p: RecapPerson, vararg lines: String) =
+        PosterPerson(p.person.displayName, lookOf(p.person.id, p.person.displayName) ?: freeLook(looks.values), lines.toList(), MoneyVnd.formatVnd(p.amountVnd).takeUnless { hide })
     return Poster(
         title = "Cục nợ của tháng ${month.monthValue}",
         foot = "Cục Nợ · ${recap.orders} đơn trong tháng",
-        biggest = person(recap.biggest, listOf("nợ ${recap.biggest.times} lần"), MoneyVnd.formatVnd(recap.biggest.amountVnd).takeUnless { hide }),
-        fastest = recap.fastest?.let { person(it, listOf("nhanh nhất,", durationWords(it.millis))) },
-        slowest = recap.slowest?.let { person(it, listOf("lì nhất,", durationWords(it.millis))) }
+        biggest = person(recap.biggest, "nợ ${recap.biggest.times} lần"),
+        fastest = recap.fastest?.let { person(it, "nhanh nhất,", durationWords(it.millis)) },
+        slowest = recap.slowest?.let { person(it, "lì nhất,", durationWords(it.millis)) }
     )
 }
 

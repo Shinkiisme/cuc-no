@@ -81,7 +81,7 @@ fun LazyListScope.groupOrder(vm: CucNoViewModel, nav: AppNavigator, d: SessionDa
         }
     }
     val all = payer == null || waiting != null
-    item { Transfers(vm, nav, d, g, busy) { all || it == ME } }
+    item { Transfers(vm, nav, d, g, busy) { from, _, _ -> all || from == ME } }
     if (all) item {
         val context = LocalContext.current
         val message = transferMessage(d.summary, vm.settings.payTo(d.summary.session.payerName))
@@ -100,10 +100,10 @@ fun LazyListScope.groupOrder(vm: CucNoViewModel, nav: AppNavigator, d: SessionDa
 
 /** The transfers of whoever [shown] says, still to be made or done. A row keeps its place when it is ticked off. */
 @Composable
-fun Transfers(vm: CucNoViewModel, nav: AppNavigator, d: SessionData, g: GroupLedger, busy: Boolean, shown: (fromId: String) -> Boolean) {
+fun Transfers(vm: CucNoViewModel, nav: AppNavigator, d: SessionData, g: GroupLedger, busy: Boolean, shown: (fromId: String, toId: String, done: Boolean) -> Boolean) {
     data class Row(val from: String, val to: String, val amount: Long, val payment: Payment?)
     val rows = (g.transfers.map { Row(it.fromId, it.toId, it.amountVnd, null) } + g.done.map { Row(it.fromId, it.toId, it.amountVnd, it.payment) })
-        .filter { shown(it.from) }.sortedWith(compareByDescending<Row> { it.amount }.thenBy { it.from }.thenBy { it.to })
+        .filter { shown(it.from, it.to, it.payment != null) }.sortedWith(compareByDescending<Row> { it.amount }.thenBy { it.from }.thenBy { it.to })
     ListCard(rows, dividerInset = 4.dp) { r ->
         val p = r.payment
         TransferRow(g, r.from, r.to, r.amount, done = p != null, note = if (p?.id?.startsWith(NETTED) == true) "Cấn trừ" else null, enabled = !busy,
