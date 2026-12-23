@@ -47,7 +47,7 @@ private fun repairNumbers(w: MutableList<String>, names: Set<String>) {
 }
 
 /** How a name sounds with the tone ignored: i and y are one sound, and so are d, gi and r, s and x, tr and ch, n and l. */
-private fun sound(word: String): String {
+internal fun sound(word: String): String {
     val folded = foldName(word).replace('y', 'i')
     return when {
         word.startsWith("đ") -> folded

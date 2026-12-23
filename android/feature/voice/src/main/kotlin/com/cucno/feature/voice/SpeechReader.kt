@@ -38,11 +38,12 @@ class SpeechReader(private val context: Context) {
     /**
      * Listens until [stopped] turns true or [MaxSeconds] pass, then returns the text.
      * [onHeard] gets the text so far, [onLevel] the loudness from 0 to 1. Needs the microphone permission.
+     * With [dishes] of a bill it listens for those and returns plain lower-case text for [dishesIn].
      */
-    suspend fun listen(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): Speech = lock.withLock {
+    suspend fun listen(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit, dishes: List<String> = emptyList()): Speech = lock.withLock {
         idle?.cancel()
         try {
-            record(names, stopped, onLevel, onHeard)
+            record(names, dishForms(dishes).takeIf { dishes.isNotEmpty() }, stopped, onLevel, onHeard)
         } finally {
             // shortcut: freed by a timer only; also free on onTrimMemory if small phones kill the app for memory.
             idle = CoroutineScope(Dispatchers.Default).launch {
@@ -52,7 +53,7 @@ class SpeechReader(private val context: Context) {
         }
     }
 
-    private suspend fun record(names: List<String>, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): Speech = coroutineScope {
+    private suspend fun record(names: List<String>, dishes: List<String>?, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): Speech = coroutineScope {
         // Recording starts at once; the model loads meanwhile and catches up. It is stored as soon as it exists, even if we are cancelled.
         val loading = async(Dispatchers.Default) { kept ?: recognizer(First).also { kept = it } }
         val loadingSecond = async(Dispatchers.Default) { val first = loading.await(); second ?: if (roomy()) recognizer(Second).also { second = it } else first }
@@ -73,7 +74,7 @@ class SpeechReader(private val context: Context) {
                         onLevel(loudness(chunk, n))
                         if (partial.isCompleted && loading.isCompleted) {
                             val heard = sound.copyOf(filled)
-                            partial = this@coroutineScope.launch(Dispatchers.Default) { onHeard(read(loading.await(), heard, names)) }
+                            partial = this@coroutineScope.launch(Dispatchers.Default) { onHeard(read(loading.await(), heard, names, dishes)) }
                         }
                     }
                 } finally {
@@ -85,10 +86,10 @@ class SpeechReader(private val context: Context) {
             withContext(Dispatchers.Default) {
                 val recognizer = loading.await()
                 val said = sound.copyOf(filled)
-                val text = read(recognizer, said, names)
+                val text = read(recognizer, said, names, dishes)
                 // A model repeats its own mistakes, another one makes different ones. On 688 made-up recordings this found
                 // 7 in 10 of the mistakes nothing else pointed at; the first model listening again found 3 in 10.
-                Speech(text, if (text.isEmpty()) emptyList() else Speeds.map { val other = loadingSecond.await(); ensureActive(); read(other, faster(said, it), names) }.distinct() - text)
+                Speech(text, if (text.isEmpty()) emptyList() else Speeds.map { val other = loadingSecond.await(); ensureActive(); read(other, faster(said, it), names, dishes) }.distinct() - text)
             }
         } finally {
             // The model must outlive the last decode.
@@ -106,16 +107,18 @@ class SpeechReader(private val context: Context) {
         // Beam search is what lets the saved names be listened for.
         decodingMethod = "modified_beam_search", maxActivePaths = 8, hotwordsScore = 4f))
 
-    internal fun read(recognizer: OfflineRecognizer, sound: FloatArray, names: List<String>): String {
+    /** [dishes] are the forms of a bill's dishes, null when it is not dishes being listened for. */
+    internal fun read(recognizer: OfflineRecognizer, sound: FloatArray, names: List<String>, dishes: List<String>? = null): String {
         if (loudest(sound) < Silence) return ""
         val words = names.map { it.uppercase().trim() }.filter { n -> n.isNotEmpty() && n.all { it.isLetter() || it == ' ' } }.distinct()
-        val stream = recognizer.createStream((words + OrderWords).joinToString("/"))
+        val stream = recognizer.createStream((words + OrderWords + dishes.orEmpty().map { "${it.uppercase()} :$DishScore" }).joinToString("/"))
         try {
             // Without some silence first, the opening word (usually a name) is often lost.
             val pause = FloatArray(SampleRate / 10)
             stream.acceptWaveform(pause + tidy(sound) + pause, SampleRate)
             recognizer.decode(stream)
-            return putNamesBack(recognizer.getResult(stream).text, names)
+            val text = recognizer.getResult(stream).text
+            return if (dishes == null) putNamesBack(text, names) else text.lowercase()
         } finally {
             stream.release()
         }
@@ -144,6 +147,8 @@ class SpeechReader(private val context: Context) {
         internal const val First = "speech"
         internal const val Second = "speech2"
         private const val KeepMillis = 30_000L
+
+        private const val DishScore = 3f
 
         // Money and dish words, listened for more weakly than the names.
         private val OrderWords = (
