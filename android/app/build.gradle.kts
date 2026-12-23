@@ -20,6 +20,8 @@ android {
         targetSdk = 36
         versionCode = 9
         versionName = "1.7.0"
+        // The code is private; only finished versions go to this public page.
+        buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Shinkiisme/cuc-no-apk/releases/latest\"")
     }
 
     signingConfigs {
@@ -32,6 +34,8 @@ android {
     }
 
     buildTypes {
+        // Signed with another key, so it could not install a released version anyway: it asks the computer the emulator runs on.
+        debug { buildConfigField("String", "UPDATE_URL", "\"http://10.0.2.2:8787/latest.json\"") }
         release {
             optimization { enable = true }
             signingConfig = signingConfigs.findByName("release")
@@ -75,6 +79,7 @@ dependencies {
     implementation(project(":feature:scan"))
     implementation(project(":feature:voice"))
 
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.core.ktx)
     implementation(libs.opencv) // Already packed for faces; here it draws QR codes.
     implementation(libs.androidx.activity.compose)

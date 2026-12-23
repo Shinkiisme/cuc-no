@@ -113,7 +113,8 @@ class AppGraph(
     val enrollment: FaceEnrollmentManager,
     val settings: AppSettingsStore,
     val billReader: BillPhotoReader,
-    val speech: SpeechReader
+    val speech: SpeechReader,
+    val updater: Updater
 )
 
 class CucNoApplication : Application() {
@@ -135,7 +136,7 @@ class CucNoApplication : Application() {
         graph = AppGraph(
             repository, database.ledgerDao(), allowlist, bridge, faceEngine,
             FaceEnrollmentManager(faceEngine, repository), AppSettingsStore(this),
-            BillPhotoReader(this), SpeechReader(this)
+            BillPhotoReader(this), SpeechReader(this), Updater(this)
         )
         appScope.launch { allowlist.enabledPackages.collect { NotificationRuntime.health.setEnabledPackages(it) } }
         appScope.launch { MoneyAlerts(this@CucNoApplication).follow(repository.observePendingNotificationDrafts()) { graph.settings.alerts } }

@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.cucno.app.CucNoApplication
+import com.cucno.app.Updater
 import com.cucno.app.SpentAsk
 import com.cucno.app.orderTitle
 import com.cucno.app.ui.create.BillState
@@ -229,10 +230,37 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     val allowlist: BankAllowlist = graph.allowlist
     val health: ListenerHealthMonitor = NotificationRuntime.health
     val settings = graph.settings
+    val updater = graph.updater
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
     fun notify(message: String) { _messages.trySend(message) }
+
+    /** By itself once a day and without a word; [byHand] at once, saying what came of it. */
+    fun checkUpdate(byHand: Boolean = false) {
+        viewModelScope.launch {
+            val answered = updater.check(byHand)
+            if (byHand && !answered) notify("Chưa hỏi được. Xem lại mạng nhé.") else if (byHand && updater.found == null) notify("Đang là bản mới nhất rồi")
+        }
+    }
+
+    /** Fetches the new version, or installs it when it is here. */
+    fun update() {
+        try {
+            if (updater.step != Updater.Step.Ready) updater.download(byHand = true) else if (!updater.install()) notify("File hỏng rồi. Tải lại nhé.")
+        } catch (_: RuntimeException) {
+            // No download service, no shared storage or no installer.
+            notify("Máy này không tự cập nhật được")
+        }
+    }
+
+    /** One look at how far the download is. */
+    suspend fun followUpdate() {
+        val before = updater.step
+        val wrong = updater.follow()
+        // The installer only comes up by itself for somebody who asked for it.
+        if (wrong != null) notify(wrong) else if (before is Updater.Step.Loading && updater.step == Updater.Step.Ready && updater.wanted) update()
+    }
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()

@@ -101,6 +101,15 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
             ListRow("Bớt vô tri", Modifier.toggleable(vm.settings.calm, role = Role.Switch) { vm.settings.calm = it }, meta = "Mọi người đứng yên.",
                 trailing = { EggSwitch(vm.settings.calm) })
         }
+        item { SectionHeader("Bản mới") }
+        item {
+            ListRow("Tự cập nhật", Modifier.toggleable(vm.updater.auto, role = Role.Switch) { vm.updater.auto = it; vm.checkUpdate() },
+                meta = "Có Wi-Fi thì tự tải, bạn chỉ bấm Cài.", trailing = { EggSwitch(vm.updater.auto) })
+        }
+        item {
+            if (vm.updater.found != null) UpdateOffer(vm, canWait = false)
+            else FilledTonalButton(onClick = { vm.checkUpdate(byHand = true) }, modifier = Modifier.cta()) { Text("Tìm bản mới") }
+        }
         item { SectionHeader("Nhận tiền") }
         item {
             val accounts = vm.settings.payTos.toList()
@@ -166,7 +175,7 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
         item {
             AppCard {
                 Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Miễn phí, không dùng mạng.\nẢnh và giọng nói dùng xong là bỏ.")
+                MutedText("Miễn phí. Chỉ dùng mạng để tải bản mới.\nẢnh và giọng nói dùng xong là bỏ.")
                 TextButton(onClick = { showLicenses = true }) { Text("Giấy phép nguồn mở") }
             }
         }

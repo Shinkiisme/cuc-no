@@ -75,16 +75,16 @@ fun Cluster(names: List<String>, size: Dp = 30.dp) {
     Row(horizontalArrangement = Arrangement.spacedBy(size * -0.3f), verticalAlignment = Alignment.Bottom) { looksFor(names).take(4).forEach { Buddy(it, size) } }
 }
 
-/** Something that turned up by itself and is one tap away. The whole card is the button. */
+/** Something that turned up by itself and is one tap away. The whole card is the button, unless there is no [action] just now. */
 @Composable
-fun Offer(title: String, body: String, action: String, onClick: () -> Unit, picture: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(CardShape).background(Soft).clickable(role = Role.Button, onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+fun Offer(title: String, body: String, action: String?, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(CardShape).background(Soft).clickable(enabled = action != null, role = Role.Button, onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         picture()
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Ink)
             MutedText(body)
         }
-        Text(action, style = MaterialTheme.typography.labelLarge, color = OnAction, modifier = Modifier.background(Action, ButtonShape).padding(horizontal = 18.dp, vertical = 12.dp))
+        if (action != null) Text(action, style = MaterialTheme.typography.labelLarge, color = OnAction, modifier = Modifier.background(Action, ButtonShape).padding(horizontal = 18.dp, vertical = 12.dp))
     }
 }

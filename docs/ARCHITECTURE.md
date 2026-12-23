@@ -36,7 +36,8 @@ This document defines the multi-module architecture, ownership boundaries, and n
 2. **Human Confirmation Required**: Neither bank notifications nor AI suggestions may auto-close or auto-subtract an obligation without explicit user confirmation.
 3. **On-Device Privacy**:
    - Bank notifications, raw notification text, OTPs, account balances, and face photos/embeddings stay 100% on-device.
-   - The app has no `INTERNET` permission. The manifest removes the one ML Kit asks for, so nothing here can be sent anywhere.
+   - The network is used for one thing: finding and fetching new versions of the app (`Updater`). `network_security.xml` trusts no address but GitHub's, so TLS to anywhere else fails for every library in the app, and the manifest removes the service ML Kit reports its use through. The request carries nothing about the user, not even the phone's model. With "Tự cập nhật" off, nothing is asked until the user taps "Tìm bản mới".
+   - Android refuses an update that is not signed with the release key, and `Updater.install` refuses a file that is another app or an older version.
    - Camera frames of the scan screen stay in memory and are dropped one by one. The camera permission is asked when that screen or the bill camera is first used, and both have a way on without it.
    - Photos and speech are read and dropped. A face is remembered only after the user turns the switch on and saves the order.
    - Never log raw notification content, OTPs, or balances.

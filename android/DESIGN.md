@@ -62,7 +62,9 @@ Then:
 
 **Before the next one** nobody has to be asked for money: "Ai trả?" (`ui/turn`) puts whoever is here on a seesaw. Who owes most is heaviest, slides to the end and gets the bill on the head; the plank can be pushed the other way and does not change its mind. "Huy trả rồi" writes that bill and sets off what Huy and I owe each other, and the page says beforehand how it will end. When nobody owes anything, "Bốc đại" picks somebody.
 
-One offer at a time lies on the ledger page, under its main button: first the one to let the phone notice payments, answered once, then whose turn it is. When everybody owes the same, the main button sends the group picture instead of singling somebody out.
+**A new version** comes by itself: found once a day, fetched over Wi-Fi, and then a card says "Tải xong bản 1.8.0" with "Cài". The lump on the card is as big as what has arrived. The installer only opens by itself for somebody who tapped "Cập nhật", which also spends mobile data. "Tự cập nhật" under "Bản mới" in the settings turns this off; "Tìm bản mới" is the way by hand.
+
+One offer at a time lies on the ledger page, under its main button: first a new version, then the one to let the phone notice payments, answered once, then whose turn it is. When everybody owes the same, the main button sends the group picture instead of singling somebody out.
 
 ## Colour
 

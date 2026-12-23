@@ -103,6 +103,7 @@ import com.cucno.app.ui.navigation.CreateRoute
 import com.cucno.app.ui.moneyIn
 import com.cucno.app.ui.orderStatus
 import com.cucno.app.ui.sendGroupPicture
+import com.cucno.app.ui.settings.UpdateOffer
 import com.cucno.app.ui.standing
 import com.cucno.app.ui.theme.CardShape
 import com.cucno.app.ui.theme.ChiliInk
@@ -146,7 +147,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val health by vm.health.snapshot.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshListenerPermission() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshListenerPermission(); vm.checkUpdate() }
 
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -221,7 +222,8 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
             )
         }
         // Whoever is behind on the bills pays the next one.
-        if (health.state == ListenerConnectionState.NOT_ENABLED && !vm.settings.listenHintSeen) item { ListenOffer(vm, nav) }
+        if (vm.updater.found?.let { it.name != vm.updater.putOff } == true) item { UpdateOffer(vm, canWait = true) }
+        else if (health.state == ListenerConnectionState.NOT_ENABLED && !vm.settings.listenHintSeen) item { ListenOffer(vm, nav) }
         else nextPayer(orders, usualCrowd(orders).map { it.id } + ME)?.let { id -> item { TurnOffer(id, vm, nav) } }
         items(waiting.drop(1), key = { "u-" + it.id }) { p ->
             WaitingMoney("${p.senderName ?: "Ai đó"} gửi ${MoneyVnd.formatVnd(p.amountVnd)}",
