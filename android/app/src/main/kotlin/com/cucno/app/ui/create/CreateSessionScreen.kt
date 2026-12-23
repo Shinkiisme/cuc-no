@@ -182,10 +182,11 @@ private fun PhotoTab(vm: CucNoViewModel, nav: AppNavigator) {
     if (photo.image == null) AppCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.Bottom) { Buddy(12, 72.dp); Buddy(9, 104.dp); Buddy(1, 84.dp) }
-            Text("Có ảnh cả nhóm?", style = MaterialTheme.typography.titleLarge, color = Ink)
+            Text("Cả nhóm đang ở đây?", style = MaterialTheme.typography.titleLarge, color = Ink)
             Text("App đoán ai có mặt, khỏi gõ tên.\nẢnh không lưu lại.",
                 style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-            MainButton(onClick = choose) { Text("Chọn ảnh") }
+            MainButton(onClick = nav::scan) { Text("Giơ máy lên") }
+            FilledTonalButton(onClick = { choose() }, modifier = Modifier.cta()) { Text("Chọn ảnh") }
         }
     }
     if (photo.loading) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Loading() }
@@ -203,16 +204,7 @@ private fun PhotoTab(vm: CucNoViewModel, nav: AppNavigator) {
         }
     }
     val fresh = vm.newFaces(photo).values
-    if (fresh.isNotEmpty()) AppCard {
-        Row(Modifier.fillMaxWidth().toggleable(photo.remember, role = Role.Switch, onValueChange = vm::rememberFaces).heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Nhớ mặt ${fresh.joinToString(", ")}", style = MaterialTheme.typography.titleSmall, color = Ink)
-                MutedText("Để lần sau app tự đoán. Hỏi họ trước đã. Chỉ lưu trên máy này.")
-            }
-            EggSwitch(photo.remember)
-        }
-    }
+    if (fresh.isNotEmpty()) RememberFaces(fresh, photo.remember, vm::rememberFaces)
     SectionHeader("Ai tham gia")
     Lineup(photo.participants) { addingExtra = true }
     if (photo.participants.isNotEmpty()) Wrap { photo.participants.forEach { name -> RemovableChip(name) { vm.removeParticipant(name) } } }
@@ -244,6 +236,21 @@ private fun PhotoTab(vm: CucNoViewModel, nav: AppNavigator) {
     }
     if (addingExtra) PersonPickerDialog("Thêm người", null, everyone, null,
         onPick = { it?.let(vm::addExtraParticipant); addingExtra = false }, onDismiss = { addingExtra = false })
+}
+
+/** Faces are only learned when the user says so, having asked them. */
+@Composable
+internal fun RememberFaces(names: Collection<String>, on: Boolean, onChange: (Boolean) -> Unit) {
+    AppCard {
+        Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Nhớ mặt ${names.joinToString(", ")}", style = MaterialTheme.typography.titleSmall, color = Ink)
+                MutedText("Để lần sau app tự đoán. Hỏi họ trước đã. Chỉ lưu trên máy này.")
+            }
+            EggSwitch(on)
+        }
+    }
 }
 
 @Composable

@@ -51,7 +51,19 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
             }
         }
 
-    private fun run(bitmap: Bitmap): List<DetectedFaceBox> {
+    /**
+     * The faces of one camera frame, already upright, about 640 px. Nothing is kept. A vector, the slow part, is only
+     * made for the faces [wanted] asks for.
+     */
+    suspend fun look(frame: Bitmap, wanted: (NormalizedRect) -> Boolean): List<DetectedFaceBox> =
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                ensureInitialized()
+                run(frame, wanted)
+            }
+        }
+
+    private fun run(bitmap: Bitmap, wanted: (NormalizedRect) -> Boolean = { true }): List<DetectedFaceBox> {
         val w = bitmap.width
         val h = bitmap.height
         val rgba = Mat(); val bgr = Mat(); val faces = Mat()
@@ -64,13 +76,14 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
                 val row = FloatArray(15).also { faces.get(i, 0, it) }
                 val x = row[0]; val y = row[1]; val bw = row[2]; val bh = row[3]
                 val landmarks = (0 until 5).map { FaceLandmark(row[4 + it * 2] / w, row[5 + it * 2] / h) }
-                val (embedding, blurScore) = embed(bgr, faces.row(i))
+                val box = NormalizedRect(
+                    (x / w).coerceIn(0f, 1f), (y / h).coerceIn(0f, 1f),
+                    ((x + bw) / w).coerceIn(0f, 1f), ((y + bh) / h).coerceIn(0f, 1f)
+                )
+                val (embedding, blurScore) = if (wanted(box)) embed(bgr, faces.row(i)) else null to 0f
                 out += DetectedFaceBox(
                     index = i,
-                    box = NormalizedRect(
-                        (x / w).coerceIn(0f, 1f), (y / h).coerceIn(0f, 1f),
-                        ((x + bw) / w).coerceIn(0f, 1f), ((y + bh) / h).coerceIn(0f, 1f)
-                    ),
+                    box = box,
                     confidence = row[14],
                     landmarks = landmarks,
                     embedding = embedding,

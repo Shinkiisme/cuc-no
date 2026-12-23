@@ -98,6 +98,10 @@ fun BillTab(vm: CucNoViewModel) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) shot?.let(vm::readBill) }
     val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val photograph = { vm.newShot().let { shot = it; try { camera.launch(it) } catch (_: android.content.ActivityNotFoundException) { vm.notify("Máy này không có app chụp ảnh") } } }
+    // Declaring the camera for the scan screen makes Android refuse the photo intent until this is granted.
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) photograph() else vm.notify("Chưa được dùng máy ảnh. Bật lại trong phần quyền của app.")
+    }
     var editing by remember { mutableStateOf<BillItem?>(null) }
     var charging by remember { mutableStateOf<BillCharge?>(null) }
 
@@ -114,7 +118,7 @@ fun BillTab(vm: CucNoViewModel) {
                 Text("Chụp hóa đơn là đủ", style = MaterialTheme.typography.titleLarge, color = Ink)
                 Text("App đọc món và giá, bạn chỉ ai ăn gì.\nĐơn GrabFood, ShopeeFood cũng đọc.",
                     style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-                MainButton(onClick = photograph) { Text("Chụp hóa đơn") }
+                MainButton(onClick = { allow.launch(android.Manifest.permission.CAMERA) }) { Text("Chụp hóa đơn") }
                 FilledTonalButton(onClick = { choose() }, modifier = Modifier.cta()) { Text("Chọn ảnh") }
             }
         }

@@ -3,7 +3,7 @@ Cục Nợ dùng các thành phần nguồn mở sau. Cảm ơn các tác giả.
 - Bricolage Grotesque (phông chữ): SIL Open Font License 1.1
 - YuNet (tìm khuôn mặt): MIT License
 - ONNX Runtime (chạy mô hình giọng nói): MIT License
-- SFace (so khuôn mặt), OpenCV, AndroidX, Jetpack Compose, Kotlin, kotlinx: Apache License 2.0
+- SFace (so khuôn mặt), OpenCV, AndroidX (cả CameraX), Jetpack Compose, Kotlin, kotlinx: Apache License 2.0
 - sherpa-onnx (nghe giọng nói), mô hình tiếng Việt zzasdf/viet_iter3_pseudo_label: Apache License 2.0
 
 Đọc chữ trong ảnh hóa đơn dùng ML Kit của Google, theo Điều khoản dịch vụ của ML Kit (developers.google.com/ml-kit/terms). Thư viện này không phải nguồn mở.

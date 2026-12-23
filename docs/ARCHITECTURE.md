@@ -37,6 +37,7 @@ This document defines the multi-module architecture, ownership boundaries, and n
 3. **On-Device Privacy**:
    - Bank notifications, raw notification text, OTPs, account balances, and face photos/embeddings stay 100% on-device.
    - The app has no `INTERNET` permission. The manifest removes the one ML Kit asks for, so nothing here can be sent anywhere.
+   - Camera frames of the scan screen stay in memory and are dropped one by one. The camera permission is asked when that screen or the bill camera is first used, and both have a way on without it.
    - Photos and speech are read and dropped. A face is remembered only after the user turns the switch on and saves the order.
    - Never log raw notification content, OTPs, or balances.
    - `android:allowBackup="false"` with explicit backup and data-extraction exclusion rules.
@@ -53,6 +54,7 @@ This document defines the multi-module architecture, ownership boundaries, and n
 7. **Face Recognition Safety**:
    - Requires at least `minEnrolledPeople` (default 2) enrolled profiles, cosine score `>= 0.40f`, and margin `top1 - top2 >= 0.10f` (`FaceRecognitionConfig`, measured in `feature/face/CALIBRATION.md`).
    - Without a clear face in the photo the detector looks again at half size, because it misses a face that fills the picture.
+   - Live, on the scan screen (`LiveFaces`): a face is named after the same suggestion in 3 frames, asked about after 8 clear frames without one, and vectors are only made for faces not yet named or due a check.
    - If two or more faces in the same photo match the same person, none are auto-assigned to that person (`AMBIGUOUS_DUPLICATE_IN_PHOTO`).
 8. **Draft Anti-Overwrite Guard**:
    - Each parsed draft line carries a monotonic `rowVersion`. Late results must be discarded if `rowVersion` changed while waiting.

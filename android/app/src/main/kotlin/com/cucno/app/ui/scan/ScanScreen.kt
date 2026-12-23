@@ -1,10 +1,241 @@
 package com.cucno.app.ui.scan
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cucno.app.ui.CucNoViewModel
+import com.cucno.app.ui.MainUiFormatting
+import com.cucno.app.ui.SplitDraft
+import com.cucno.app.ui.components.FilledTonalButton
+import com.cucno.app.ui.components.Lumps
+import com.cucno.app.ui.components.MainButton
+import com.cucno.app.ui.components.SymbolIcon
+import com.cucno.app.ui.components.Symbols
+import com.cucno.app.ui.components.TextButton
+import com.cucno.app.ui.components.looksFor
+import com.cucno.app.ui.computeSplit
+import com.cucno.app.ui.create.PersonPickerDialog
+import com.cucno.app.ui.create.RememberFaces
 import com.cucno.app.ui.navigation.AppNavigator
+import com.cucno.app.ui.navigation.CreateRoute
+import com.cucno.app.ui.theme.Card
+import com.cucno.app.ui.theme.FaceInk
+import com.cucno.app.ui.theme.Ink
+import com.cucno.app.ui.theme.Muted
+import com.cucno.app.ui.theme.TabularNumbers
+import com.cucno.core.domain.model.FaceTemplateRecord
+import com.cucno.core.domain.model.ME
+import com.cucno.core.domain.model.ME_NAME
+import com.cucno.core.domain.model.MoneyVnd
+import com.cucno.core.domain.model.SessionLedgerSummary
+import com.cucno.core.domain.model.SplitComputationResult
+import com.cucno.core.domain.model.SplitMode
+import com.cucno.feature.face.FaceMatcher
+import com.cucno.feature.face.LiveFaces
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
+/** What the screen knows about the table. It outlives a turn of the phone, not the screen. */
+class ScanModel : ViewModel() {
+    val faces = LiveFaces()
+    val sprites = Sprites()
+    var templates: List<FaceTemplateRecord>? = null
+    var frame by mutableStateOf<Frame?>(null)
+    var table by mutableStateOf(listOf<String>())
+    var waiting by mutableStateOf(false)
+    var remember by mutableStateOf(false)
+    var front by mutableStateOf(false)
+    /** Why there is nothing to see, when it is not a matter of permission. */
+    var broken by mutableStateOf<String?>(null)
+
+    fun refresh() {
+        table = faces.table
+        waiting = faces.shown().any { it.state == LiveFaces.State.STRANGER }
+    }
+}
+
+/** What this person still has to give me, over all orders. */
+private fun owesMe(orders: List<SessionLedgerSummary>, id: String) = orders.sumOf { o ->
+    o.group?.transfers?.filter { it.fromId == id && it.toId == ME }?.sumOf { it.amountVnd }
+        ?: o.personSummaries.filter { it.person.id == id }.sumOf { it.remainingVnd }
+}
 
 /** Point the phone at the table: everybody it knows gets their part of the bill dropped on their head. */
 @Composable
 fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
+    val context = LocalContext.current
+    val model: ScanModel = viewModel()
+    val draft by vm.split.collectAsStateWithLifecycle()
+    val everyone by vm.everyone.collectAsStateWithLifecycle()
+    val people by vm.people.collectAsStateWithLifecycle()
+    val orders by vm.orders.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val standIn = remember { standInFrame(context) }
+
+    fun may() = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var allowed by remember { mutableStateOf(may()) }
+    var refused by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; refused = !it }
+    LaunchedEffect(Unit) { if (!allowed && !refused && standIn == null) ask.launch(Manifest.permission.CAMERA) }
+    // Back from the phone's settings.
+    LifecycleResumeEffect(Unit) { allowed = may(); onPauseOrDispose {} }
+    val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    val seeing = model.broken == null && (standIn != null || allowed && hasCamera)
+
+    val amount = draft.equalTotalText.takeIf { draft.mode == SplitMode.EQUAL }?.let(MainUiFormatting::parseVndInput)
+    val names = listOf(ME_NAME) + model.table
+    // Everybody at the table and me share it equally.
+    val parts: Map<String, Long> = remember(amount, names, everyone) {
+        if (amount == null) emptyMap() else (computeSplit(SplitDraft(mode = SplitMode.EQUAL, equalTotalText = amount.toString(), equalNames = names), everyone) as? SplitComputationResult.Valid)
+            ?.lines?.associate { it.displayName to it.amountVnd }.orEmpty()
+    }
+    val owed: Map<String, Long> = if (amount != null) parts else remember(model.table, people, orders) {
+        model.table.associateWith { name -> people.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.let { owesMe(orders, it.id) } ?: 0L }
+    }
+
+    suspend fun look(bitmap: Bitmap, frame: Frame) {
+        try {
+            val templates = model.templates ?: vm.faceTemplates().also { model.templates = it }
+            val faces = vm.lookAt(bitmap) { model.faces.wants(it, SystemClock.elapsedRealtime()) }
+            val known = FaceMatcher.match(faces, templates, vm.people.value.associateBy { it.id })
+            model.faces.update(faces, known, SystemClock.elapsedRealtime())
+            model.frame = frame
+            model.refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // A missing native library or model.
+            model.broken = "Máy này không nhận mặt được."
+        }
+    }
+
+    var picking by remember { mutableStateOf<LiveFaces.Seen?>(null) }
+    var byHand by rememberSaveable { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var hasFront by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(FaceInk)) {
+        val tallest = maxHeight * 0.6f
+        if (seeing) {
+            if (standIn != null) {
+                Image(standIn.asImageBitmap(), "Ảnh thử", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                LaunchedEffect(standIn) { while (model.broken == null) { look(standIn, Frame(standIn.width, standIn.height, 0, false)); delay(100) } }
+            } else ScanCamera(model.front, { hasFront = it }, ::look, { model.broken = "Không mở được máy ảnh." }, Modifier.fillMaxSize())
+            ScanOverlay(model, owed, amount != null, looksFor(model.table), onTap = { picking = it })
+        } else Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 72.dp)
+            .clip(RoundedCornerShape(24.dp)).background(Card).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(when {
+                model.broken != null -> model.broken.orEmpty()
+                !hasCamera -> "Máy này không có máy ảnh."
+                else -> "Chưa được dùng máy ảnh."
+            }, style = MaterialTheme.typography.titleSmall, color = Ink, textAlign = TextAlign.Center)
+            if (model.broken == null && hasCamera) FilledTonalButton(onClick = {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }) { Text("Mở cài đặt") }
+        }
+
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = { nav.back() }, modifier = Modifier.size(48.dp).background(Card, CircleShape)) { SymbolIcon(Symbols.Close, 32.dp, description = "Đóng") }
+            if (seeing) Text("Không lưu ảnh.", style = MaterialTheme.typography.labelSmall, color = Muted, modifier = Modifier.background(Card, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp))
+            if (seeing && hasFront) FilledTonalButton(onClick = { model.front = !model.front }) { Text(if (model.front) "Máy sau" else "Máy trước") }
+            else Box(Modifier.size(48.dp))
+        }
+
+        // Said aloud as people are found; the row under "Chọn tay" is the way to work with them.
+        model.table.lastOrNull()?.let { name ->
+            val part = owed[name] ?: 0L
+            val said = "Thấy $name" + if (part > 0) ", ${MoneyVnd.formatVnd(part)}" else ""
+            Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = said })
+        }
+
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = tallest)
+            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Card).verticalScroll(rememberScrollState())
+            .navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (amount != null) Text("${MainUiFormatting.shortVnd(amount)} chia ${names.size}", style = MaterialTheme.typography.titleLarge.merge(TabularNumbers), color = Ink)
+            val fresh = model.faces.learnable.filterKeys { it in model.table }
+            if (fresh.isNotEmpty()) RememberFaces(fresh.keys, model.remember) { model.remember = it }
+            if (model.table.isNotEmpty() && !(seeing && model.waiting)) MainButton(enabled = !busy, onClick = {
+                if (amount != null) {
+                    // Only for learning; without consent nothing of the faces goes any further.
+                    if (model.remember) vm.fromScan(model.table, fresh, true)
+                    vm.updateSplit { it.copy(equalNames = names) }
+                    vm.saveSplit { nav.back(); nav.tab("ledger") }
+                } else {
+                    vm.fromScan(model.table, fresh, model.remember)
+                    vm.transferPhotoToSplit()
+                    nav.back(); nav.tab(CreateRoute)
+                }
+            }) { Text(if (amount != null) "Chia luôn" else "Chia tiền") }
+            TextButton(onClick = { byHand = !byHand }) { Text("Chọn tay", style = MaterialTheme.typography.labelMedium) }
+            if (byHand || !seeing) Lumps((people.map { it.displayName } + model.table).distinct(), { it in model.table }, many = true, onAdd = { adding = true }) { name ->
+                if (name in model.table) model.faces.remove(name) else model.faces.add(name)
+                model.refresh()
+            }
+        }
+    }
+
+    picking?.let { seen ->
+        PersonPickerDialog("Ai đây?", null, people, seen.name,
+            onPick = { name ->
+                if (name == null) seen.name?.let(model.faces::remove) else model.faces.name(seen, name)
+                model.refresh(); picking = null
+            },
+            onDismiss = {
+                if (seen.state == LiveFaces.State.STRANGER) { model.faces.ignore(seen.id); model.refresh() }
+                picking = null
+            })
+    }
+    if (adding) PersonPickerDialog("Thêm người", null, people, null,
+        onPick = { it?.let(model.faces::add); model.refresh(); adding = false }, onDismiss = { adding = false })
 }
