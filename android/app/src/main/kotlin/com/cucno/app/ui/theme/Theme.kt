@@ -69,6 +69,11 @@ val Pan get() = pick(0xFF33405F, 0xFF0F1528)
 val Bread = Color(0xFFEBAF63)
 val BreadCut = Color(0xFFFBDDA6)
 val Crust = Color(0xFF2B1A05)
+/** The seesaw that says whose turn it is, and the paper that lands on them. */
+val Plank = Color(0xFFC58A55)
+val PlankLeg = Color(0xFF9C6638)
+val Paper = Color(0xFFFFFFFF)
+val PaperLine = Color(0xFFB3C1D6)
 
 /** Frames over a photo, whatever is in it. */
 val FrameKnown = Color(0xFF9ED38A)

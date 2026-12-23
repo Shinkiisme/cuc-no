@@ -85,6 +85,21 @@ fun balances(orders: List<SessionLedgerSummary>): Map<String, Long> {
     return out
 }
 
+/** Whoever is furthest behind on the bills pays the next one; null when none of [ids] owes anything. shortcut: a tie goes to the first. */
+fun nextPayer(orders: List<SessionLedgerSummary>, ids: Collection<String>): String? {
+    val all = balances(orders)
+    return ids.filter { (all[it] ?: 0) < 0 }.minByOrNull { all.getValue(it) }
+}
+
+/** What this person owes me over all [orders], less what I owe them. Counts the same orders as [bothWays]. */
+fun owesMe(orders: List<SessionLedgerSummary>, personId: String): Long = orders.sumOf { o ->
+    (o.personSummaries.firstOrNull { it.person.id == personId && it.canRemindIndividually }?.remainingVnd ?: 0) -
+        (o.group?.transfers?.firstOrNull { it.fromId == ME && it.toId == personId }?.amountVnd ?: 0)
+}
+
+/** What is left between somebody and me: above zero they owe it. */
+fun restWords(name: String, leftVnd: Long) = when { leftVnd > 0 -> "$name còn ${MoneyVnd.formatVnd(leftVnd)}"; leftVnd < 0 -> "Tôi còn ${MoneyVnd.formatVnd(-leftVnd)}"; else -> "Hết nợ nhau" }
+
 /** The friends I share a bill with most often lately; the latest ones when nobody stands out. */
 fun usualCrowd(orders: List<SessionLedgerSummary>): List<Person> {
     val lately = orders.sortedByDescending { it.session.createdAtMillis }.take(10).map { o -> (o.group?.people ?: o.personSummaries.map { it.person }).filter { it.id != ME } }.filter { it.isNotEmpty() }

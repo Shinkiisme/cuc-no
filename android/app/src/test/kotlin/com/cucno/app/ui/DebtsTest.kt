@@ -46,6 +46,15 @@ class DebtsTest {
         assertEquals(0L, all.values.sum())
     }
 
+    @Test fun whoeverIsFurthestBehindPaysNext() {
+        val orders = listOf(order("a", 1, Triple("Lan", 40_000L, null), Triple("Vy", 90_000L, null)), order("b", 2, Triple(ME, 60_000L, "Lan")))
+        assertEquals("Vy", nextPayer(orders, listOf(ME, "Lan", "Vy")))
+        assertNull("Lan is ahead and I am even", nextPayer(orders, listOf("Lan")))
+        assertNull(nextPayer(emptyList(), listOf(ME, "Lan")))
+        assertEquals(-20_000L, owesMe(orders, "Lan"))
+        assertEquals(listOf("Vy còn 90.000đ", "Tôi còn 20.000đ", "Hết nợ nhau"), listOf(restWords("Vy", 90_000), restWords("Lan", -20_000), restWords("Lan", 0)))
+    }
+
     @Test fun usualCrowdIsWhoComesMostOften() {
         val both = arrayOf(Triple("Lan", 10_000L, null as String?), Triple("Vy", 10_000L, null))
         fun ids(vararg orders: SessionLedgerSummary) = usualCrowd(orders.toList()).map { it.id }

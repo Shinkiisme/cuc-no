@@ -373,10 +373,25 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     /** Sets off what two people owe each other; only ever on request. */
-    fun setOff(person: Person, both: BothWays) {
-        val left = both.theyOweVnd - both.iOweVnd
-        val rest = when { left > 0 -> "${person.displayName} còn ${MoneyVnd.formatVnd(left)}"; left < 0 -> "Tôi còn ${MoneyVnd.formatVnd(-left)}"; else -> "Hết nợ nhau" }
-        mutate("Đã cấn trừ. $rest") { action -> repository.settle(both.moves, action, netted = true) }
+    fun setOff(person: Person, both: BothWays) = mutate("Đã cấn trừ. ${restWords(person.displayName, both.theyOweVnd - both.iOweVnd)}") { action -> repository.settle(both.moves, action, netted = true) }
+
+    /** The bill whose turn it was, shared equally by [names]. What the payer and I owe each other because of it is set off right away. */
+    fun payTurn(payerName: String, amountVnd: Long, names: List<String>, onDone: () -> Unit) {
+        val known = everyone.value
+        val resolver = PersonResolver(known)
+        val result = computeSplit(SplitDraft(payerName = payerName, mode = SplitMode.EQUAL, equalTotalText = amountVnd.toString(), equalNames = names), known, resolver)
+        if (result !is SplitComputationResult.Valid || result.collectibleLines.isEmpty()) return notify("Chọn thêm người chia đã")
+        val payer = payer(payerName, resolver)
+        val before = orders.value
+        mutate(if (payer == null) "Đã ghi tôi trả" else "Đã ghi $payerName trả", onDone) { action ->
+            val session = repository.createSessionWithObligations("Đơn " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()), payer?.displayName ?: ME_NAME, result.lines, payer = payer)
+            selectSession(session.id)
+            val all = before + listOfNotNull(repository.observeSessionSummary(session.id).first())
+            val moves = (if (payer != null) listOf(payer.id) else result.collectibleLines.map { it.personId }).flatMap { bothWays(all, it)?.moves.orEmpty() }
+            // The order is in the book by now. If money came in meanwhile and the rest cannot be set off, the person's page still offers it.
+            if (moves.isNotEmpty()) try { repository.settle(moves, action, netted = true) } catch (_: IllegalArgumentException) { }
+            MutationResult.Success(Unit, session.revision)
+        }
     }
 
     fun undoSettlement(payment: Payment, onDone: () -> Unit = {}) = mutate("Đã hoàn tác", onDone) { action -> repository.undoSettlement(payment.id, action) }
