@@ -119,7 +119,8 @@ class CucNoApplication : Application() {
         val database = CucNoDatabase.create(this)
         val repository = LedgerRepositoryImpl(database, KeystoreTemplateCipher())
         val allowlist = BankAllowlist.fromContext(this, BankAllowlist.DEFAULT_BANKS + listOfNotNull(BankAllowlist.DEMO_BANK.takeIf { BuildConfig.DEBUG }))
-        val bridge = NotificationIngestionBridge(allowlist, repository, VietnameseBankNotificationParser())
+        val bridge = NotificationIngestionBridge(allowlist, repository, VietnameseBankNotificationParser(),
+            onSpent = { SpentAsk(this).ask(it) }, asked = getSharedPreferences("cucno_spent_seen", Context.MODE_PRIVATE))
         NotificationRuntime.allowlist = allowlist
         NotificationRuntime.bridge = bridge
         val faceEngine = OpenCvFaceEngine(this)

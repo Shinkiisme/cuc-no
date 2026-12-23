@@ -23,7 +23,8 @@ data class Spent(val amountVnd: Long, val atMillis: Long)
 
 sealed interface NotificationParseOutcome {
     data class ParsedCredit(val credit: ParsedBankCredit) : NotificationParseOutcome
-    data class IgnoredDebit(val reason: String) : NotificationParseOutcome
+    /** [amountVnd] is null when the message does not say for certain what left the account. */
+    data class IgnoredDebit(val reason: String, val amountVnd: Long? = null) : NotificationParseOutcome
     data class IgnoredOtpOrPromo(val reason: String) : NotificationParseOutcome
     data class IgnoredMaskedOrUnknown(val reason: String) : NotificationParseOutcome
     data object IgnoredUnallowedPackage : NotificationParseOutcome

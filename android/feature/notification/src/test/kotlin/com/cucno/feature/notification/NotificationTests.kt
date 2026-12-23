@@ -16,7 +16,7 @@ private class FakePrefs : SharedPreferences {
     @Suppress("UNCHECKED_CAST")
     override fun getStringSet(k: String, d: MutableSet<String>?) = (map[k] as Set<String>?)?.toMutableSet() ?: d
     override fun getInt(k: String, d: Int) = d
-    override fun getLong(k: String, d: Long) = d
+    override fun getLong(k: String, d: Long) = map[k] as Long? ?: d
     override fun getFloat(k: String, d: Float) = d
     override fun getBoolean(k: String, d: Boolean) = d
     override fun contains(k: String) = k in map
@@ -248,6 +248,59 @@ class ListenerHealthMonitorTest {
         assertNull(m.snapshot.value.disconnectedSinceMillis)
         m.onPermissionChanged(false)
         assertEquals(ListenerConnectionState.NOT_ENABLED, m.snapshot.value.state)
+    }
+}
+
+class SpentTest {
+    private val parser = VietnameseBankNotificationParser()
+    private fun debit(text: String) = (parser.parsePasted(text, 0) as NotificationParseOutcome.IgnoredDebit).amountVnd
+
+    @Test fun readsWhatLeftTheAccount() {
+        // From bank-notifications.txt.
+        assertEquals(120_000L, debit("Số dư TK VCB 0011001234567 -120,000 VND lúc 12-12-2026 09:15:02. Số dư 1,130,000 VND. Ref MBVCB.1.TRAN THI B chuyen tien"))
+        assertEquals(200_000L, debit("Tài khoản: 19031234567890 Số tiền GD: -200,000 Số dư: 3,250,000 Nội dung GD: nhan tien ho"))
+        assertEquals(100_000L, debit("TK 09xxx789|GD: -100,000VND 20/12/26 19:05|SD: 1,100,000VND|ND: nhan tien com"))
+        assertEquals(89_000L, debit("Thanh toán thành công 89.000đ cho Highlands Coffee. Số dư ví: 100.000đ"))
+    }
+
+    @Test fun saysNothingWhenTheAmountIsUnclear() {
+        assertNull(debit("Thanh toán 600.000đ, phí 1.100đ"))
+        assertNull(debit("TK ••42 ghi nợ 500,000 VND. SD TK còn đến nay là 2,000,000 VND"))
+        assertNull(debit("Rút tiền ATM. TK ••42 -500,000 VND"))
+        assertNull(debit("TK ••42 -500,000 VND. ND: RUT TIEN"))
+    }
+}
+
+class SpentBridgeTest {
+    private val allowlist = BankAllowlist(FakePrefs(), listOf(BankAllowlist.DEMO_BANK)).also { it.setEnabled("com.cucno.app", true) }
+    private val prefs = FakePrefs()
+    private val asked = mutableListOf<Spent>()
+    private var clock = 10_000_000_000L
+
+    private fun bridge() = NotificationIngestionBridge(allowlist, FakeLedger(), dispatcher = Dispatchers.Unconfined,
+        onSpent = { asked += it }, asked = prefs, now = { clock })
+
+    private suspend fun NotificationIngestionBridge.post(text: String, at: Long = clock, key: String = "k") =
+        processNotification("com.cucno.app", key, at) { RawNotificationFields("Thông báo", text, null) }
+
+    @Test fun asksOncePerPayment() = runTest {
+        val at = clock
+        bridge().post("TK ••42 -600,000 VND", at)
+        bridge().post("TK ••42 -600,000 VND", at) // replayed after a restart
+        clock += 60_000
+        bridge().post("Thanh toán thành công 600.000đ cho quán", key = "wallet")
+        assertEquals(listOf(Spent(600_000, at)), asked)
+        clock += 10 * 60_000
+        bridge().post("TK ••42 -600,000 VND")
+        bridge().post("TK ••42 -600,000 VND", at) // the first one again, after the second
+        assertEquals(2, asked.size)
+    }
+
+    @Test fun leavesSmallOldAndWithdrawnMoneyAlone() = runTest {
+        bridge().post("TK ••42 -99,000 VND")
+        bridge().post("TK ••42 -600,000 VND", clock - 31 * 60_000)
+        bridge().post("Rút tiền ATM. TK ••42 -500,000 VND")
+        assertTrue(asked.isEmpty())
     }
 }
 

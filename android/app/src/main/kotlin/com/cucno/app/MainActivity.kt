@@ -19,7 +19,7 @@ import com.cucno.app.ui.theme.CucNoTheme
 import com.cucno.app.ui.theme.Table
 
 class MainActivity : ComponentActivity() {
-    private val handled = setOf(Intent.ACTION_SEND, MoneyAlerts.OPEN_INCOMING)
+    private val handled = setOf(Intent.ACTION_SEND, MoneyAlerts.OPEN_INCOMING, SpentAsk.OPEN_WHO, SpentAsk.OPEN_PICTURE)
 
     /** What another app shared with this one, or a tapped alert, until the screen has taken it. */
     private val shared = mutableStateOf<Intent?>(null)
@@ -33,7 +33,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Not again when the activity is only recreated.
-        if (savedInstanceState == null) shared.value = intent.takeIf { it.action in handled }
+        // Nor when it is brought back from the recent apps, which would answer an old notification again.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) shared.value = intent.takeIf { it.action in handled }
         val settings = (application as CucNoApplication).graph.settings
         setContent {
             val night = settings.dark ?: isSystemInDarkTheme()
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
                     window.setBackgroundDrawable(Table.toArgb().toDrawable())
                 }
                 CucNoApp(shared.value?.getStringExtra(Intent.EXTRA_TEXT), shared.value?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) },
-                    openIncoming = shared.value?.action == MoneyAlerts.OPEN_INCOMING) { shared.value = null }
+                    alert = shared.value?.takeIf { it.action != Intent.ACTION_SEND }) { shared.value = null }
             }
         }
     }

@@ -122,7 +122,7 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
         }
         item {
             val on = vm.settings.alerts && NotificationManagerCompat.from(context).areNotificationsEnabled()
-            ListRow("Báo khi có tiền về", Modifier.toggleable(on, role = Role.Switch) { want ->
+            ListRow("Báo khi tiền vào, tiền ra", Modifier.toggleable(on, role = Role.Switch) { want ->
                 vm.settings.alerts = want
                 if (want && !on) {
                     if (Build.VERSION.SDK_INT >= 33) askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.notify("Máy đang chặn thông báo của app")

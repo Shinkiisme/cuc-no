@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,7 +100,7 @@ import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.navigation.CreateRoute
 import com.cucno.app.ui.moneyIn
 import com.cucno.app.ui.orderStatus
-import com.cucno.app.ui.shareText
+import com.cucno.app.ui.sendGroupPicture
 import com.cucno.app.ui.standing
 import com.cucno.app.ui.theme.CardShape
 import com.cucno.app.ui.theme.ChiliInk
@@ -127,6 +128,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
@@ -139,6 +141,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val recap by vm.monthToShow.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -220,7 +223,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
                     if (message != null) TextButton(onClick = {
                         rows.filter { it.state == PersonLedgerState.AMBIGUOUS_PENDING }.takeIf { it.isNotEmpty() }
                             ?.let { vm.notify("Chưa nhắc ${it.joinToString { p -> p.person.displayName }}: có tiền chưa rõ của ai") }
-                        shareText(context, message)
+                        scope.launch { sendGroupPicture(context, vm.settings, d.summary) }
                     }) { Text("Gửi cả nhóm") }
                 }
             }

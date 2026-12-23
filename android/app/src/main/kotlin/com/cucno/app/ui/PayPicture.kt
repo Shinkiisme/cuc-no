@@ -32,11 +32,13 @@ data class PayRequest(val name: String, val order: String, val amountVnd: Long, 
 }
 
 /** The code with one pixel per dot; null when the picture library cannot load on this phone. */
-fun PayRequest.qr(): Bitmap? = runCatching {
+fun PayRequest.qr(): Bitmap? = qrBitmap(to.vietQr(amountVnd, note))
+
+fun qrBitmap(content: String): Bitmap? = runCatching {
     check(OpenCVLoader.initLocal())
     val dots = Mat()
     try {
-        QRCodeEncoder.create(QRCodeEncoder_Params().apply { set_correction_level(QRCodeEncoder.CORRECT_LEVEL_M) }).encode(to.vietQr(amountVnd, note), dots)
+        QRCodeEncoder.create(QRCodeEncoder_Params().apply { set_correction_level(QRCodeEncoder.CORRECT_LEVEL_M) }).encode(content, dots)
         createBitmap(dots.cols(), dots.rows()).also { Utils.matToBitmap(dots, it) }
     } finally {
         dots.release()

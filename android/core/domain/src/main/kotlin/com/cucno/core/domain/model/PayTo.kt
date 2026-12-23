@@ -38,11 +38,11 @@ fun payCode(sessionId: String, personId: String): String {
 fun payNote(code: String, name: String): String =
     "$code ${foldName(name).uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == ' ' }}".trim().take(25).trim()
 
-/** The text inside a VietQR code (EMVCo tags: id, two-digit length, value). */
-fun PayTo.vietQr(amountVnd: Long, note: String): String {
+/** The text inside a VietQR code (EMVCo tags: id, two-digit length, value). Without an amount, whoever scans types it. */
+fun PayTo.vietQr(amountVnd: Long?, note: String): String {
     fun tag(id: String, value: String) = id + value.length.toString().padStart(2, '0') + value
     val to = tag("00", "A000000727") + tag("01", tag("00", bank.bin) + tag("01", account)) + tag("02", "QRIBFTTA")
-    val body = tag("00", "01") + tag("01", "12") + tag("38", to) + tag("53", "704") + tag("54", amountVnd.toString()) +
+    val body = tag("00", "01") + tag("01", if (amountVnd == null) "11" else "12") + tag("38", to) + tag("53", "704") + amountVnd?.let { tag("54", it.toString()) }.orEmpty() +
         tag("58", "VN") + tag("62", tag("08", note)) + "6304"
     return body + checksum(body)
 }

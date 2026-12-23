@@ -13,6 +13,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.cucno.app.CucNoApplication
+import com.cucno.app.SpentAsk
+import com.cucno.app.orderTitle
 import com.cucno.app.ui.create.BillState
 import com.cucno.core.domain.engine.BillSplitter
 import com.cucno.core.domain.model.Allocation
@@ -62,11 +64,9 @@ import com.cucno.feature.voice.Speech
 import java.io.File
 import java.io.IOException
 import java.io.Serializable
-import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.ceil
@@ -601,8 +601,10 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         _busy.value = true
         launchSafely {
             try {
-                val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { "Đơn " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()) },
+                val session = repository.createSessionWithObligations(draft.title.trim().ifEmpty { orderTitle(System.currentTimeMillis()) },
                     payer?.displayName ?: ME_NAME, result.lines, payer = payer)
+                // An order for exactly that much is the answer to "who was it for".
+                settings.spent?.takeIf { it.amountVnd == result.grandTotalVnd }?.let { SpentAsk(getApplication()).answered(it.atMillis) }
                 selectSession(session.id)
                 _split.value = SplitDraft()
                 notify("Đã lưu “${session.title}”")
