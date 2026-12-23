@@ -54,20 +54,20 @@ class VietnameseBankNotificationParser {
         val amount = signed ?: amounts.firstOrNull()
             ?: return NotificationParseOutcome.IgnoredMaskedOrUnknown("no_amount")
         val sign = signOf(amount)
+        // Unsigned amounts that disagree, or may be a balance, say nothing for certain.
+        val unclear = signed == null &&
+            (LEFTOVER_BALANCE.containsMatchIn(stripped) || amounts.map(::digitsOf).distinct().size > 1)
+        val vnd = digitsOf(amount).toLongOrNull()?.takeIf { it > 0L }
         val wording = NOT_CREDIT.replace(stripped, " ")
         val hasCreditMarker = sign == "+" || CREDIT_MARKER.containsMatchIn(wording) ||
             BANK_CREDIT_MARKERS[packageName]?.containsMatchIn(wording) == true
         if (sign == "-" || STRONG_DEBIT.containsMatchIn(stripped) ||
             (!hasCreditMarker && WEAK_DEBIT.containsMatchIn(stripped))
-        ) return NotificationParseOutcome.IgnoredDebit("debit")
+        ) return NotificationParseOutcome.IgnoredDebit("debit", vnd.takeUnless { unclear || sign == "+" || CASH.containsMatchIn(full) })
         if (!hasCreditMarker) return NotificationParseOutcome.IgnoredMaskedOrUnknown("not_credit")
 
-        if (signed == null &&
-            (LEFTOVER_BALANCE.containsMatchIn(stripped) || amounts.map(::digitsOf).distinct().size > 1)
-        ) return NotificationParseOutcome.IgnoredMaskedOrUnknown("ambiguous_amount")
-
-        val vnd = digitsOf(amount).toLongOrNull()
-        if (vnd == null || vnd <= 0L) return NotificationParseOutcome.IgnoredMaskedOrUnknown("bad_amount")
+        if (unclear) return NotificationParseOutcome.IgnoredMaskedOrUnknown("ambiguous_amount")
+        if (vnd == null) return NotificationParseOutcome.IgnoredMaskedOrUnknown("bad_amount")
 
         val (sender, note) = senderAndNote(full, outside)
         return NotificationParseOutcome.ParsedCredit(
@@ -138,6 +138,8 @@ class VietnameseBankNotificationParser {
         val OTP = Regex("$F(${WB_L}otp$WB_R|mã xác thực|ma xac thuc|verification code|mã bảo mật|ma bao mat)")
         val PROMO = Regex("$F(ưu đãi|uu dai|khuyến mãi|khuyen mai|hoàn tiền lên đến|giảm giá|giam gia|voucher|thông báo tổng hợp)")
         val STRONG_DEBIT = Regex("$F(${WB_L}trừ$WB_R|vừa giảm|vua giam|ghi nợ|ghi no$WB_R|rút tiền|rut tien|giao dịch chi|mua hàng|biến động:\\s*-)")
+        // Cash in the pocket was not spent on anybody yet.
+        val CASH = Regex("$F(rút tiền|rut tien)")
         // Wording that can also appear in a credit's note, so a credit marker wins over it.
         val WEAK_DEBIT = Regex("$F(chuyển tiền|chuyen tien|thanh toán|thanh toan)")
         val CREDIT_MARKER = Regex("$F(${WB_L}nhận$WB_R|${WB_L}nhan$WB_R|ghi có|ghi co|${WB_L}cộng$WB_R|tiền vào|${WB_L}credit$WB_R|tăng|vua tang)")

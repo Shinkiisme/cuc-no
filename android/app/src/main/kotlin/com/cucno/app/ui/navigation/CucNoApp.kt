@@ -1,5 +1,6 @@
 package com.cucno.app.ui.navigation
 
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -34,13 +35,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -55,6 +59,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.cucno.app.MoneyAlerts
+import com.cucno.app.SpentAsk
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.components.LocalBottomInset
 import com.cucno.app.ui.components.LocalCalm
@@ -72,6 +78,8 @@ import com.cucno.app.ui.create.CreateSessionScreen
 import com.cucno.app.ui.incoming.IncomingPaymentsScreen
 import com.cucno.app.ui.ledger.LedgerHomeScreen
 import com.cucno.app.ui.ledger.SpendScreen
+import com.cucno.app.ui.ledger.SpentScan
+import com.cucno.app.ui.sendGroupPicture
 import com.cucno.app.ui.month.MonthScreen
 import com.cucno.app.ui.person.PersonDetailScreen
 import com.cucno.app.ui.reconcile.ReconcileScreen
@@ -85,7 +93,9 @@ import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.Muted
 import com.cucno.app.ui.theme.Table
 import com.cucno.app.ui.turn.TurnScreen
+import com.cucno.core.domain.model.Spent
 import java.time.YearMonth
+import kotlinx.coroutines.flow.first
 
 const val CreateRoute = "create"
 
@@ -116,7 +126,7 @@ class AppNavigator(private val nav: NavHostController) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CucNoApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: CucNoViewModel = viewModel(), onSharedTaken: () -> Unit) {
+fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoViewModel = viewModel(), onSharedTaken: () -> Unit) {
     val nav = rememberNavController()
     val navigator = remember(nav) { AppNavigator(nav) }
     LaunchedEffect(sharedText, sharedImage) {
@@ -125,8 +135,29 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: 
         navigator.tab(CreateRoute)
         onSharedTaken()
     }
-    LaunchedEffect(openIncoming) {
-        if (openIncoming) { navigator.tab("incoming"); onSharedTaken() }
+    val context = LocalContext.current
+    var spentFor by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(alert) {
+        val intent = alert ?: return@LaunchedEffect
+        val at = intent.getLongExtra(SpentAsk.AT, 0)
+        when (intent.action) {
+            MoneyAlerts.OPEN_INCOMING -> navigator.tab("incoming")
+            SpentAsk.OPEN_WHO -> intent.getLongExtra(SpentAsk.AMOUNT, 0).takeIf { it > 0 }?.let {
+                // The page offers it from here on, so nothing is lost by taking the notification away.
+                vm.settings.spent = Spent(it, at)
+                SpentAsk(context).dismiss(at)
+                spentFor = it
+            }
+            SpentAsk.OPEN_PICTURE -> {
+                val id = intent.getStringExtra(SpentAsk.SESSION).orEmpty()
+                vm.selectSession(id)
+                navigator.tab("ledger")
+                SpentAsk(context).dismiss(at)
+                val summary = vm.repository.observeSessionSummary(id).first()
+                if (summary == null || !sendGroupPicture(context, vm.settings, summary)) vm.notify("Không còn gì để gửi")
+            }
+        }
+        onSharedTaken()
     }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -166,7 +197,8 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, openIncoming: Boolean, vm: 
             }
         }
     }
-    paid?.let { PaidMomentOverlay(it, vm::paidShown) } }
+    paid?.let { PaidMomentOverlay(it, vm::paidShown) }
+    spentFor?.let { SpentScan(vm, navigator, it) { spentFor = null } } }
 }
 
 /** Who stands where: the open one is awake and taller, the others sleep. */

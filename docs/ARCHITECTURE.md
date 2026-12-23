@@ -60,6 +60,7 @@ This document defines the multi-module architecture, ownership boundaries, and n
    - Check `packageName` against opt-in allowlist before reading notification extras.
    - Separate credit transaction amount from balance (`Số dư` / `SD` / `Balance`), debits, OTPs, promos, and masked content.
    - Deduplicate by `notificationKey`, `(bankPackage, accountMask, txnCode)` with conflict flagging, and mark missing-code near-matches as `SUSPECT_DUPLICATE`.
+   - Money out never touches the ledger by itself. A debit of at least 100.000đ with a certain amount (not cash taken out) asks once who it was for ("Vừa trả tiền"); the same amount within 5 minutes is the same payment, and one first seen after 30 minutes is left alone. One tap on a name, in the notification, writes the order.
 
 10. **Knowing whose money it is**:
    - `payCode(sessionId, personId)` is a short code (`CN` + 5 letters or digits) that reminders and VietQR codes put in the transfer note. It is computed, not stored, so it needs no table and survives a backup. A code in the note outweighs a name or an amount.

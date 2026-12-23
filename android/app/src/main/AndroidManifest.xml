@@ -37,6 +37,9 @@
             </intent-filter>
         </activity>
 
+        <!-- The buttons under "Vừa trả tiền" that answer without opening the app. -->
+        <receiver android:name=".SpentReceiver" android:exported="false" />
+
         <!-- Lets the camera app write the photo of a bill into this app's cache. -->
         <provider
             android:name="androidx.core.content.FileProvider"
