@@ -18,8 +18,8 @@ android {
         applicationId = "com.cucno.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.7.0"
+        versionCode = 10
+        versionName = "1.8.0"
         // The code is private; only finished versions go to this public page.
         buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Shinkiisme/cuc-no-apk/releases/latest\"")
     }
