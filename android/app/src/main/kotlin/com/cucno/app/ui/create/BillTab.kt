@@ -202,7 +202,7 @@ private fun Hop(look: Int) {
 @Composable
 fun BillFooter(vm: CucNoViewModel) {
     val s = vm.bill.collectAsStateWithLifecycle().value ?: return
-    val people by vm.people.collectAsStateWithLifecycle()
+    val everyone by vm.everyone.collectAsStateWithLifecycle()
     val brush by vm.billBrush.collectAsStateWithLifecycle()
     val payer = vm.split.collectAsStateWithLifecycle().value.payerName.trim().ifEmpty { ME_NAME }
     var adding by remember { mutableStateOf(false) }
@@ -222,7 +222,7 @@ fun BillFooter(vm: CucNoViewModel) {
         }
         AddButton("Thêm") { adding = true }
         // Saved people wait here; one tap and they are at the table, another takes them off again.
-        val away = remember(people, s.eaters, payer) { (listOf(payer) + people.map { it.displayName }).distinct().filter { n -> s.eaters.none { it.equals(n, true) } }.take(12) }
+        val away = remember(everyone, s.eaters, payer) { (listOf(payer) + everyone.map { it.displayName }).distinctBy(String::lowercase).filter { n -> s.eaters.none { it.equals(n, true) } }.take(12) }
         looksFor(away).forEachIndexed { i, look -> Eater(away[i], " ", false, { vm.pickEater(away[i]) }, Modifier.alpha(0.5f)) { Buddy(look, 40.dp) } }
     }
     val left = s.left.size
@@ -233,7 +233,7 @@ fun BillFooter(vm: CucNoViewModel) {
     MainButton(onClick = vm::transferBillToSplit, enabled = left == 0 && s.bill.items.isNotEmpty()) {
         Text(if (left > 0) "Còn $left món chưa ai nhận" else "Sang Chia tiền")
     }
-    if (adding) PersonPickerDialog("Ai nữa?", null, people, null, onPick = { it?.let(vm::pickEater); adding = false }, onDismiss = { adding = false })
+    if (adding) PersonPickerDialog("Ai nữa?", null, everyone, null, onPick = { it?.let(vm::pickEater); adding = false }, onDismiss = { adding = false })
 }
 
 @Composable
