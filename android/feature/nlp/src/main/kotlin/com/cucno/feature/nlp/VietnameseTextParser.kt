@@ -26,6 +26,7 @@ private val meals = words("tô bát suất phần dĩa đĩa suat phan combo")
 private val groups = words("mọi người nhà ae bạn đứa team lớp mn các mấy cả")
 // "3 vé, mỗi vé 80k": things one can be charged for one by one.
 private val units = countedNouns - words("người đứa bạn ng nguoi dua ae mem phút giờ h ngày tháng năm tuổi km kg")
+private val heads = words("người đứa bạn ng nguoi dua")
 private val totals = words("tổng tong hết bill thảy thiệt")
 // What a sentence that only introduces a list talks about.
 private val leadIn = foods + words("hôm nay qua mai tối sáng trưa chiều tiền ăn uống ck chuyển mọi tuần tháng ghi nợ đây nè nha nhé danh sách kèo")
@@ -137,7 +138,8 @@ internal class Draft(
     var place = IntRange.EMPTY // of [raw] in the text
     var shared = false // a share of a bill
     var paidAll = false
-    var ownShare = 0L
+    var ownShare = 0L // what nobody listed owes: the writer's part, the payer's, or both
+    var each = 0L // one part of the bill
 }
 
 /** Rules read the message, a small trained model reads it again, and where neither is sure the user is asked. */
@@ -157,10 +159,11 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
         val own = reader.own.fold(0L) { a, b -> a + (b.vnd ?: 0).coerceAtMost(Long.MAX_VALUE / 4 - a) }
         val pieces = pieces(text, savedPeople, otherNames)
         // Without any money there is nothing to weigh up, and "Huy giống Lan" is a relation the model has no word for.
-        val opinion = second?.takeIf { pieces.any { it.money != null } && !plain(pieces) && drafts.none { it.role == UNRESOLVED_RELATION } }?.read(pieces)?.let { opinion(pieces, it, text) } ?: return finish(drafts, payer, own)
+        val opinion = second?.takeIf { pieces.any { it.money != null } && !plain(pieces) && drafts.none { it.role == UNRESOLVED_RELATION } }?.read(pieces)?.let { opinion(pieces, it, text) } ?: return finish(drafts, payer, own, reader.writerShares)
         // The model never learned that "mình 45k" is nobody else's, and would hand it to whoever stands next to it.
         val mine = reader.own.map { t[it.from].start }.toSet()
-        return finish(settle(drafts, Opinion(opinion.lines.filter { it.at.from !in mine }, opinion.unclear, opinion.payer), text), opinion.payer ?: payer, own)
+        return finish(settle(drafts, Opinion(opinion.lines.filter { it.at.from !in mine }, opinion.unclear, opinion.payer), text), opinion.payer ?: payer, own, reader.writerShares ||
+            pieces.any { it.w in me } && pieces.count { it.who?.name == opinion.payer || it.w == opinion.payer?.lowercase() } == 1)
     }
 
     /** "Phúc trả 200k" is the whole bill when other people's parts follow it, otherwise a payment. */
@@ -190,7 +193,7 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
         return payer
     }
 
-    private fun finish(drafts: List<Draft>, payer: String?, ownShare: Long): TextParseResult {
+    private fun finish(drafts: List<Draft>, payer: String?, ownShare: Long, writerShares: Boolean): TextParseResult {
         // "Khoa còn nợ 100k" is the debt itself when the message names no other; otherwise it is only there to compare.
         val debts = drafts.filter { it.role == OBLIGATION }.mapNotNull { it.who?.key }.toSet()
         for (d in drafts) {
@@ -252,8 +255,11 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
                 description = d.description, amountVnd = d.value, role = d.role, needsReview = d.reason != null,
                 reviewReason = d.reason, discrepancyVnd = d.discrepancy, quantityAmbiguity = d.ambiguity)
         }
-        return TextParseResult(lines, owed, claimed, lines.any { it.needsReview }, payer,
-            drafts.maxOfOrNull { it.ownShare }?.takeIf { it > 0 } ?: ownShare)
+        val bill = drafts.maxByOrNull { it.ownShare }?.takeIf { it.ownShare > 0 }
+        val writers = if (bill == null) ownShare else if (payer == null) bill.ownShare else if (writerShares) minOf(bill.ownShare, bill.each) else 0
+        // Anything bigger than one part belongs to people the message only counted.
+        val payers = if (bill == null || payer == null) 0 else (bill.ownShare - writers).takeIf { it <= bill.each + 1 } ?: 0
+        return TextParseResult(lines, owed, claimed, lines.any { it.needsReview }, payer, writers, payers)
     }
 
     /** "Huy giống Lan": copies Lan's amount when she has exactly one clear item. Still needs the user's confirmation. */
@@ -289,6 +295,8 @@ private class Reader(private val text: String, private val t: List<Token>, priva
     private var allMoney = listOf<Amount>()
     /** "mình 45k": nobody's debt as long as the writer paid. */
     val own = mutableListOf<Amount>()
+    /** The writer is one of those who split the bill. */
+    var writerShares = false
 
     private fun w(i: Int) = t.getOrNull(i)?.w ?: ""
     private fun raw(from: Int, to: Int) = if (from < to) text.substring(t[from].start, t[to - 1].end) else ""
@@ -475,7 +483,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             val next = w(i + 1)
             val previous = w(i - 1)
             val amountLater = money.any { it.from > i }
-            if (x !in fillers && x !in connectors && x !in titles && x !in listOf("mình", "cả", "nữa")) s.pure = false
+            if (x !in fillers && x !in connectors && x !in titles && x !in me && x !in listOf("cả", "nữa")) s.pure = false
             when (x) {
                 "giống", "giong", "như", "bằng" -> if (sameAt < 0) sameAt = i
                 "tương" -> if (next == "tự" && sameAt < 0) sameAt = i
@@ -525,7 +533,10 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                 }
                 "mình", "t", "tui", "tớ", "tao", "tôi" -> {
                     s.me = true
-                    if (previous in listOf("với", "và", "cả", "cùng", "thêm") || s.split && previous == "cho") s.withMe = true
+                    // "chia đều tôi, Huy, Lan": one of the names on the list.
+                    val listed = (previous in listOf("đều", "deu", "cho", ",", ":") || mentions.any { it.to == i }) &&
+                        (i == s.to - 1 || next in listOf(",", "và", "với", ".") || mentions.any { it.from == i + 1 })
+                    if (previous in listOf("với", "và", "cả", "cùng", "thêm") || s.split && (previous == "cho" || listed)) s.withMe = true
                 }
                 "ship", "phí", "thêm", "cộng", "tip", "phụ", "them", "cong", "phi" -> s.extra = true
                 in totals -> s.total = true
@@ -1044,7 +1055,11 @@ private class Reader(private val text: String, private val t: List<Token>, priva
                 if (mismatch) "Chia ${s.shares} nhưng có $count người" else null)
         }
         out.drop(before).forEach { it.shared = true }
-        if (s.withMe) bill?.ownShare = total - people.size * share - minOf(remainder, people.size.toLong())
+        if (s.withMe) {
+            writerShares = true
+            bill?.ownShare = total - people.size * share - minOf(remainder, people.size.toLong())
+            bill?.each = share
+        }
     }
 
     /** "2 ly 30k" could be each or all; "30k/ly", "x 45k" and "mỗi cái 20k" are clearly each. */
@@ -1105,7 +1120,11 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             if (end > i && i !in skip) { for (k in i until end) skip += k; i = end } else i++
         }
         if (s.paysAt >= 0) skip += s.paysAt
-        val kept = (s.from until s.to).filter { it !in skip && w(it) !in fillers && w(it) !in titles && !(s.split && w(it) in listOf("chia", "đều", "cho", "ra")) }
+        // "chia 3 người: tôi, Huy và Lan" says who shares, not what they had.
+        fun aboutSharing(i: Int) = w(i) in listOf("chia", "đều", "cho", "ra") || s.withMe && w(i) in me ||
+            t[i].kind == Kind.NUM && w(i + 1) in heads || w(i) in heads && t.getOrNull(i - 1)?.kind == Kind.NUM
+        var kept = (s.from until s.to).filter { it !in skip && w(it) !in fillers && w(it) !in titles && !(s.split && aboutSharing(it)) }
+        if (s.split) kept = kept.dropWhile { w(it) in connectors }.dropLastWhile { w(it) in connectors }
         return clean(kept.joinToString(" ") { t[it].text }).ifBlank { if (s.split) SPLIT else DEFAULT }
     }
 

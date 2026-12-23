@@ -42,5 +42,7 @@ data class TextParseResult(
     /** Who the message says paid the bill ("Phúc trả 200k ăn tối"); null when it does not say. */
     val payerName: String? = null,
     /** What the writer had themselves ("mình 45k"); only a debt when somebody else paid. */
-    val ownShareVnd: Long = 0L
+    val ownShareVnd: Long = 0L,
+    /** The payer's own part of a split bill, which nobody owes. Left at 0 when the message does not tell. */
+    val payerShareVnd: Long = 0L
 )

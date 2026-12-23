@@ -6,7 +6,7 @@ import com.cucno.core.domain.model.foldName
 import kotlin.math.abs
 
 /** A line as the second reader would write it, and how sure it is of that. */
-internal class Guess(val who: Who?, val value: Long, val role: TextLineRole, val sure: Float, val at: Piece, val ownShare: Long = 0)
+internal class Guess(val who: Who?, val value: Long, val role: TextLineRole, val sure: Float, val at: Piece, val ownShare: Long = 0, val each: Long = 0)
 
 internal class Opinion(val lines: List<Guess>, val unclear: Boolean, val payer: String?)
 
@@ -167,7 +167,7 @@ internal fun opinion(p: List<Piece>, read: Reading, text: String): Opinion {
         val shares = bill.who.indices.map { bill.whole / parts + if (it < bill.whole % parts) 1 else 0 }
         // "Minh 45k, Huy 50k, ship 20k chia đều": less than the other debts, so on top of them and not the total.
         val others = out.filter { it.role == OBLIGATION }.sumOf { it.value }
-        if (others <= bill.whole) out += Guess(null, bill.whole, BILL_TOTAL, sure, at, bill.whole - shares.sum())
+        if (others <= bill.whole) out += Guess(null, bill.whole, BILL_TOTAL, sure, at, bill.whole - shares.sum(), bill.whole / parts)
         bill.who.forEachIndexed { k, who -> out += Guess(who, shares[k], OBLIGATION, sure, at) }
     }
     val totals = out.filter { it.role == BILL_TOTAL }
@@ -203,7 +203,7 @@ internal fun settle(rules: List<Draft>, opinion: Opinion, text: String): List<Dr
         if (g.sure >= SURE && draft.ambiguity == null) draft.reason = null
         // Zero is a contradiction in the message itself; both readers can fall for it.
         if (g.sure == 0f && draft.reason == null) draft.reason = UNSURE
-        if (g.role == BILL_TOTAL) { draft.who = null; draft.ownShare = g.ownShare; if (opinion.payer != null) draft.paidAll = true }
+        if (g.role == BILL_TOTAL) { draft.who = null; draft.ownShare = g.ownShare; draft.each = g.each; if (opinion.payer != null) draft.paidAll = true }
         out += g.at.from to draft
     }
 

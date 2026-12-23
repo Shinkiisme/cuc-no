@@ -114,6 +114,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
     val group = data?.summary?.group
     // In an order several people paid for, one can owe others than me.
     val owes = if (group != null) group.transfers.filter { it.fromId == personId }.sumOf { it.amountVnd } else ps?.remainingVnd ?: 0
+    val onlyMe = ps != null && ps.remainingVnd == owes
     val clear = owes == 0L && (if (group != null) group.done.any { it.fromId == personId } else ps != null)
     val person = ps?.person ?: people.firstOrNull { it.id == personId }
     val reminder = data?.reminders.orEmpty().filter { it.personId == personId }.maxByOrNull { it.createdAtMillis }
@@ -163,7 +164,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
                     Text("Còn nợ", style = MaterialTheme.typography.bodyMedium, color = Muted)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                         MoneyFigure(owes, style = MaterialTheme.typography.displayMedium)
-                        if (ps != null) FilledTonalButton(onClick = { paying = true }, enabled = !busy) { Text("Trả rồi") }
+                        if (onlyMe) FilledTonalButton(onClick = { paying = true }, enabled = !busy) { Text("Trả rồi") }
                     }
                 }
                 val s = ps?.let(MainUiFormatting::personStatus) ?: StatusLabel("Xong", Tone.Positive).takeIf { clear }
@@ -178,9 +179,11 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
             }
         }
         val d = data
-        // What this person owes me has its own button above.
-        if (d != null && group != null && (group.transfers.any { personId in listOf(it.fromId, it.toId) && it.toId != ME } || group.done.any { personId in listOf(it.fromId, it.toId) }))
-            item { Transfers(vm, nav, d, group, busy) { from, to, done -> personId in listOf(from, to) && (done || to != ME || personId == ME) } }
+        if (d != null && group != null) {
+            // When they owe nobody but me, the button above does it.
+            val shown = { from: String, to: String, done: Boolean -> personId in listOf(from, to) && (done || !onlyMe) }
+            if (group.transfers.any { shown(it.fromId, it.toId, false) } || group.done.any { shown(it.fromId, it.toId, true) }) item { Transfers(vm, nav, d, group, busy, shown) }
+        }
         if (ps != null) {
             justPaid?.let { money -> item {
                 Callout(Tone.Pending, "${money.senderName ?: ps.person.displayName} vừa gửi ${MoneyVnd.formatVnd(money.amountVnd)}", body = "Xem trước rồi hãy nhắc.") {

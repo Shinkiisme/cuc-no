@@ -9,3 +9,4 @@ android/.gradle/
 *.jks
 .DS_Store
 *.hprof
+.kotlin/

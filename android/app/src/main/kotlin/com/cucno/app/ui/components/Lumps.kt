@@ -62,7 +62,7 @@ fun Lumps(names: List<String>, picked: ((String) -> Boolean)?, modifier: Modifie
 
 @Composable
 private fun Lump(name: String, on: Boolean, touch: Modifier, faded: Boolean, picture: @Composable () -> Unit) {
-    Column(Modifier.clip(FieldShape).background(if (on) Soft else Color.Transparent).then(touch).widthIn(min = 64.dp, max = 92.dp).padding(horizontal = 6.dp, vertical = 6.dp),
+    Column(Modifier.clip(FieldShape).background(if (on) Soft else Color.Transparent).then(touch).widthIn(min = 58.dp, max = 92.dp).padding(horizontal = 5.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Column(Modifier.alpha(if (faded) 0.55f else 1f)) { picture() }
         Text(name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold), color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)

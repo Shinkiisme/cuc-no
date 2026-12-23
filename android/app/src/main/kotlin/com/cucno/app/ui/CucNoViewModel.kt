@@ -666,6 +666,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
             _draftLines.value = read.lines
             _draftPayer.value = read.payerName
             saved["ownShare"] = read.ownShareVnd
+            saved["payerShare"] = read.payerShareVnd
         }
     }
 
@@ -683,11 +684,12 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
                 description = it.description, amountText = it.amountVnd.toString(), personId = it.matchedPersonId)
         }
         if (ready.isEmpty()) return notify("Chưa có dòng nào dùng được")
-        val own = saved.get<Long>("ownShare")?.takeIf { it > 0 }
-        val rows = ready + listOfNotNull(own?.let { SplitRow(personName = ME_NAME, description = "Khoản nợ", amountText = it.toString(), personId = ME) })
+        val payer = _draftPayer.value?.let { name -> known.values.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.displayName ?: name }
+        val dish = ready.map { it.description }.distinct().singleOrNull() ?: "Khoản nợ"
+        fun part(key: String, name: String, id: String?) = saved.get<Long>(key)?.takeIf { it > 0 }?.let { SplitRow(personName = name, description = dish, amountText = it.toString(), personId = id) }
+        val rows = ready + listOfNotNull(part("ownShare", ME_NAME, ME), payer?.let { part("payerShare", it, null) })
         // A bill total in the message that agrees with the lines has already done the checking.
         val checked = _draftLines.value.any { it.role == TextLineRole.BILL_TOTAL && !it.needsReview } && _draftLines.value.none { it.role != TextLineRole.PAYMENT_CLAIM && it.needsReview }
-        val payer = _draftPayer.value?.let { name -> known.values.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.displayName ?: name }
         _split.update { it.copy(mode = SplitMode.CUSTOM_ITEMS, rows = rows, payerName = payer ?: it.payerName,
             expectedTotalText = if (checked) rows.sumOf { r -> r.amountText.toLong() }.toString() else "") }
         _createTab.value = TAB_SPLIT

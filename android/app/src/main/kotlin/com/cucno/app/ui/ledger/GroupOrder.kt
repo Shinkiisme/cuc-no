@@ -81,7 +81,8 @@ fun LazyListScope.groupOrder(vm: CucNoViewModel, nav: AppNavigator, d: SessionDa
         }
     }
     val all = payer == null || waiting != null
-    item { Transfers(vm, nav, d, g, busy) { from, _, _ -> all || from == ME } }
+    // My one debt already has the button above, so only what is done is listed.
+    if (all || mine == null) item { Transfers(vm, nav, d, g, busy) { from, _, _ -> all || from == ME } }
     if (all) item {
         val context = LocalContext.current
         val message = transferMessage(d.summary, vm.settings.payTo(d.summary.session.payerName))

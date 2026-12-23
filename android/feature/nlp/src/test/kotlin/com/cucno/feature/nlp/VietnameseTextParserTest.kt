@@ -32,6 +32,18 @@ class VietnameseTextParserTest {
             assertEquals(me, listOf("Minh", "Huy"), r.lines.filter { it.role == OBLIGATION }.map { it.personName })
         }
         assertEquals(60_000L, parser.parse("Lan trả 240k tiền lẩu, chia đều Minh, Huy, Vy và mình").ownShareVnd)
+        // Somebody else paid and is on the list too: three equal parts, one of them nobody's debt.
+        for (saved in listOf(emptyList(), listOf("Huy", "Lan").map { Person(it, it, createdAtMillis = 0) }))
+            for (text in listOf("chia đều tôi, Huy, Lan", "chia đều Huy, mình, Lan", "chia đều Huy, Lan, tôi", "chia đều cho tôi, Huy và Lan", "chia 3 người: tôi, Huy, Lan", "chia đều Huy, Lan và tôi")) {
+                val r = parser.parse("Lan trả 90k tiền lẩu, $text", saved)
+                val rows = r.lines.filter { it.role == OBLIGATION }.map { Triple(it.personName, it.amountVnd, it.description) }
+                assertEquals(text, listOf(Triple("Huy", 30_000L, "tiền lẩu")), rows)
+                assertEquals(text, 30_000L to 30_000L, r.ownShareVnd to r.payerShareVnd)
+                assertTrue(text, r.lines.none { it.needsReview })
+            }
+        val without = parser.parse("Khoa trả 300k tiền ốc, chia đều Khoa, Linh, Phong")
+        assertEquals(0L to 100_000L, without.ownShareVnd to without.payerShareVnd)
+        assertEquals(0L, parser.parse("Lẩu 600k chia đều Huy, Lan nha, mình trả rồi").ownShareVnd)
         assertEquals(0L, parser.parse("Minh 45k, Huy 50k").ownShareVnd)
     }
 
