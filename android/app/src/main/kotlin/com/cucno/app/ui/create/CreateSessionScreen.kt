@@ -294,12 +294,12 @@ private fun FaceOverlay(photo: PhotoState, onTap: (Int) -> Unit) {
     }
 }
 
+/** Tapping somebody is the answer; only a new name has to be confirmed. */
 @Composable
 internal fun PersonPickerDialog(
     title: String, hint: String?, people: List<Person>, current: String?,
     debt: (@Composable () -> Unit)? = null, onPick: (String?) -> Unit, onDismiss: () -> Unit
 ) {
-    var choice by remember { mutableStateOf(current) }
     var newName by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -309,19 +309,19 @@ internal fun PersonPickerDialog(
                 hint?.let { MutedText(it) }
                 debt?.invoke()
                 // Above the saved people, so it is in sight however many there are.
-                Field(newName, { newName = it; choice = null }, "Tên mới", Modifier.fillMaxWidth())
+                Field(newName, { newName = it }, "Tên mới", Modifier.fillMaxWidth())
                 people.forEach { p ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(choice == p.displayName, role = Role.RadioButton, onClick = { choice = p.displayName; newName = "" }).padding(vertical = 6.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(current == p.displayName, role = Role.Button, onClick = { onPick(p.displayName) }).padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PersonBuddy(p.displayName, p.id, size = 36.dp)
                         Text(p.displayName, style = MaterialTheme.typography.titleSmall, color = Ink, modifier = Modifier.weight(1f))
-                        Bean(choice == p.displayName)
+                        if (current != null) Bean(current == p.displayName)
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onPick(newName.trim().ifEmpty { choice }) }, enabled = newName.isNotBlank() || choice != null) { Text("Chọn") }
+            Button(onClick = { onPick(newName.trim()) }, enabled = newName.isNotBlank()) { Text("Chọn") }
         },
         dismissButton = {
             Row {

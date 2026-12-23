@@ -134,9 +134,10 @@ fun ScanOverlay(model: ScanModel, owed: Map<String, Long>, splitting: Boolean, l
             val look = name?.let(lookOf::get)
             if (sprite != null && look != null) {
                 val form = formOf(look)
-                val unit = sprite.w / form.wide
+                // Smaller near the top of the screen, so that face and amount stay in sight.
+                val unit = minOf(sprite.w / form.wide, sprite.w * 1.05f / form.tall, (sprite.y - 124f) / form.tall).coerceAtLeast(38f)
                 val bottom = sprite.y - sprite.above
-                scale(density, density, Offset.Zero) { drawBuddy(look, sprite.pose, sprite.x, bottom, sprite.w, unit * form.tall) }
+                scale(density, density, Offset.Zero) { drawBuddy(look, sprite.pose, sprite.x, bottom, unit * form.wide, unit * form.tall) }
                 val owes = sprite.amount
                 val text = when {
                     splitting -> "$name ${MainUiFormatting.shortVnd(owes)}"

@@ -90,7 +90,7 @@ fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable
             item(key = "edge") { Spacer(Modifier.height(1.dp)) }
             content()
         }
-        if (showFooter) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = inset).fillMaxWidth().onSizeChanged { footerPx = it.height }.drawBehind { drawRect(Card) }) {
+        if (showFooter) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().drawBehind { drawRect(Card) }.padding(bottom = inset).onSizeChanged { footerPx = it.height }) {
             HorizontalDivider(color = Hairline)
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = footer!!)
         }

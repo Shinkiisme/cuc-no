@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cucno.app.R
 import com.cucno.app.ui.CucNoViewModel
@@ -114,6 +116,7 @@ import com.cucno.app.ui.theme.TabularNumbers
 import com.cucno.app.ui.turn.TurnOffer
 import com.cucno.core.domain.model.CollectionSession
 import com.cucno.core.domain.model.GroupLedger
+import com.cucno.core.domain.model.ListenerConnectionState
 import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.Payment
@@ -142,6 +145,8 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val recap by vm.monthToShow.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val health by vm.health.snapshot.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshListenerPermission() }
 
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -185,28 +190,39 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
         recap?.takeIf { vm.settings.recapSeen != "$it" }?.let { month -> item {
             Offer("Tháng ${month.monthValue}, ai cục nhất?", "Có ảnh gửi nhóm", "Xem", { nav.month(month) }) { Buddy(2, 50.dp) }
         } }
-        // Whoever is behind on the bills pays the next one.
-        nextPayer(orders, usualCrowd(orders).map { it.id } + ME)?.let { id -> item { TurnOffer(id, vm.everyone.value, nav) } }
         val names = people.associateBy { it.id }
         val group = d.summary.group
         val rows = d.summary.personSummaries.sortedByDescending { it.remainingVnd }
         val waiting = d.summary.unassignedInScopePayments
+        val sendAll = {
+            rows.filter { it.state == PersonLedgerState.AMBIGUOUS_PENDING }.takeIf { it.isNotEmpty() }
+                ?.let { vm.notify("Chưa nhắc ${it.joinToString { p -> p.person.displayName }}: có tiền chưa rõ của ai") }
+            scope.launch { sendGroupPicture(context, vm.settings, d.summary) }
+            Unit
+        }
         if (group != null) groupOrder(vm, nav, d, group, crowd, busy)
         else item {
             val most = rows.firstOrNull { it.remainingVnd > 0 }
             val first = waiting.firstOrNull()
+            val open = rows.filter { it.remainingVnd > 0 }
+            // Nobody stands out, so nobody has to be asked alone.
+            val same = open.size > 1 && open.all { it.remainingVnd == open[0].remainingVnd && it.canRemindIndividually }
             Lead(
                 when {
                     first != null -> "${first.senderName ?: "Ai đó"} gửi ${MoneyVnd.formatVnd(first.amountVnd)}"
+                    same -> "Ai cũng nợ ${MoneyVnd.formatVnd(open[0].remainingVnd)}"
                     most != null -> "${most.person.displayName} nợ nhiều nhất"
                     rows.isEmpty() -> "Chưa có khoản nào"
                     else -> "Không ai còn nợ ai"
                 }, crowd,
-                when { first != null -> "Của ai?"; most != null -> "Nhắc ${most.person.displayName}"; else -> null },
-                onAction = { if (first != null) nav.reconcile(first.sessionId, first.id) else if (most != null) nav.person(d.summary.session.id, most.person.id) },
+                when { first != null -> "Của ai?"; same -> "Gửi vào nhóm"; most != null -> "Nhắc ${most.person.displayName}"; else -> null },
+                onAction = { if (first != null) nav.reconcile(first.sessionId, first.id) else if (same) sendAll() else if (most != null) nav.person(d.summary.session.id, most.person.id) },
                 onAdd = { nav.spend(d.summary.session.id) }
             )
         }
+        // Whoever is behind on the bills pays the next one.
+        if (health.state == ListenerConnectionState.NOT_ENABLED && !vm.settings.listenHintSeen) item { ListenOffer(vm, nav) }
+        else nextPayer(orders, usualCrowd(orders).map { it.id } + ME)?.let { id -> item { TurnOffer(id, vm, nav) } }
         items(waiting.drop(1), key = { "u-" + it.id }) { p ->
             WaitingMoney("${p.senderName ?: "Ai đó"} gửi ${MoneyVnd.formatVnd(p.amountVnd)}",
                 if (p.assignedPersonId != null) "Của ${names[p.assignedPersonId]?.displayName ?: "ai đó"}, chưa chọn khoản" else "Chưa rõ của ai"
@@ -220,11 +236,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 val payTo = vm.settings.payTo(d.summary.session.payerName)
                 val message = groupMessage(d.summary, payTo)
                 SectionHeader("Từng người") {
-                    if (message != null) TextButton(onClick = {
-                        rows.filter { it.state == PersonLedgerState.AMBIGUOUS_PENDING }.takeIf { it.isNotEmpty() }
-                            ?.let { vm.notify("Chưa nhắc ${it.joinToString { p -> p.person.displayName }}: có tiền chưa rõ của ai") }
-                        scope.launch { sendGroupPicture(context, vm.settings, d.summary) }
-                    }) { Text("Gửi cả nhóm") }
+                    if (message != null) TextButton(onClick = sendAll) { Text("Gửi cả nhóm") }
                 }
             }
             item { ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } } }

@@ -88,7 +88,15 @@ class AppSettingsStore(context: Context) {
         payPrefs.edit().clear().apply { payTos.forEach { (name, p) -> putString(name, "${p.bank.bin}|${p.account}|${p.owner}") } }.apply()
     }
 
+    private val listenHintState = mutableStateOf(prefs.getBoolean("listen_hint_seen", false))
+    /** Whether the user has answered the offer to let the phone notice payments; it is made only once. */
+    var listenHintSeen: Boolean
+        get() = listenHintState.value
+        set(value) { listenHintState.value = value; prefs.edit().putBoolean("listen_hint_seen", value).apply() }
+
     private val alertsState = mutableStateOf(prefs.getBoolean("alerts", false))
+    /** False until the switch has been touched once, by the user or by [alerts] coming on with bank notifications. */
+    val alertsChosen get() = prefs.contains("alerts")
 
     /** Tell the user when money comes in while the app is closed. */
     var alerts: Boolean

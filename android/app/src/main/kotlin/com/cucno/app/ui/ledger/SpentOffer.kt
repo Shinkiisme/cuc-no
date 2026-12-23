@@ -41,6 +41,13 @@ fun SpentOffer(vm: CucNoViewModel, nav: AppNavigator) {
     if (picking) SpentScan(vm, nav, spent.amountVnd) { picking = false }
 }
 
+/** Writing it down is what gets forgotten, so once there is an order the phone offers to notice payments by itself. Made once. */
+@Composable
+fun ListenOffer(vm: CucNoViewModel, nav: AppNavigator) = Column {
+    Offer("Khỏi sợ quên ghi", "Trả tiền xong, máy tự hỏi ai ăn cùng", "Bật", { vm.settings.listenHintSeen = true; nav.tab("settings") }) { Buddy(6, 50.dp) }
+    TextButton(onClick = { vm.settings.listenHintSeen = true }, modifier = Modifier.align(Alignment.End)) { Text("Thôi") }
+}
+
 /** Off to the camera with the amount filled in, after asking when that would throw away an order being written. */
 @Composable
 fun SpentScan(vm: CucNoViewModel, nav: AppNavigator, amountVnd: Long, onDone: () -> Unit) {

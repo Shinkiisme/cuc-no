@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -31,10 +32,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,10 +52,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.cucno.app.eachShare
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.SplitDraft
@@ -68,6 +73,9 @@ import com.cucno.app.ui.create.PersonPickerDialog
 import com.cucno.app.ui.create.RememberFaces
 import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.app.ui.navigation.CreateRoute
+import com.cucno.app.ui.nextPayer
+import com.cucno.app.ui.owesMe
+import com.cucno.app.ui.sendGroupPicture
 import com.cucno.app.ui.theme.Card
 import com.cucno.app.ui.theme.FaceInk
 import com.cucno.app.ui.theme.Ink
@@ -77,13 +85,14 @@ import com.cucno.core.domain.model.FaceTemplateRecord
 import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
-import com.cucno.core.domain.model.SessionLedgerSummary
 import com.cucno.core.domain.model.SplitComputationResult
 import com.cucno.core.domain.model.SplitMode
 import com.cucno.feature.face.FaceMatcher
 import com.cucno.feature.face.LiveFaces
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** What the screen knows about the table. It outlives a turn of the phone, not the screen. */
 class ScanModel : ViewModel() {
@@ -92,7 +101,6 @@ class ScanModel : ViewModel() {
     var templates: List<FaceTemplateRecord>? = null
     var frame by mutableStateOf<Frame?>(null)
     var table by mutableStateOf(listOf<String>())
-    var waiting by mutableStateOf(false)
     var remember by mutableStateOf(false)
     var front by mutableStateOf(false)
     /** Why there is nothing to see, when it is not a matter of permission. */
@@ -100,14 +108,7 @@ class ScanModel : ViewModel() {
 
     fun refresh() {
         table = faces.table
-        waiting = faces.shown().any { it.state == LiveFaces.State.STRANGER }
     }
-}
-
-/** What this person still has to give me, over all orders. */
-private fun owesMe(orders: List<SessionLedgerSummary>, id: String) = orders.sumOf { o ->
-    o.group?.transfers?.filter { it.fromId == id && it.toId == ME }?.sumOf { it.amountVnd }
-        ?: o.personSummaries.filter { it.person.id == id }.sumOf { it.remainingVnd }
 }
 
 /** Point the phone at the table: everybody it knows gets their part of the bill dropped on their head. */
@@ -121,6 +122,15 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val orders by vm.orders.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val standIn = remember { standInFrame(context) }
+    val scope = rememberCoroutineScope()
+    // The clock lies on the picture here, which is mostly dark.
+    val window = LocalActivity.current?.window
+    DisposableEffect(window) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val before = bars?.isAppearanceLightStatusBars
+        bars?.isAppearanceLightStatusBars = false
+        onDispose { before?.let { bars.isAppearanceLightStatusBars = it } }
+    }
 
     fun may() = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     var allowed by remember { mutableStateOf(may()) }
@@ -132,7 +142,9 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     val seeing = model.broken == null && (standIn != null || allowed && hasCamera)
 
-    val amount = draft.equalTotalText.takeIf { draft.mode == SplitMode.EQUAL }?.let(MainUiFormatting::parseVndInput)
+    // Once the bill is in the book the form is empty again, but everybody keeps their part on their head.
+    var written by rememberSaveable { mutableStateOf<Long?>(null) }
+    val amount = written ?: draft.equalTotalText.takeIf { draft.mode == SplitMode.EQUAL }?.let(MainUiFormatting::parseVndInput)
     val names = listOf(ME_NAME) + model.table
     // Everybody at the table and me share it equally.
     val parts: Map<String, Long> = remember(amount, names, everyone) {
@@ -140,7 +152,7 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
             ?.lines?.associate { it.displayName to it.amountVnd }.orEmpty()
     }
     val owed: Map<String, Long> = if (amount != null) parts else remember(model.table, people, orders) {
-        model.table.associateWith { name -> people.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.let { owesMe(orders, it.id) } ?: 0L }
+        model.table.associateWith { name -> people.firstOrNull { MainUiFormatting.nameMatches(it, name) }?.let { maxOf(0L, owesMe(orders, it.id)) } ?: 0L }
     }
 
     suspend fun look(bitmap: Bitmap, frame: Frame) {
@@ -171,7 +183,7 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 Image(standIn.asImageBitmap(), "Ảnh thử", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 LaunchedEffect(standIn) { while (model.broken == null) { look(standIn, Frame(standIn.width, standIn.height, 0, false)); delay(100) } }
             } else ScanCamera(model.front, { hasFront = it }, ::look, { model.broken = "Không mở được máy ảnh." }, Modifier.fillMaxSize())
-            ScanOverlay(model, owed, amount != null, looksFor(model.table), onTap = { picking = it })
+            ScanOverlay(model, owed, amount != null, looksFor(model.table), onTap = { if (written == null) picking = it })
         } else Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 72.dp)
             .clip(RoundedCornerShape(24.dp)).background(Card).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(when {
@@ -200,17 +212,36 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator) {
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = tallest)
             .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Card).verticalScroll(rememberScrollState())
-            .navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (amount != null) Text("${MainUiFormatting.shortVnd(amount)} chia ${names.size}", style = MaterialTheme.typography.titleLarge.merge(TabularNumbers), color = Ink)
+            .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (amount != null) Text(when {
+                written != null -> "Ghi rồi. " + eachShare(parts.values.toList())
+                names.size == 1 -> "${MainUiFormatting.shortVnd(amount)}, ai ăn cùng?"
+                else -> "${MainUiFormatting.shortVnd(amount)} chia ${names.size}"
+            }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge.merge(TabularNumbers), color = Ink)
+            else nextPayer(orders, people.filter { p -> model.table.any { MainUiFormatting.nameMatches(p, it) } }.map { it.id } + ME)?.takeIf { model.table.isNotEmpty() }?.let { id ->
+                Text("Bữa này để ${if (id == ME) "tôi" else people.first { it.id == id }.displayName} trả", style = MaterialTheme.typography.titleLarge, color = Ink, textAlign = TextAlign.Center)
+            }
+            if (written != null) {
+                MainButton(onClick = {
+                    scope.launch {
+                        val order = vm.currentSessionId.value?.let { vm.repository.observeSessionSummary(it).first() }
+                        // Leaving first would cancel the picture halfway.
+                        if (order == null || !sendGroupPicture(context, vm.settings, order)) vm.notify("Không còn gì để gửi")
+                        nav.back(); nav.tab("ledger")
+                    }
+                }) { Text("Gửi vào nhóm") }
+                TextButton(onClick = { nav.back(); nav.tab("ledger") }) { Text("Để sau") }
+                return@Column
+            }
             val fresh = model.faces.learnable.filterKeys { it in model.table }
             if (fresh.isNotEmpty()) RememberFaces(fresh.keys, model.remember) { model.remember = it }
-            if (model.table.isNotEmpty() && !(seeing && model.waiting)) MainButton(enabled = !busy, onClick = {
+            if (model.table.isNotEmpty()) MainButton(enabled = !busy, onClick = {
                 if (amount != null) {
                     // Only for learning; without consent nothing of the faces goes any further.
                     if (model.remember) vm.fromScan(model.table, fresh, true)
                     vm.updateSplit { it.copy(equalNames = names) }
-                    vm.saveSplit { nav.back(); nav.tab("ledger") }
+                    vm.saveSplit { written = amount }
                 } else {
                     vm.fromScan(model.table, fresh, model.remember)
                     vm.transferPhotoToSplit()

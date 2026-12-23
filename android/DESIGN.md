@@ -59,6 +59,10 @@ Then:
 
 **Right after a payment** nobody has to remember: the phone asks who ate along, one tap on the usual names writes the order, the next sends one picture to the group (`ui/GroupPicture.kt`, the same by day and night).
 
+**Before the next one** nobody has to be asked for money: "Ai trả?" (`ui/turn`) puts whoever is here on a seesaw. Who owes most is heaviest, slides to the end and gets the bill on the head; the plank can be pushed the other way and does not change its mind. "Huy trả rồi" writes that bill and sets off what Huy and I owe each other, and the page says beforehand how it will end. When nobody owes anything, "Bốc đại" picks somebody.
+
+One offer at a time lies on the ledger page, under its main button: first the one to let the phone notice payments, answered once, then whose turn it is. When everybody owes the same, the main button sends the group picture instead of singling somebody out.
+
 ## Colour
 
 `theme/Theme.kt` is the only place with colours. Ink navy is the main action and all large figures; `Link` blue is text that can be tapped; red, green and yellow only mean owed, settled and waiting. At night the floor is darker than the sheet; bodies keep their pastel colours and faces stay dark. The monthly picture is the same by day and by night, because it is sent to other people.

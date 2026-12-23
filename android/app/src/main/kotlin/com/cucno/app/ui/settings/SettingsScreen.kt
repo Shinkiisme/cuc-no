@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +78,13 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val askAlerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
         vm.settings.alerts = given
         if (!given) vm.notify("Máy đang chặn thông báo của app")
+    }
+    // Reading bank notifications without being able to say anything would be half the job.
+    val listening = health.state != ListenerConnectionState.NOT_ENABLED
+    LaunchedEffect(listening) {
+        if (!listening || vm.settings.alertsChosen) return@LaunchedEffect
+        vm.settings.alerts = true
+        if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled()) askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     var showLicenses by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }

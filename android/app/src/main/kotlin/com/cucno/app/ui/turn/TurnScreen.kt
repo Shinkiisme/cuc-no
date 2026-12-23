@@ -52,6 +52,7 @@ import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.balances
 import com.cucno.app.ui.components.BackTitle
+import com.cucno.app.ui.components.ListRow
 import com.cucno.app.ui.components.Lumps
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.MoneyField
@@ -81,7 +82,6 @@ import com.cucno.app.ui.usualCrowd
 import com.cucno.core.domain.model.ME
 import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
-import com.cucno.core.domain.model.Person
 import kotlin.math.min
 import kotlinx.coroutines.delay
 
@@ -129,29 +129,36 @@ fun TurnScreen(vm: CucNoViewModel, nav: AppNavigator) {
         Text(when {
             payer != null -> idOf(payer).let { id -> if (id == null || id == ME || ME_NAME !in here) "Xong bữa này" else restWords(payer, owesMe(orders, id)) }
             here.size < 2 -> "Thêm người đi"
-            pays == null -> "Chưa ai nợ ai"
+            pays == null -> "Không ai đang nợ"
             !told -> ""
             pushed -> "Nghiêng sao thì cũng $pays"
             pays == behind -> "Đang nợ ${MoneyVnd.formatVnd(owes.getValue(pays))}"
             else -> "Số nó vậy"
         }, style = MaterialTheme.typography.bodyLarge, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-        SeesawView(saw, amount, onLand = { told = true }, onPush = { pushed = true }, Modifier.height(258.dp).toEdges())
+        SeesawView(saw, amount, onLand = { told = true }, onPush = { pushed = true }, Modifier.height(240.dp).toEdges())
     }, footerWhileTyping = true, footer = {
         when {
             paid != null -> MainButton(onClick = { nav.back() }) { Text("Xong") }
             pays == null -> MainButton(onClick = { drawn = here.random() }, enabled = here.size > 1) { Text("Bốc đại") }
-            else -> MainButton(onClick = { amount?.let { vm.payTurn(pays, it, here) { paid = pays } } }, enabled = !busy && amount != null && here.size > 1) { Text("$pays trả rồi") }
+            else -> {
+                // Down here it stays in reach, and the bill on that head can be seen filling in while typing.
+                MoneyField(amountText, "Bữa này bao nhiêu?") { amountText = it }
+                if (amount != null && here.size > 1) {
+                    // Odd amounts are rounded by the split itself; this only says how it ends.
+                    val each = amount / here.size
+                    val rest = idOf(pays)?.takeIf { it != ME && ME_NAME in here }?.let { restWords(pays, owesMe(orders, it) - each) }
+                    MutedText(listOfNotNull("Mỗi người ${MoneyVnd.formatVnd(each)}", rest).joinToString(". "), Modifier.padding(start = 4.dp))
+                }
+                MainButton(onClick = { amount?.let { vm.payTurn(pays, it, here) { paid = pays } } }, enabled = !busy && amount != null && here.size > 1) { Text("$pays trả rồi") }
+            }
         }
     }) {
-        if (paid != null) return@SheetScreen
-        if (pays != null) item {
-            MoneyField(amountText, "Bữa này bao nhiêu?") { amountText = it }
-            if (amount != null && here.size > 1) {
-                // Rounding is settled by the split itself; this only says roughly how it ends.
-                val each = amount / here.size
-                val rest = idOf(pays)?.takeIf { it != ME && ME_NAME in here }?.let { restWords(pays, owesMe(orders, it) - each) }
-                MutedText(listOfNotNull("Mỗi người ${MoneyVnd.formatVnd(each)}", rest).joinToString(". "), Modifier.padding(start = 4.dp, top = 8.dp))
+        if (paid != null) {
+            if (behind != null) {
+                item { SectionHeader("Bữa sau") }
+                item { ListRow("$behind trả", meta = "Đang nợ ${MoneyVnd.formatVnd(owes.getValue(behind))}", leading = { PersonBuddy(behind) }) }
             }
+            return@SheetScreen
         }
         item { SectionHeader("Ai đang ngồi đây?") }
         item { Lumps(names, { it !in out }, many = true, onAdd = { asking = true }) { drawn = null; out = if (it in out) out - it else out + it } }
@@ -165,7 +172,8 @@ fun TurnScreen(vm: CucNoViewModel, nav: AppNavigator) {
 
 /** Says who should pay next, so that nobody has to be asked for money. */
 @Composable
-fun TurnOffer(personId: String, everyone: List<Person>, nav: AppNavigator) {
+fun TurnOffer(personId: String, vm: CucNoViewModel, nav: AppNavigator) {
+    val everyone by vm.everyone.collectAsStateWithLifecycle()
     val name = if (personId == ME) ME_NAME else everyone.firstOrNull { it.id == personId }?.displayName ?: return
     Offer(if (personId == ME) "Bữa sau tôi trả" else "Bữa sau để $name trả", if (personId == ME) "Đỡ mang nợ" else "Khỏi phải nhắc", "Cân thử", { nav.turn() }) { PersonBuddy(name, personId, 50.dp) }
 }

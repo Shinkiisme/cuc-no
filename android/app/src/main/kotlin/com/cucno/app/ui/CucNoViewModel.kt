@@ -385,7 +385,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         val payer = payer(payerName, resolver)
         val before = orders.value
         mutate(if (payer == null) "Đã ghi tôi trả" else "Đã ghi $payerName trả", onDone) { action ->
-            val session = repository.createSessionWithObligations("Đơn " + SimpleDateFormat("dd/MM", Locale.ROOT).format(Date()), payer?.displayName ?: ME_NAME, result.lines, payer = payer)
+            val session = repository.createSessionWithObligations(orderTitle(System.currentTimeMillis()), payer?.displayName ?: ME_NAME, result.lines, payer = payer)
             selectSession(session.id)
             val all = before + listOfNotNull(repository.observeSessionSummary(session.id).first())
             val moves = (if (payer != null) listOf(payer.id) else result.collectibleLines.map { it.personId }).flatMap { bothWays(all, it)?.moves.orEmpty() }
