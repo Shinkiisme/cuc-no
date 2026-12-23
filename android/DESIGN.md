@@ -54,7 +54,8 @@ Four ways in (group photo, bill, message or voice, by hand), all ending in "Chia
 
 Then:
 
-- **Bill**: people stand in reach of the thumb; pick one, tap what they ate, and they land on the dish and grow. Saved people wait in the same row, faded. The button counts the dishes nobody has taken yet. Under the list the sum is held against the total on the bill.
+- **Bill**: people stand in reach of the thumb; pick one, tap what they ate, and they land on the dish and grow. Saved people wait in the same row, faded. A line says how many portions nobody has taken yet. Two people with the same dish have a portion each; a price is shared only when there are fewer portions than people, or when somebody taps "Cùng chịu". Under the list the sum is held against the total on the bill.
+- **"Chĩa vào ai, nói món đó"** is the bill's main button until every portion is taken. Whoever is nearest the middle of the picture is asked about by name; hold the button and say it, or tap the dishes. What was heard for certain drops on their head and the amount waits for it to land; what was not is asked ("Huy: món nào?") with the likely dishes to tap. "Cả bàn" gives it to everybody, also to those who come into the picture later. A stranger is "Ai đây?", answered by the row of people below. A question goes away when the phone turns to the next person, and nothing is lost: the dish still counts as left.
 - **Voice**: somebody listens and bounces with the sound; the words appear as they are heard and end up in the message box.
 
 **Right after a payment** nobody has to remember: the phone asks who ate along, one tap on the usual names writes the order, the next sends one picture to the group (`ui/GroupPicture.kt`, the same by day and night).

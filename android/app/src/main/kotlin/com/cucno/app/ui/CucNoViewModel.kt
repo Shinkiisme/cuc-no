@@ -813,7 +813,10 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         val s = _bill.value ?: return
         val next = if (name == null) s else s.withEater(name)
         _bill.value = next
-        _billBrush.value = next.eaters.firstOrNull { it.equals(name, true) }
+        val who = next.eaters.firstOrNull { it.equals(name, true) }
+        // A question about the one before would only be in the way; their dish still counts as left.
+        if (who != _billBrush.value) _doubt.value = null
+        _billBrush.value = who
     }
     fun giveItem(itemId: String) {
         val who = _billBrush.value ?: return notify("Chọn người trước đã")

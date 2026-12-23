@@ -89,30 +89,36 @@ fun ColumnScope.DishSheet(vm: CucNoViewModel, model: ScanModel, s: BillState, on
     val listening = heard?.finishing == false
     // Turns with the phone, but not under somebody's finger or in the middle of a sentence.
     LaunchedEffect(aimed?.id, aimed?.name, aimed?.state, listening) {
-        val to: Any = aimed?.name ?: aimed?.state ?: return@LaunchedEffect
+        // By number too: one stranger after another is somebody else.
+        val to: Any = aimed?.name ?: aimed?.let { it.id to it.state } ?: return@LaunchedEffect
         if (listening || to == model.turnedTo) return@LaunchedEffect
         while (true) { val wait = model.touched + HANDS_OFF_MS - SystemClock.elapsedRealtime(); if (wait > 0) delay(wait) else break }
         model.turnedTo = to
         vm.aimAt(aimed?.name)
     }
+    // Time to lower the phone and tap the answer.
+    LaunchedEffect(doubt) { if (doubt != null) model.touch() }
     val stranger = aimed?.takeIf { brush == null && it.state == LiveFaces.State.STRANGER }
     val done = s.left.isEmpty() && s.bill.items.isNotEmpty()
 
+    // These stay put while a long bill scrolls: whose turn it is, and what is being asked.
+    Text(when {
+        !heard?.text.isNullOrBlank() -> heard?.text.orEmpty()
+        heard == null && doubt != null -> doubt?.takeIf { it.dishes.isNotEmpty() }?.let { "${called(it.who)}: món nào?" } ?: "Chưa nghe ra. Chạm giúp."
+        stranger != null -> "Ai đây?"
+        done -> "Đủ món rồi"
+        brush != null -> "${called(brush)} ăn gì?"
+        aimed != null -> "Đang nhìn…"
+        else -> "Chĩa vào ai đó"
+    }, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge, color = Ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    doubt?.dishes?.takeIf { it.isNotEmpty() && heard == null }?.let { dishes ->
+        Wrap(6.dp) { dishes.forEach { d -> Dish(d, "", on = false, faded = false, asking = true, onTap = { model.touch(); vm.settleDoubt(d) }) } }
+    }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(when {
-            !heard?.text.isNullOrBlank() -> heard?.text.orEmpty()
-            heard == null && doubt != null -> doubt?.takeIf { it.dishes.isNotEmpty() }?.let { "${called(it.who)}: món nào?" } ?: "Chưa nghe ra. Chạm giúp."
-            stranger != null -> "Ai đây?"
-            done -> "Đủ món rồi"
-            brush != null -> "${called(brush)} ăn gì?"
-            aimed != null -> "Đang nhìn…"
-            else -> "Chĩa vào ai đó"
-        }, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge, color = Ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        doubt?.dishes?.takeIf { it.isNotEmpty() && heard == null }?.let { dishes ->
-            Wrap(6.dp) { dishes.forEach { d -> Dish(d, "", on = false, faded = false, asking = true, onTap = { model.touch(); vm.settleDoubt(d) }) } }
-        }
         Eaters(vm, s) { name ->
             model.touch(); vm.pickEater(name)
+            // Asked who this is, the row answers too. Not for me: I hold the phone, so it is my dishes that are meant.
+            if (stranger != null && name != ME_NAME && name != CucNoViewModel.EVERYBODY) { model.faces.name(stranger, name); model.refresh() }
             // Sent away by hand: the camera must not bring them back.
             if (vm.bill.value?.eaters?.contains(name) == false) { model.faces.remove(name); model.refresh() }
         }

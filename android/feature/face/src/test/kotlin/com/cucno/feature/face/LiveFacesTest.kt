@@ -49,6 +49,26 @@ class LiveFacesTest {
         assertTrue("known now, so the others get their turn", faces.wants(right, now, first))
     }
 
+    @Test fun theNextPersonInTheSamePlaceDoesNotInheritTheName() {
+        fun look(vararg vector: Float) = faces.update(listOf(DetectedFaceBox(0, left, 0.9f, emptyList(), vector, 100f)),
+            listOf(FaceSuggestion(0, left, FaceSuggestionStatus.BELOW_THRESHOLD, null, null, emptyList(), "")), now)
+        look(1f, 0f)
+        val first = faces.shown().single()
+        faces.name(first, "Huy")
+        now += 500
+        assertTrue("the one pointed at is checked often", faces.wants(left, now, first.id))
+        look(1f, 0.1f)
+        assertEquals("the same face turned a little", "Huy", faces.shown().single().name)
+        now += 100
+        assertTrue("moved far", faces.wants(NormalizedRect(0.2f, 0.3f, 0.4f, 0.6f), now, first.id))
+        look(0f, 1f)
+        assertEquals(null, faces.shown().single().name)
+        assertTrue("typing a name must not hit the wrong face", faces.shown().single().id != first.id)
+        assertEquals(listOf("Huy"), faces.table)
+        repeat(3) { now += 100; look(1f, 0f) }
+        assertEquals("Huy again when the phone comes back", "Huy", faces.shown().single().name)
+    }
+
     @Test fun slowFramesStillKnowAFace() {
         repeat(3) { now += 1_500; faces.forget(now); frame(left to "Huy") }
         assertEquals("Huy", faces.shown().single().name)
