@@ -8,6 +8,7 @@ import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.foldName
 import com.cucno.core.domain.model.sameName
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.tan
 
 /** Turns recognised lines into items, charges and the paid total. */
@@ -37,7 +38,8 @@ object BillParser {
                 pairs.sumOf { (a, b) ->
                     val miss = abs(level(a, slope) - level(b, slope)) / (typical * 0.35)
                     if (miss < 1) 1 - miss * miss else 0.0
-                }
+                    // A steeper fit must earn it: on a short bill a header lines up with the dish below by chance.
+                } - abs(atan(slope)) * 4
             }
         val cells = lines.map {
             // An upright box around tilted text is taller than the text by its width times the slope.
@@ -78,6 +80,13 @@ object BillParser {
     // Struck-through prices come out as "35-000đ" or "40.0006ể".
     private val struckDash = Regex("(?<=\\d)-(?=000[đd₫])")
     private val struckTail = Regex("(?<=\\d[.,]000)\\d\\p{L}{1,2}(?=\\s|$)")
+    // Zeros of a thousands group read as brackets: "36,(00".
+    private val bracketZero = Regex("(?<=\\d[.,])[()](?=00)")
+    // Shops print the barcode in the name's line or on the line of numbers under it.
+    private val barcode = Regex("\\d{8,}")
+    // What a shop's unit column says; a row with only this and numbers belongs to the name above.
+    private val unitColumn = Regex("(?i)^(gói|goi|hộp|hop|cái|cai|cha|chai|túi|tui|lon|vỉ|kg)$")
+    private val sellingPrice = Regex("(?i)^\\p{L}iá bán\\b")
     // Dishes that look like money words once the accents are gone.
     private val lookalike = Regex("giấm|vắt|tổng hợp")
 
@@ -87,6 +96,8 @@ object BillParser {
         var position = 0
         cells.forEach { cell ->
             val text = cell.line.text.replace(percent, " ")
+                .replace(sellingPrice, " ")
+                .replace(bracketZero, "0")
                 .replace(wholeQuantity, "$1")
                 .replace(at, " x ")
                 .replace(quantityWord, "x ")
@@ -107,7 +118,7 @@ object BillParser {
                 )
                 when {
                     number != null -> found += position to number
-                    token.lowercase() !in listOf("x", "×", "đg", "dg", "đ", "₫", "vnd", "vnđ", "-", "|", ".", "·", "•") -> words += position to token
+                    !barcode.matches(token) && token.lowercase() !in listOf("x", "×", "đg", "dg", "đ", "₫", "vnd", "vnđ", "-", "|", ".", "·", "•") -> words += position to token
                 }
                 position++
             }
@@ -116,6 +127,7 @@ object BillParser {
         val first = words.firstOrNull()?.first ?: Int.MAX_VALUE
         val last = words.lastOrNull()?.first ?: -1
         val inside = found.filter { (at, n) -> at in first + 1 until last && !n.money && !n.times }
+        if (found.isNotEmpty()) words.removeAll { unitColumn.matches(it.second) }
         val name = (words + inside.map { it.first to it.second.value.toString() }).sortedBy { it.first }
             .joinToString(" ") { it.second }.trim(' ', '.', '-', ',', '|', '_', '*', '·', '•')
         return Row(
@@ -127,7 +139,8 @@ object BillParser {
     }
 
     private fun number(token: String, x: Double, times: Boolean): Num? {
-        val trimmed = token.trim('.', ',', ';')
+        // A table's border is often glued to the number beside it.
+        val trimmed = token.trim('.', ',', ';').let { if (it.length > 1) it.trimEnd('|') else it }
         val match = numberLike.matchEntire(trimmed) ?: return null
         // A digit stuck to a full group is a misread "đ" or the next column; no real amount looks like that.
         val raw = match.groupValues[1].replace(Regex("([.,][\\dOo]{3})\\d$"), "$1")
@@ -154,14 +167,17 @@ object BillParser {
             plain && digits.length <= 8 && (digits == "0" || digits[0] != '0') -> digits.toLong()
             else -> null
         } ?: return null
-        return Num(value, value >= 500 || suffix.isNotEmpty(), x, negative, times)
+        // "180g" read as "1809" is no price: prices typed without separators are round.
+        return Num(value, value >= 500 && (value % 100 == 0L || !plain) || suffix.isNotEmpty(), x, negative, times)
     }
 
     private fun words(pattern: String) = Regex("\\b($pattern)\\b")
 
     private val ignored = words("tien mat|khach dua|khach tra|tien thua|tra lai|tien thoi|thoi lai|tong so|so luong mon|tong mon|diem tich|tich diem|tiet kiem")
     private val subtotal = words("^cong$|tam tinh|cong tien hang|tien hang|tong tien mon|tong gia mon|gia mon|tien mon|subtotal|sub total|cong tien mon")
-    private val finalTotal = words("thanh toan|phai tra|phai thu|grand total")
+    private val finalTotal = words("thanh toan|phai tra|phai thu|phai t\\W?toan|grand total")
+    // How much was taken off altogether, already shown line by line above; and a shop's list price.
+    private val summaryOnly = words("tong tien (da|a) giam|\\w?ia dang ky")
     private val total = words("tong cong|tong tien|total|tong hoa don|tong don")
     private val weakTotal = words("thanh tien|tong")
     private val fee = words(
@@ -169,15 +185,15 @@ object BillParser {
     )
     private val discount = words("giam gia|^giam|giam|khuyen mai|voucher|chiet khau|uu dai|discount|ma km|^km|tro gia")
     private val header = listOf(
-        words("ten mon|ten hang|mat hang|san pham|ten sp|dien giai"), words("sl|so luong|s\\.l"),
+        words("ten mon|ten hang|len hang|mat hang|san pham|ten sp|dien giai"), words("sl|so luong|s\\.l"),
         words("don gia|d\\.gia|dg"), words("thanh tien|t\\.tien|tt")
     )
     private val noise = Regex(
         "\\b(dia chi|dc|dt|sdt|tel|dien thoai|hotline|mst|ma so thue|ngay|gio vao|gio ra|so hd|hoa don|phieu|so phieu|" +
-            "thu ngan|nhan vien|phuc vu boi|cam on|hen gap|quy khach|wifi|pass|password|mat khau|quet ma|qr|website|www|" +
+            "so chung tu|so hd\\d\\w*|thu ngan|nhan vien|phuc vu boi|cam on|hen gap|quy khach|wifi|pass|password|mat khau|quet ma|qr|website|www|" +
             "khach hang|don hang|ma don|don nhom|dat nhom|chi tiet|phuong|quan \\d+|tp|thanh pho|stk|ngan hang)\\b|" +
             "\\.(com|vn)\\b|^(ban|table)\\b\\s*(so)?\\s*[:#.]?\\s*\\w{0,4}$|^ban\\b.*\\d|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|" +
-            "\\d{1,2}:\\d{2}|^\\d+\\S*\\s.*[a-z]{2}.*,(?!\\d)|\\b[qp]\\.\\s?\\d|\\b(receipt|store \\d+|pos \\d+)\\b"
+            "\\d{1,2}:\\d{2}|^(?!\\d{8})\\d+\\S*\\s.*[a-z]{2}.*,(?![\\d(])|\\b[qp]\\.\\s?\\d|\\b(receipt|store \\d+|pos \\d+)\\b"
     )
     private val itemCount = Regex("[(·•-]?\\s*\\d+\\s*(món|mon|phần|phan)\\b\\s*\\)?", RegexOption.IGNORE_CASE)
     private val option = words("size|da|duong|topping|them|it|nhieu|khong|vua|ghi chu|note|mon|shop|quan")
@@ -186,7 +202,9 @@ object BillParser {
 
     /** "45" meaning 45.000: said on the bill, or no number on it is large enough to be money. */
     private fun thousands(rows: List<Row>): List<Row> {
-        val meant = rows.any { inThousands.containsMatchIn(it.folded) } || rows.none { it.moneys.isNotEmpty() } &&
+        // "Hai mươi nghìn đồng" spells out a total that is already written in full.
+        val inFull = rows.any { row -> row.moneys.any { it.value >= 10_000 } }
+        val meant = !inFull && rows.any { inThousands.containsMatchIn(it.folded) } || rows.none { it.moneys.isNotEmpty() } &&
             rows.any { (total.containsMatchIn(it.label) || weakTotal.containsMatchIn(it.label)) && it.nums.isNotEmpty() }
         if (!meant) return rows
         return rows.map { row ->
@@ -275,6 +293,12 @@ object BillParser {
                 waited(row.moneys.last().value)
                 return@forEachIndexed
             }
+            // A faint header is often down to its first column, sometimes with "Tên" read as "lên".
+            if (items.isEmpty() && row.nums.isEmpty() && header[0].containsMatchIn(row.folded) && label.split(' ').size <= 2) {
+                hasHeader = true
+                pending.clear()
+                return@forEachIndexed
+            }
             if (header.count { it.containsMatchIn(row.folded) } >= 2 && row.moneys.isEmpty()) {
                 hasHeader = true
                 numbered = words("stt|tt").containsMatchIn(foldName(cells[index].first().line.text))
@@ -286,6 +310,8 @@ object BillParser {
                 if (fee.containsMatchIn(row.folded)) vatIncluded = true
                 if (!total.containsMatchIn(label) && !finalTotal.containsMatchIn(label)) return@forEachIndexed
             }
+            // Leaves the name above waiting for its numbers.
+            if (summaryOnly.containsMatchIn(label)) return@forEachIndexed
             if (ignored.containsMatchIn(label) && !row.bought) {
                 pending.clear()
                 return@forEachIndexed

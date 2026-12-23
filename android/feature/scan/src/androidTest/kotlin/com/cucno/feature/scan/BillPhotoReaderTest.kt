@@ -64,6 +64,18 @@ class BillPhotoReaderTest {
         assertEquals(70000L, draft.statedTotalVnd)
     }
 
+    @Test fun readsVietnameseToneMarks() = runBlocking {
+        val picture = Bitmap.createBitmap(900, 200, Bitmap.Config.ARGB_8888)
+        Canvas(picture).apply {
+            drawColor(Color.WHITE)
+            drawText("Trà sữa trân châu", 60f, 120f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 56f })
+        }
+        val file = File(context.cacheDir, "tones.jpg")
+        file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+
+        assertEquals("Trà sữa trân châu", reader.read(Uri.fromFile(file)).single().text)
+    }
+
     @Test(expected = java.io.IOException::class) fun brokenFileThrows() {
         val file = File(context.cacheDir, "broken.jpg").apply { writeText("not a picture") }
         runBlocking { reader.read(Uri.fromFile(file)) }
