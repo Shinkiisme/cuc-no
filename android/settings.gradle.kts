@@ -28,7 +28,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DebtFlow"
+rootProject.name = "CucNo"
 include(
     ":app",
     ":core:domain",

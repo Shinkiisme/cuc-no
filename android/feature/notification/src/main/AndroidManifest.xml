@@ -3,7 +3,7 @@
 
     <application>
         <service
-            android:name="com.debtflow.feature.notification.service.DebtFlowNotificationListenerService"
+            android:name="com.cucno.feature.notification.service.CucNoNotificationListenerService"
             android:exported="true"
             android:label="Cục Nợ"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

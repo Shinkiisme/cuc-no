@@ -1,8 +1,6 @@
-# DebtFlow Android — Architecture
+# Cục Nợ — Architecture
 
-The app is shown to users as "Cục Nợ"; the code, the package and the backup format keep the name DebtFlow.
-
-This document defines the multi-module architecture, ownership boundaries, and non-negotiable invariants for the DebtFlow Android MVP (derived from `DebtFlow-MVP-AI.pdf`).
+This document defines the multi-module architecture, ownership boundaries, and non-negotiable invariants for the Cục Nợ Android MVP (derived from `DebtFlow-MVP-AI.pdf`).
 
 ## Module Layout (`android/`)
 
@@ -20,7 +18,7 @@ This document defines the multi-module architecture, ownership boundaries, and n
 ## Ownership Boundaries (Stage 1)
 
 - **Track B** owns:
-  - `android/core/domain/src/main/kotlin/com/debtflow/core/domain/engine/`
+  - `android/core/domain/src/main/kotlin/com/cucno/core/domain/engine/`
   - `android/core/domain/src/test/`
   - `android/feature/nlp/src/`
   - `android/core/data/src/`
@@ -28,8 +26,8 @@ This document defines the multi-module architecture, ownership boundaries, and n
   - `android/feature/notification/src/`
   - `android/feature/face/src/`
 - **Frozen Contracts** (do not modify during Stage 1):
-  - `android/core/domain/src/main/kotlin/com/debtflow/core/domain/model/`
-  - `android/core/domain/src/main/kotlin/com/debtflow/core/domain/repository/`
+  - `android/core/domain/src/main/kotlin/com/cucno/core/domain/model/`
+  - `android/core/domain/src/main/kotlin/com/cucno/core/domain/repository/`
   - All Gradle build scripts (`settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, module `build.gradle.kts`).
 
 ## Non-Negotiable Financial & Privacy Invariants

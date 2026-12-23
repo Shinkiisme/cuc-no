@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.debtflow.feature.face"
+    namespace = "com.cucno.feature.face"
     compileSdk = 36
 
     defaultConfig {

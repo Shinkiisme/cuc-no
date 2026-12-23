@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.debtflow.core.data"
+    namespace = "com.cucno.core.data"
     compileSdk = 36
 
     defaultConfig {

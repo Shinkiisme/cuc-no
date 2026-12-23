@@ -7,15 +7,15 @@ plugins {
 }
 
 // The release key lives outside the repo: losing or leaking it means users can no longer update safely.
-val signing = File(System.getProperty("user.home"), ".android/debtflow-release.properties")
+val signing = File(System.getProperty("user.home"), ".android/cucno-release.properties")
     .takeIf(File::exists)?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
 android {
-    namespace = "com.debtflow.app"
+    namespace = "com.cucno.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.debtflow.app"
+        applicationId = "com.cucno.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 9

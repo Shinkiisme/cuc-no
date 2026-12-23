@@ -2,7 +2,7 @@
 
 Everybody who owes money is a piece of food or an animal, standing around, looking at nothing. So is every icon, switch and message of the app. What has to be read is not a joke: amounts, the words on buttons and reminder texts are plain and serious.
 
-The app is called **Cục Nợ**: everybody in it is a lump ("cục") as big as their debt, and "cục nợ" is what one fondly calls a person who is a burden. The code, the package `com.debtflow.app` and the backup format keep the old name, so updates and old backups keep working. The launcher icon is a hen ("cục cục") with the bill in its beak: torn edge, two lines, a coin where the total goes. It has the same flat colours and blank face as everybody else, and a one-colour version for themed icons.
+The app is called **Cục Nợ**: everybody in it is a lump ("cục") as big as their debt, and "cục nợ" is what one fondly calls a person who is a burden. The launcher icon is a hen ("cục cục") with the bill in its beak: torn edge, two lines, a coin where the total goes. It has the same flat colours and blank face as everybody else, and a one-colour version for themed icons.
 
 ## Rules
 

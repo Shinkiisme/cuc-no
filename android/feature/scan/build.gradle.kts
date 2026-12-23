@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.debtflow.feature.scan"
+    namespace = "com.cucno.feature.scan"
     compileSdk = 36
 
     defaultConfig {

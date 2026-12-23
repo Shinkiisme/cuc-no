@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.debtflow.feature.notification"
+    namespace = "com.cucno.feature.notification"
     compileSdk = 36
 
     defaultConfig {

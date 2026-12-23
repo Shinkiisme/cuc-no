@@ -36,7 +36,7 @@ val unpackSpeechModel by tasks.registering(UnpackSpeechModel::class) {
 }
 
 android {
-    namespace = "com.debtflow.feature.voice"
+    namespace = "com.cucno.feature.voice"
     compileSdk = 36
 
     defaultConfig {
