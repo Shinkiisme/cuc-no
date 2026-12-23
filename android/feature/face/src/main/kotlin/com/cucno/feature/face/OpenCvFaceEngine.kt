@@ -23,23 +23,25 @@ import org.opencv.core.Mat
 import org.opencv.core.MatOfDouble
 import org.opencv.core.Scalar
 import org.opencv.core.Size
+import org.opencv.dnn.Dnn
+import org.opencv.dnn.Net
 import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
-import org.opencv.objdetect.FaceRecognizerSF
 import kotlin.math.max
 
-/** YuNet detection + SFace embeddings on-device. Photos are decoded in memory only, never persisted. */
+/** YuNet detection + ArcFace ResNet-50 embeddings on-device. Photos are decoded in memory only, never persisted. */
 class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
     private val lock = Mutex()
     private var detector: FaceDetectorYN? = null
-    private var recognizer: FaceRecognizerSF? = null
+    private var recognizer: Net? = null
 
     private fun ensureInitialized() {
         if (detector != null && recognizer != null) return
         check(OpenCVLoader.initLocal()) { "OpenCV native library failed to load" }
         val files = ModelAssetLoader(context).ensureModelFiles()
         detector = FaceDetectorYN.create(files.yunet.absolutePath, "", Size(320.0, 320.0), SCORE_THRESHOLD, 0.3f, 5000)
-        recognizer = FaceRecognizerSF.create(files.sfaceInt8.absolutePath, "")
+        // Winograd is faster but keeps about 800 MB instead of 350: Android starts killing apps.
+        recognizer = Dnn.readNetFromONNX(files.recognizer.absolutePath).apply { enableWinograd(false) }
     }
 
     override suspend fun detectAndExtract(imageUri: String): List<DetectedFaceBox> =
@@ -80,7 +82,7 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
                     (x / w).coerceIn(0f, 1f), (y / h).coerceIn(0f, 1f),
                     ((x + bw) / w).coerceIn(0f, 1f), ((y + bh) / h).coerceIn(0f, 1f)
                 )
-                val (embedding, blurScore) = if (wanted(box)) embed(bgr, faces.row(i)) else null to 0f
+                val (embedding, blurScore) = if (wanted(box)) embed(bgr, row.copyOfRange(4, 14)) else null to 0f
                 out += DetectedFaceBox(
                     index = i,
                     box = box,
@@ -121,19 +123,27 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
 
     private fun hasClear(faces: Mat) = (0 until faces.rows()).any { faces.get(it, 14)[0] >= FaceRecognitionConfig().minConfidence }
 
-    /** Embedding and blur score, both from the aligned 112x112 face so the score does not grow as faces shrink. */
-    private fun embed(bgr: Mat, faceRow: Mat): Pair<FloatArray?, Float> {
-        val aligned = Mat(); val feature = Mat()
+    /**
+     * Embedding and blur score, both from the aligned 112x112 face so the score does not grow as faces shrink.
+     * [points] are the five landmarks in pixels, x and y in turn.
+     */
+    internal fun embed(bgr: Mat, points: FloatArray): Pair<FloatArray?, Float> {
+        ensureInitialized()
+        val place = Mat(2, 3, CvType.CV_64F); val aligned = Mat()
+        var blob: Mat? = null; var feature: Mat? = null
         try {
-            recognizer!!.alignCrop(bgr, faceRow, aligned)
+            place.put(0, 0, *FaceMath.alignment(points))
+            Imgproc.warpAffine(bgr, aligned, place, Size(FACE_SIZE, FACE_SIZE))
             val blur = blurVariance(aligned)
-            recognizer!!.feature(aligned, feature)
-            val v = FloatArray(feature.total().toInt() * feature.channels())
+            blob = Dnn.blobFromImage(aligned, 1 / 127.5, Size(FACE_SIZE, FACE_SIZE), Scalar(127.5, 127.5, 127.5), true)
+            recognizer!!.setInput(blob)
+            feature = recognizer!!.forward()
+            val v = FloatArray(feature.total().toInt())
             if (v.isEmpty()) return null to blur
-            feature.get(0, 0, v)
+            feature.get(intArrayOf(0, 0), v)
             return FaceMath.l2Normalize(v) to blur
         } finally {
-            aligned.release(); feature.release(); faceRow.release()
+            place.release(); aligned.release(); blob?.release(); feature?.release()
         }
     }
 
@@ -185,5 +195,6 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
     private companion object {
         const val MAX_DIMENSION = 1280
         const val SCORE_THRESHOLD = 0.6f
+        const val FACE_SIZE = 112.0
     }
 }

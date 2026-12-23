@@ -14,7 +14,7 @@ private val people = mapOf("huy" to Person("huy", "Huy", createdAtMillis = 0), "
 
 /** Unit vector at angle whose cosine with (1,0) equals [cos]. */
 private fun vec(cos: Float) = floatArrayOf(cos, sqrt(1 - cos * cos))
-private fun tpl(id: String, e: FloatArray) = FaceTemplateRecord("t-$id-${e.contentHashCode()}", id, ModelManifest.SFACE_VERSION, e, 0)
+private fun tpl(id: String, e: FloatArray) = FaceTemplateRecord("t-$id-${e.contentHashCode()}", id, ModelManifest.RECOGNIZER_VERSION, e, 0)
 private fun face(i: Int, e: FloatArray?, conf: Float = 0.9f, blur: Float = 100f) = DetectedFaceBox(i, RECT, conf, emptyList(), e, blur)
 
 class FaceMathTest {
@@ -25,6 +25,17 @@ class FaceMathTest {
         assertEquals(0f, FaceMath.cosineSimilarity(floatArrayOf(1f, 0f), floatArrayOf(0f, 1f)), 1e-6f)
         assertThrows(IllegalArgumentException::class.java) { FaceMath.cosineSimilarity(floatArrayOf(1f), floatArrayOf(1f, 2f)) }
         assertThrows(IllegalArgumentException::class.java) { FaceMath.cosineSimilarity(floatArrayOf(), floatArrayOf()) }
+    }
+
+    @Test fun alignmentUndoesTurnScaleAndShift() {
+        val template = floatArrayOf(38.2946f, 51.6963f, 73.5318f, 51.5014f, 56.0252f, 71.7366f, 41.5493f, 92.3655f, 70.7299f, 92.2041f)
+        // The template turned a quarter, doubled and moved: (x, y) -> (500 - 2y, 30 + 2x).
+        val seen = FloatArray(10) { if (it % 2 == 0) 500 - 2 * template[it + 1] else 30 + 2 * template[it - 1] }
+        val m = FaceMath.alignment(seen)
+        for (i in 0 until 10 step 2) {
+            assertEquals(template[i].toDouble(), m[0] * seen[i] + m[1] * seen[i + 1] + m[2], 1e-3)
+            assertEquals(template[i + 1].toDouble(), m[3] * seen[i] + m[4] * seen[i + 1] + m[5], 1e-3)
+        }
     }
 }
 
@@ -53,8 +64,8 @@ class FaceMatcherTest {
     }
 
     @Test fun defaultThresholds() {
-        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.31f).single().status)
-        assertEquals(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, run(listOf(face(0, probe)), "huy" to 0.42f, "minh" to 0.33f).single().status)
+        assertEquals(FaceSuggestionStatus.SUGGESTED, run(listOf(face(0, probe)), "huy" to 0.44f, "minh" to 0.33f).single().status)
+        assertEquals(FaceSuggestionStatus.AMBIGUOUS_CLOSE_SCORES, run(listOf(face(0, probe)), "huy" to 0.44f, "minh" to 0.35f).single().status)
     }
 
     @Test fun insufficientProfiles() {
@@ -155,7 +166,7 @@ class FaceEnrollmentManagerTest {
         val r = manager("a" to listOf(face(0, floatArrayOf(3f, 4f)))).enroll("p", listOf("a"))
         assertTrue(r is EnrollmentResult.Success)
         val (id, version, emb) = ledger.saved.single()
-        assertEquals("p", id); assertEquals(ModelManifest.SFACE_VERSION, version)
+        assertEquals("p", id); assertEquals(ModelManifest.RECOGNIZER_VERSION, version)
         assertArrayEquals(floatArrayOf(0.6f, 0.8f), emb, 1e-6f)
     }
 

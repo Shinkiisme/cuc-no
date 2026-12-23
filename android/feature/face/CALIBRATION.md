@@ -1,88 +1,75 @@
-# Hiệu chỉnh ngưỡng nhận diện khuôn mặt
+# Hiệu chỉnh nhận diện khuôn mặt
 
-Giá trị trong `FaceRecognitionConfig`: `minScore` **0.40**, `minMargin` **0.10** (giữ nguyên), `minConfidence` **0.70** (giữ nguyên), `minBlurScore` **15** (trước đây tắt).
+Model: **YuNet** (tìm mặt) và **InsightFace w600k_r50** với trọng số nén 8 bit (nhận mặt, 512 số, file 44 MB, tên `insightface-w600k-r50-w8`). Trước đây là SFace int8 (128 số).
 
-## Dữ liệu và cách đo
-- LFW bản gốc, không căn chỉnh (`lfw.tgz`, https://ndownloader.figshare.com/files/5976018). Tối đa 6 ảnh mỗi người: 9674 ảnh, 5749 người.
-- Python, `opencv-python-headless` 4.12.0, đúng hai file ONNX trong `assets/models`, làm theo `OpenCvFaceEngine` và `FaceMatcher` (ảnh tối đa 1280, ngưỡng detector 0.6, `alignCrop`, chuẩn hoá L2, lấy điểm cao nhất mỗi người, hai mặt cùng một người thì bỏ cả hai). Mỗi ảnh LFW lấy khuôn mặt gần tâm nhất.
-- Chia **người** làm hai nửa ngẫu nhiên (seed 1): nửa phát triển để chọn ngưỡng, nửa đánh giá để báo cáo.
-- Mỗi "ảnh nhóm" giả lập: 4–10 người đã đăng ký (1–3 ảnh mỗi người, ảnh cỡ đầy đủ) và 1–4 người lạ; 4000 ảnh nhóm mỗi cỡ mặt. Mặt dò được giữ nguyên cỡ (`full`) hoặc thu nhỏ ảnh để mặt rộng 60/50/40/30 px.
-- Chọn ngưỡng: tìm lưới `minScore` 0.30–0.70 và `minMargin` 0–0.16 với gợi ý sai ≤ 0,5%. Trên nửa phát triển, sai cao nhất chỉ 0,06%, đúng nhiều nhất ở 0.35 (97,9%). Chọn 0.40 (đúng 97,3%, sai 0,02%) để chừa khoảng an toàn cho dữ liệu thật. `minMargin` gần như không ảnh hưởng trên nhóm ngẫu nhiên nên giữ 0.10 cho an toàn (xem "Nhóm người giống nhau"). `minConfidence` 0.8 cho kết quả như 0.7; 0.9 mất khoảng 1,4 điểm đúng.
+`FaceRecognitionConfig`: `minScore` **0,42** (trước 0,40), `minMargin` **0,10**, `minConfidence` **0,70**, `minBlurScore` **15**. `LiveFaces.SAME_AGAIN` giữ **0,55**.
+
+Mẫu mặt lưu bằng model cũ không được so với model mới: chúng mang tên model khác, được tính là "chưa nhớ mặt". Người và nợ giữ nguyên.
+
+## Cách đo
+- LFW bản gốc: 1680 người có từ 2 ảnh. Bỏ 3 tên LFW ghi sai (Sepp_Blatter, Abdullah_Gul, Nora_Bendijo). CFP: 500 người, ảnh chính diện và ảnh quay ngang.
+- Đăng ký bằng 1 hoặc 3 ảnh cỡ đầy đủ; thử bằng một ảnh khác. Nhóm 2–12 người, ngẫu nhiên hoặc gồm những người giống người đang thử nhất (theo trung bình bốn model); mỗi cỡ nhóm có lượt người đã đăng ký và lượt người lạ.
+- Điều kiện: ảnh đầy đủ, mặt 40 px; mặt 90 px để thường, tối (0,2 lượng sáng cộng nhiễu), rất tối (0,08), rung, tối + rung, đèn vàng; CFP quay nhẹ và quay ngang.
+- Người chia hai nửa (seed 1): nửa phát triển chọn ngưỡng, nửa đánh giá để báo cáo. Ngưỡng 0,40 là điểm tốt nhất với sai ≤ 0,05% trên nửa phát triển; 0,38 đã có sai 0,12%, nên lấy 0,42 cho có khoảng chừa.
+- "Sai" là gợi ý sai tên, lấy ô tệ nhất trong các kiểu nhóm; "đúng" là trung bình.
 
 ## Kết quả trên nửa đánh giá
-Bảng này đo với `minMargin` 0.05; mức 0.10 đang dùng thấp hơn khoảng 0,1 điểm đúng ở nhóm ngẫu nhiên. "Sai" là gợi ý sai tên; "chọn tay" là tỉ lệ người đã đăng ký không được gợi ý (người lạ không được gợi ý là đúng).
-
-| Cỡ mặt | Sai (đã đăng ký) | Sai (người lạ) | Đúng | Chọn tay | Cũ (0.65/0.10, không lọc mờ): đúng |
-|---|---|---|---|---|---|
-| đầy đủ | 0,00% | 0,00% | 98,3% | 1,7% | 58,7% |
-| 60 px | 0,00% | 0,00% | 98,2% | 1,8% | 58,1% |
-| 50 px | 0,00% | 0,00% | 98,0% | 2,0% | 56,4% |
-| 40 px | 0,00% | 0,00% | 97,0% | 3,0% | 52,1% |
-| 30 px (mẫu nhỏ hơn, ~1/5) | 0,02% | 0,09% | 95,1% | 4,9% | 40,1% |
-
-Với ngưỡng cũ, sai là 0,00% ở mọi cỡ.
-
-## Nhóm người giống nhau
-Bạn bè thường cùng độ tuổi, cùng vùng nên giống nhau hơn nhóm ngẫu nhiên. Thử trường hợp khó nhất có thể dựng từ LFW: mỗi nhóm gồm một người và những người có mặt gần nhất với họ, người lạ cũng lấy từ nhóm gần đó (2500 ảnh nhóm, nửa đánh giá, `minScore` 0.40).
-
-| Cỡ mặt | `minMargin` | Sai (đã đăng ký) | Sai (người lạ) | Đúng |
+| Điều kiện | Đúng (mới, 0,42) | Sai | SFace cũ (0,40): đúng | SFace cũ: sai |
 |---|---|---|---|---|
-| đầy đủ | 0.05 | 0,06% | 0,00% | 97,5% |
-| đầy đủ | **0.10** | 0,06% | 0,00% | 96,6% |
-| 40 px | 0.05 | 0,03% | 0,03% | 96,5% |
-| 40 px | **0.10** | 0,06% | 0,02% | 95,7% |
+| đầy đủ | 98,6% | 0,00% | 97,5% | 6,21% |
+| 40 px | 97,9% | 0,00% | 96,5% | 4,78% |
+| thường | 98,7% | 0,00% | 97,4% | 4,53% |
+| tối | 93,9% | 0,00% | 81,4% | 0,97% |
+| rất tối | 59,4% | 0,00% | 10,1% | 0,14% |
+| rung | 95,2% | 0,00% | 92,9% | 4,03% |
+| tối + rung | 78,4% | 0,00% | 51,5% | 0,92% |
+| đèn vàng | 95,2% | 0,00% | 91,8% | 2,63% |
+| quay nhẹ | 98,0% | 0,00% | 97,6% | 5,56% |
+| quay ngang | 76,2% | **0,36%** | 69,9% | 6,80% |
+
+- Sai của SFace gần như toàn là **người lạ trong nhóm người giống nhau**; với nhóm ngẫu nhiên là 0,2–0,4%.
+- 0,36% ở quay ngang là đúng một người trong CFP, có ở mọi ngưỡng từ 0,38 đến 0,48. Chỉ ô này vượt mức 0,1%.
+- 52 người trong LFW có tên châu Á (cả hai nửa, 0,42): sai 0,00%, đúng 99,0% thường, 95,0% tối, 76,0% rất tối. Quá ít để kết luận; ở 0,36 đã có một lần nhầm.
+
+## Ảnh tối
+Chỉnh sáng trước khi tìm mặt (gamma hoặc CLAHE) không đáng làm: với model mới, gamma đổi tối 95,1 → 93,3, rất tối 62,5 → 65,5, tối + rung 83,0 → 77,1 (đo ở 0,40). Với SFace ở ngưỡng cũ nó còn làm tăng gợi ý sai.
+
+## Đã so
+| Model | Đúng: thường / tối / rất tối (ngưỡng riêng) | Ghi chú |
+|---|---|---|
+| w600k_r50 nén 8 bit | 99,1 / 95,1 / 62,5 | chọn |
+| AdaFace IR50 | 98,3 / 92,4 / 57,4 | |
+| EdgeFace base | 98,5 / 90,2 / 51,1 | OpenCV 4.12 tính sai model này |
+| w600k_mbf | 93,0 / 70,7 / 17,8 | |
+| SFace int8 | 81,9 / 36,5 / 0,1 | ngưỡng phải lên 0,57 mới đạt mức sai |
+
+SCRFD 2.5G tìm được nhiều mặt rất tối hơn YuNet (rất tối đúng 76,7 thay vì 59,4) nhưng quay ngang kém hẳn (52,1 thay vì 76,2), chậm hơn khoảng 4 lần và cần thêm bộ giải mã. Giữ YuNet.
+
+## Tốc độ và bộ nhớ
+- Máy tính, OpenCV DNN 4.12: một mặt 137 ms (1 luồng) hoặc 41 ms (4 luồng), SFace là 24 / 10 ms.
+- `enableWinograd(false)`: bật thì nhanh hơn khoảng 1,4 lần nhưng model giữ gần 800 MB thay vì khoảng 360 MB, và trên máy ảo 2 GB Android bắt đầu đóng ứng dụng khác.
+- Vì mỗi mặt chậm hơn, `LiveFaces` chỉ quên một mặt khi nó vắng khỏi các khung hình hơn 1 giây, hoặc 4 giây không có khung nào.
+- `RecognizerTest` (chạy trên máy ảo) kiểm tra Kotlin ra đúng vector đã đo bằng Python.
 
 ## Độ mờ
-Điểm mờ là phương sai Laplacian của mặt **đã căn chỉnh 112×112**. Cách cũ (cắt thô từ ảnh) bị sai: mặt càng nhỏ điểm càng cao (trung vị 168 ở ảnh đầy đủ, 2643 ở mặt 20 px).
+Điểm mờ là phương sai Laplacian của mặt **đã căn chỉnh 112×112**, ngưỡng 15 (làm mờ Gauss sigma 3 bị loại 75%, sigma 4 bị loại 98%). Cắt thô từ ảnh thì sai: mặt càng nhỏ điểm càng cao. `FaceEnrollmentManager` áp cùng ngưỡng.
 
-Đo trên khoảng 990 ảnh của nửa phát triển. Làm mờ Gauss với sigma tính theo pixel của mặt 112×112:
+## Tìm mặt: ảnh cận và ảnh nhóm lớn
+Ảnh dọc 960×1280 chỉ có một mặt, tỉ lệ dùng được:
 
-| Ảnh | Độ giống cùng người (trung vị) | Bị loại ở ngưỡng 15 |
-|---|---|---|
-| nét / mặt 40 px | 0,70 / 0,68 | 0,0% / 0,3% |
-| mờ sigma 2 | 0,67 | 14% |
-| mờ sigma 3 | 0,61 | 75% |
-| mờ sigma 4 | 0,54 | 98% |
-| mặt 20 px | 0,57 | 7% |
+| Bề rộng mặt / ảnh | 0,45 | 0,65 | 0,85 | 1,00 |
+|---|---|---|---|---|
+| Một lượt 1280 | 99,5% | 55,3% | 5,8% | 0,5% |
+| Thêm lượt nửa cỡ khi không thấy mặt rõ | 100% | 94,7% | 89,3% | 91,3% |
 
-Ảnh đăng ký mờ sigma 4 làm tỉ lệ cặp cùng người dưới 0.40 tăng từ 2,2% lên 19,7%, nên `FaceEnrollmentManager` cũng áp ngưỡng này. Bộ lọc mờ không làm giảm gợi ý sai một cách đo được, và không bắt được hết mặt quá nhỏ.
+Ảnh ghép 4000×3000: cạnh dài 1280 và 1920 đều tìm thấy gần hết mặt từ 60 px; giữ 1280 (nhanh hơn khoảng 2,4 lần).
+
+## Giấy phép
+Trọng số InsightFace (buffalo_l): chỉ cho nghiên cứu phi thương mại, ghi công InsightFace (deepinsight/insightface, ArcFace, WebFace600K). YuNet: MIT.
 
 ## Giới hạn
-- LFW chủ yếu là người nổi tiếng phương Tây, ảnh báo chí; chưa đo trên người Việt, nơi độ giống giữa người khác nhau có thể cao hơn.
-- Chưa thử trên camera điện thoại; mặt nhỏ và mờ là giả lập (không có mờ chuyển động, thiếu sáng, góc nghiêng mạnh).
-- Bản OpenCV trên Android và cách giải mã ảnh có thể lệch đôi chút.
-- "0,00%" chỉ là không thấy trong giả lập này (các lượt dùng lại cùng một tập ảnh), không phải bảo đảm. Người dùng vẫn phải xác nhận từng tên.
+- Chưa đo trên người Việt và chưa thử trên điện thoại thật; tối, rung, mặt nhỏ là giả lập.
+- "0,00%" là không thấy trong giả lập này, không phải bảo đảm. Người dùng vẫn phải xác nhận từng tên.
 
 ## Cách lặp lại
-Script không nằm trong repo. Ngoài repo: `uv venv`, cài `opencv-python-headless==4.12.*` và `numpy`, tải và giải nén LFW. Với mỗi ảnh và mỗi biến thể (`full`, thu nhỏ, làm mờ), lưu embedding, độ tin cậy và điểm mờ vào `.npz`; biến thể mờ và 30/20 px chỉ chạy trên ảnh có `crc32(tên file) % 5 == 0`. Sau đó giả lập và dò lưới như mục "Dữ liệu và cách đo".
-
-## Đo thêm: cách tính điểm, lưới ngưỡng, ảnh cận và ảnh nhóm lớn
-Cùng LFW và hai model, máy tính để bàn. Người chia hai nửa; số dưới là nửa 0 (nửa 1 lệch không quá 0,6 điểm), 3000 ảnh nhóm mỗi ô, `minScore` 0.40, `minMargin` 0.10.
-
-| Nhóm | Ảnh mỗi người | Đúng (mặt đầy đủ / 40 px) | Sai, trên mọi mặt | Đúng nếu lấy trung bình mẫu |
-|---|---|---|---|---|
-| ngẫu nhiên | 1 | 97,8 / 97,0% | 0,00% | như trên |
-| ngẫu nhiên | 2 | 99,1 / 98,5% | 0,00% | 99,2 / 98,7% |
-| ngẫu nhiên | 3 | 99,1 / 98,7% | 0,00% | 99,2 / 98,8% |
-| giống nhau | 1 | 97,2 / 96,3% | ≤ 0,01% | như trên |
-| giống nhau | 2 | 98,3 / 97,9% | ≤ 0,01% | 98,6 / 98,2% |
-| giống nhau | 3 | 98,3 / 98,0% | 0,00% | 98,6 / 98,3% |
-
-- Lưới `minScore` 0.30–0.55 × `minMargin` 0–0.15: không ô nào sai quá 0,05%; 0.40/0.10 cách ô tốt nhất dưới 1,5 điểm. Giữ nguyên.
-- Trung bình mẫu chỉ hơn lấy điểm cao nhất 0,1–0,6 điểm. Giữ lấy điểm cao nhất.
-
-### Ảnh cận (một mặt lấp ảnh dọc 960×1280, 206 ảnh)
-| Bề rộng mặt / ảnh | 0,45 | 0,55 | 0,65 | 0,75 | 0,85 | 1,00 |
-|---|---|---|---|---|---|---|
-| Dùng được, một lượt 1280 | 99,5% | 89,3% | 55,3% | 19,9% | 5,8% | 0,5% |
-| Thêm lượt nửa cỡ khi không thấy mặt rõ | 100% | 98,1% | 94,7% | 94,2% | 89,3% | 91,3% |
-
-"Dùng được": tìm thấy, không mờ, giống ảnh gốc ≥ 0.6.
-
-### Ảnh nhóm lớn (ảnh ghép 4000×3000): cạnh dài 1280 so với 1920
-| Mặt trong ảnh gốc | 60 px | 90 px | 120 px | ≥ 180 px |
-|---|---|---|---|---|
-| Tìm thấy, 1280 / 1920 | 99,7 / 100% | 100 / 100% | 100 / 100% | 100 / 100% |
-| Cùng người ≥ 0.40, 1280 / 1920 | 75,1 / 94,7% | 94,4 / 97,3% | 97,7 / 98,0% | ~97 / ~97% |
-
-Giữ 1280: không mất mặt; 1920 chỉ giúp nhận ra mặt rất nhỏ, mà tốn khoảng 2,4 lần thời gian dò (77 so với 32 ms trên máy tính) và bỏ sót mặt cận nhiều hơn.
+Script không nằm trong repo. File model: lấy `w600k_r50.onnx` trong `buffalo_m.zip` (InsightFace v0.7, SHA-256 `d98264bd…edca9`), đổi trọng số Conv/Gemm/MatMul sang int8 theo từng kênh kèm `DequantizeLinear`. Vector giống bản gốc (cosine ≥ 0,997).

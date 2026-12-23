@@ -69,13 +69,18 @@ data class FaceSuggestion(
 )
 
 /**
- * Measured on LFW (not yet on Vietnamese faces), groups of 4-10 with 1/2/3 photos each: right 98/99/99 %,
- * look-alike groups 97/98/98 %, wrong name on at most 0.01 % of faces. See android/feature/face/CALIBRATION.md before changing.
+ * Measured on LFW and CFP (not on Vietnamese faces), groups of 2-12 with 1/3 photos each: right 99 % in normal light,
+ * 94 % dark, 58 % very dark; wrong names seen only on side views. See android/feature/face/CALIBRATION.md before changing.
  */
 data class FaceRecognitionConfig(
-    val minScore: Float = 0.40f,
+    val minScore: Float = 0.42f,
     val minMargin: Float = 0.10f,
     val minEnrolledPeople: Int = 2,
     val minConfidence: Float = 0.70f,
     val minBlurScore: Float = 15f
-)
+) {
+    companion object {
+        /** Vectors of different recognisers cannot be compared: a person saved under another name is not learned yet. */
+        const val MODEL_VERSION = "insightface-w600k-r50-w8"
+    }
+}

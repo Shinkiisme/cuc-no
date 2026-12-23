@@ -33,7 +33,7 @@ class FaceEnrollmentManager(
                 ?: return EnrollmentResult.Rejected("Ảnh $n: không đọc được mặt. Thử ảnh khác.")
             embeddings += FaceMath.l2Normalize(emb)
         }
-        return EnrollmentResult.Success(embeddings.map { repository.saveFaceTemplate(personId, ModelManifest.SFACE_VERSION, it) })
+        return EnrollmentResult.Success(embeddings.map { repository.saveFaceTemplate(personId, ModelManifest.RECOGNIZER_VERSION, it) })
     }
 
     /** Whether a face found in a group photo is sharp enough to be recognised by later. */
@@ -42,7 +42,7 @@ class FaceEnrollmentManager(
 
     /** Learns a face the user has just named in a group photo. The caller has the person's consent. */
     suspend fun remember(personId: String, face: DetectedFaceBox) {
-        if (isClear(face)) repository.saveFaceTemplate(personId, ModelManifest.SFACE_VERSION, FaceMath.l2Normalize(face.embedding!!))
+        if (isClear(face)) repository.saveFaceTemplate(personId, ModelManifest.RECOGNIZER_VERSION, FaceMath.l2Normalize(face.embedding!!))
     }
 
     suspend fun deleteTemplates(personId: String): Int = repository.deleteFaceTemplatesForPerson(personId)

@@ -157,7 +157,8 @@ interface TemplateDao {
     @Insert suspend fun insert(row: FaceTemplateEntity)
     @Query("DELETE FROM face_templates WHERE personId=:id") suspend fun delete(id: String): Int
     @Query("SELECT * FROM face_templates WHERE modelVersion=:model") suspend fun templates(model: String): List<FaceTemplateEntity>
-    @Query("SELECT personId, COUNT(*) AS count FROM face_templates GROUP BY personId") fun counts(): Flow<List<TemplateCount>>
+    @Query("SELECT personId, COUNT(*) AS count FROM face_templates WHERE modelVersion=:model GROUP BY personId")
+    fun counts(model: String): Flow<List<TemplateCount>>
 }
 
 @Database(entities = [PersonEntity::class, CollectionSessionEntity::class, ObligationEntity::class,

@@ -33,6 +33,7 @@ class LiveFaces(private val config: FaceRecognitionConfig = FaceRecognitionConfi
 
     private var tracks = emptyList<Track>()
     private var next = 0
+    private var framed = 0L
     private val atTable = LinkedHashSet<String>()
     private val takenOut = HashSet<String>()
     private val learn = LinkedHashMap<String, DetectedFaceBox>()
@@ -56,7 +57,8 @@ class LiveFaces(private val config: FaceRecognitionConfig = FaceRecognitionConfi
 
     /** One frame: [suggestions] is what [FaceMatcher.match] said about [faces], in the same order. */
     @Synchronized fun update(faces: List<DetectedFaceBox>, suggestions: List<FaceSuggestion>, now: Long) {
-        tracks = tracks.filter { now - it.seen <= GAP_MS }
+        drop(now)
+        framed = now
         val free = tracks.toMutableList()
         val taken = HashMap<Int, Track>()
         faces.indices.flatMap { i -> free.map { Triple(i, it, near(it.box, faces[i].box)) } }.filter { it.third > 0f }
@@ -102,7 +104,10 @@ class LiveFaces(private val config: FaceRecognitionConfig = FaceRecognitionConfi
     }
 
     /** Drops tracks nobody has seen for a while, also when no frame arrives. */
-    @Synchronized fun forget(now: Long) { tracks = tracks.filter { now - it.seen <= GAP_MS } }
+    @Synchronized fun forget(now: Long) = drop(now)
+
+    /** Gone means missing from the frames for a while: working on one frame can itself take seconds on a phone. */
+    private fun drop(now: Long) { tracks = tracks.filter { framed - it.seen <= GAP_MS && now - it.seen <= STALL_MS } }
 
     /** The user says who [face] is; it may have left the picture while they were typing. */
     @Synchronized fun name(face: Seen, name: String) {
@@ -137,6 +142,7 @@ class LiveFaces(private val config: FaceRecognitionConfig = FaceRecognitionConfi
         const val FRAMES_TO_KNOW = 3
         const val FRAMES_TO_ASK = 8
         const val GAP_MS = 1_000L
+        const val STALL_MS = 4_000L
         const val CONFIRM_MS = 2_000L
         const val ASK_AGAIN_MS = 500L
         /** Stricter than recognising a saved person: nobody confirms this one. */
