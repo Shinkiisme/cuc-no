@@ -1,5 +1,7 @@
 package com.cucno.feature.face
 
+import com.cucno.core.domain.model.FaceRecognitionConfig
+
 /**
  * Verified metadata for bundled on-device face detection and recognition ONNX models.
  */
@@ -13,7 +15,9 @@ data class OnnxModelAsset(
 
 object ModelManifest {
     const val YUNET_VERSION = "yunet-2023mar"
-    const val SFACE_VERSION = "sface-2021dec-int8"
+    const val RECOGNIZER_VERSION = FaceRecognitionConfig.MODEL_VERSION
+    /** The app module still asks for the templates by this name. */
+    const val SFACE_VERSION = RECOGNIZER_VERSION
 
     val yunet = OnnxModelAsset(
         name = "YuNet",
@@ -23,13 +27,14 @@ object ModelManifest {
         expectedSizeBytes = 232_589L
     )
 
-    val sfaceInt8 = OnnxModelAsset(
-        name = "SFace INT8",
-        version = SFACE_VERSION,
-        assetPath = "models/face_recognition_sface_2021dec_int8.onnx",
-        sha256 = "2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a",
-        expectedSizeBytes = 9_896_933L
+    /** InsightFace buffalo_l w600k_r50 with its weights cut to 8 bits, see CALIBRATION.md. */
+    val recognizer = OnnxModelAsset(
+        name = "InsightFace w600k_r50 (8-bit weights)",
+        version = RECOGNIZER_VERSION,
+        assetPath = "models/face_recognition_w600k_r50_w8.onnx",
+        sha256 = "809249c7ea0764eaa21a40f70b1013a129e35d321dff3c5b2725f2be30ddb56e",
+        expectedSizeBytes = 43_816_050L
     )
 
-    val all: List<OnnxModelAsset> = listOf(yunet, sfaceInt8)
+    val all: List<OnnxModelAsset> = listOf(yunet, recognizer)
 }

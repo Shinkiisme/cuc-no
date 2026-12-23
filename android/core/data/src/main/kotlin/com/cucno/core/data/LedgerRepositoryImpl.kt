@@ -31,7 +31,7 @@ class LedgerRepositoryImpl(
     override fun observePendingNotificationDrafts() = drafts.pending().map { rows -> rows.map { it.value } }
     override fun observeLedgerEvents(sessionId: String) = ledger.events(sessionId).map { rows -> rows.map { it.value } }
     override fun observeReminderDrafts(sessionId: String) = ledger.reminders(sessionId).map { rows -> rows.map { it.value } }
-    override fun observeFaceTemplateCounts() = templates.counts().map { rows -> rows.associate { it.personId to it.count } }
+    override fun observeFaceTemplateCounts() = templates.counts(FaceRecognitionConfig.MODEL_VERSION).map { rows -> rows.associate { it.personId to it.count } }
     override fun observeSessionSummary(sessionId: String) = database.invalidationTracker
         .createFlow("sessions", "people", "obligations", "payments", "allocations")
         .map { database.withTransaction { ledger.session(sessionId)?.value?.let { summary(it) } } }

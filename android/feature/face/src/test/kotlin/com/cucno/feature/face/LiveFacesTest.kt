@@ -35,9 +35,14 @@ class LiveFacesTest {
         now += 800; frame()
         frame(left to null)
         assertEquals("Huy", faces.shown().single().name)
-        now += 1_500; faces.forget(now)
+        now += 5_000; faces.forget(now)
         assertTrue(faces.shown().isEmpty())
         assertEquals(listOf("Huy"), faces.table)
+    }
+
+    @Test fun slowFramesStillKnowAFace() {
+        repeat(3) { now += 1_500; faces.forget(now); frame(left to "Huy") }
+        assertEquals("Huy", faces.shown().single().name)
     }
 
     @Test fun flickerNeverBecomesKnown() {

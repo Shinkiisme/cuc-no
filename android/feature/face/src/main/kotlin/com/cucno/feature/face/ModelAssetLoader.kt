@@ -7,14 +7,17 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-data class ModelFiles(val yunet: File, val sfaceInt8: File)
+data class ModelFiles(val yunet: File, val recognizer: File)
 
 /** Copies bundled ONNX assets to filesDir/models (OpenCV needs real paths), verifying SHA-256. */
 class ModelAssetLoader(private val context: Context) {
 
     fun ensureModelFiles(): ModelFiles {
         val dir = File(context.filesDir, "models").apply { mkdirs() }
-        return ModelFiles(ensure(dir, ModelManifest.yunet), ensure(dir, ModelManifest.sfaceInt8))
+        // The model of an earlier version would otherwise stay on the phone for ever.
+        val current = ModelManifest.all.map { it.assetPath.substringAfterLast('/') }
+        dir.listFiles()?.filter { it.name !in current }?.forEach { it.delete() }
+        return ModelFiles(ensure(dir, ModelManifest.yunet), ensure(dir, ModelManifest.recognizer))
     }
 
     private fun ensure(dir: File, m: OnnxModelAsset): File {
