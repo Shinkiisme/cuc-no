@@ -56,6 +56,7 @@ import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.SessionData
 import com.cucno.app.ui.Tone
 import com.cucno.app.ui.components.AppCard
+import com.cucno.app.ui.components.Buddy
 import com.cucno.app.ui.components.Button
 import com.cucno.app.ui.components.Callout
 import com.cucno.app.ui.components.CloseUp
@@ -71,6 +72,7 @@ import com.cucno.app.ui.components.LooseMoney
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.MutedText
 import com.cucno.app.ui.components.NameDialog
+import com.cucno.app.ui.components.Offer
 import com.cucno.app.ui.components.PersonBuddy
 import com.cucno.app.ui.components.RollingMoney
 import com.cucno.app.ui.components.Seat
@@ -89,9 +91,14 @@ import com.cucno.app.ui.components.cta
 import com.cucno.app.ui.components.rememberCrowd
 import com.cucno.app.ui.components.toEdges
 import com.cucno.app.ui.components.toneColors
+import com.cucno.app.ui.canRepeat
 import com.cucno.app.ui.groupMessage
 import com.cucno.app.ui.navigation.AppNavigator
+import com.cucno.app.ui.navigation.CreateRoute
+import com.cucno.app.ui.moneyIn
+import com.cucno.app.ui.orderStatus
 import com.cucno.app.ui.shareText
+import com.cucno.app.ui.standing
 import com.cucno.app.ui.theme.CardShape
 import com.cucno.app.ui.theme.ChiliInk
 import com.cucno.app.ui.theme.FieldShape
@@ -102,13 +109,18 @@ import com.cucno.app.ui.theme.SunInk
 import com.cucno.app.ui.theme.SunWash
 import com.cucno.app.ui.theme.TabularNumbers
 import com.cucno.core.domain.model.CollectionSession
+import com.cucno.core.domain.model.GroupLedger
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.Payment
 import com.cucno.core.domain.model.PaymentSource
 import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.PersonBalanceSummary
 import com.cucno.core.domain.model.PersonLedgerState
+import com.cucno.core.domain.model.TICKED
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -120,21 +132,29 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val data by vm.currentData.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
     val orders by vm.orders.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val recap by vm.monthToShow.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var repeating by remember { mutableStateOf(false) }
     val current = data
     val session = current?.summary?.session
     if (renaming && session != null) NameDialog("Đổi tên đơn", "Tên đơn", session.title, { renaming = false }) { vm.renameSession(session.id, it) }
     if (deleting && session != null) ConfirmDialog("Xóa đơn này?",
         "Nợ và tiền về trong “${session.title}” sẽ mất hẳn.",
         "Xóa đơn", { deleting = false }) { vm.deleteSession(session) }
+    val repeat = { session?.let { vm.repeatOrder(it.id); nav.tab(CreateRoute) } ?: Unit }
+    if (repeating) ConfirmDialog("Đang có đơn viết dở", "Làm lại đơn này thì đơn đó mất.", "Làm lại", { repeating = false }, repeat)
 
     val crowd = rememberCrowd(session?.id)
     // Another order starts at its top, and its people walk in.
     key(session?.id) { SheetScreen(header = {
-        if (current != null) OrderHeader(current, sessions, orders.associate { it.session.id to it.groupRemainingVnd }, crowd, onSelect = vm::selectSession, onRename = { renaming = true }, onDelete = { deleting = true },
+        if (current != null) OrderHeader(current, sessions, orders.associate { it.session.id to orderStatus(it) }, crowd, onSelect = vm::selectSession,
+            onRepeat = if (current.summary.canRepeat()) ({ if (vm.split.value.isBlank) repeat() else repeating = true }) else null,
+            onMonth = { nav.month(YearMonth.from(Instant.ofEpochMilli(current.summary.session.createdAtMillis).atZone(ZoneId.systemDefault()))) },
+            onRename = { renaming = true }, onDelete = { deleting = true },
             onMoney = { nav.reconcile(it.sessionId, it.id) }) { nav.person(current.summary.session.id, it) }
         else {
             TableTitle(stringResource(R.string.app_name))
@@ -154,10 +174,15 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
             }
             return@SheetScreen
         }
+        recap?.takeIf { vm.settings.recapSeen != "$it" }?.let { month -> item {
+            Offer("Tháng ${month.monthValue}, ai cục nhất?", "Có ảnh gửi nhóm", "Xem", { nav.month(month) }) { Buddy(2, 50.dp) }
+        } }
         val names = people.associateBy { it.id }
+        val group = d.summary.group
         val rows = d.summary.personSummaries.sortedByDescending { it.remainingVnd }
         val waiting = d.summary.unassignedInScopePayments
-        item {
+        if (group != null) groupOrder(vm, nav, d, group, crowd, busy)
+        else item {
             val most = rows.firstOrNull { it.remainingVnd > 0 }
             val first = waiting.firstOrNull()
             Lead(
@@ -180,7 +205,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
         if (d.summary.pendingReviewPayments.isNotEmpty()) item {
             Callout(Tone.Pending, "${d.summary.pendingReviewPayments.size} khoản tiền chờ bạn xem ở dưới")
         }
-        if (rows.isNotEmpty()) {
+        if (group == null && rows.isNotEmpty()) {
             item {
                 val payTo = vm.settings.payTo(d.summary.session.payerName)
                 val message = groupMessage(d.summary, payTo)
@@ -194,9 +219,9 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
             }
             item { ListCard(rows) { ps -> PersonRow(ps) { nav.person(d.summary.session.id, ps.person.id) } } }
         }
-        if (d.payments.isNotEmpty()) {
+        if (d.moneyIn.isNotEmpty()) {
             item { SectionHeader("Tiền về") }
-            item { ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
+            item { ListCard(d.moneyIn) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
         }
         item { SectionHeader("Nhật ký") }
         item {
@@ -222,29 +247,34 @@ private fun Alone() {
 
 @Composable
 private fun OrderHeader(
-    d: SessionData, orders: List<CollectionSession>, owed: Map<String, Long>, crowd: Crowd, onSelect: (String) -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
+    d: SessionData, orders: List<CollectionSession>, status: Map<String, String>, crowd: Crowd, onSelect: (String) -> Unit, onRepeat: (() -> Unit)?, onMonth: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
     onMoney: (Payment) -> Unit, onPerson: (String) -> Unit
 ) {
     val s = d.summary
     val extra = s.pendingScopeUnallocatedVnd > 0 || s.overpaymentSurplusVnd > 0
     Row(verticalAlignment = Alignment.Top) {
-        OrderName(s.session, orders, owed, onSelect, Modifier.weight(1f))
+        OrderName(s.session, orders, status, onSelect, Modifier.weight(1f))
         var menu by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { menu = true }) { SymbolIcon(Symbols.More, 40.dp, description = "Tùy chọn đơn") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (onRepeat != null) DropdownMenuItem(text = { Text("Làm lại đơn này") }, onClick = { menu = false; onRepeat() })
+                DropdownMenuItem(text = { Text("Tổng kết tháng") }, onClick = { menu = false; onMonth() })
                 DropdownMenuItem(text = { Text("Đổi tên đơn") }, onClick = { menu = false; onRename() })
                 DropdownMenuItem(text = { Text("Xóa đơn", color = ChiliInk) }, onClick = { menu = false; onDelete() })
             }
         }
     }
+    val g = s.group
     Column(Modifier.padding(horizontal = 4.dp)) {
         val total = MoneyVnd.formatVnd(s.totalObligationsVnd)
+        val (words, left) = g?.standing() ?: ("Còn " to s.groupRemainingVnd)
         BoxWithConstraints {
-            if (s.groupRemainingVnd > 0 || s.totalObligationsVnd == 0L) RollingMoney(s.groupRemainingVnd, MaterialTheme.typography.displayLarge, Ink, maxWidth, prefix = "Còn ") { crowd.say("Con số cũng nằm.") }
-            else Text("Đủ rồi", style = MaterialTheme.typography.displayLarge, color = Ink)
+            if (left > 0 || s.totalObligationsVnd == 0L) RollingMoney(left, MaterialTheme.typography.displayLarge, Ink, maxWidth, prefix = words) { crowd.say("Con số cũng nằm.") }
+            else Text(when { g == null -> "Đủ rồi"; g.transfers.isEmpty() -> "Hết nợ"; else -> "Tôi xong" }, style = MaterialTheme.typography.displayLarge, color = Ink)
         }
-        Text(if (s.groupRemainingVnd > 0 && s.allocatedTotalVnd > 0) "${s.session.payerName} ứng $total, đã thu ${MoneyVnd.formatVnd(s.allocatedTotalVnd)}" else "${s.session.payerName} ứng $total",
+        Text(if (g != null) (g.payers.singleOrNull()?.let { "${g.name(it)} ứng" } ?: "Cả nhóm chi") + " $total"
+            else if (s.groupRemainingVnd > 0 && s.allocatedTotalVnd > 0) "${s.session.payerName} ứng $total, đã thu ${MoneyVnd.formatVnd(s.allocatedTotalVnd)}" else "${s.session.payerName} ứng $total",
             style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers), color = Muted)
         if (extra) Wrap(gap = 18.dp) {
             // What each person owes counts only money already given to somebody, so this is why they can add up to more than the figure above.
@@ -253,7 +283,7 @@ private fun OrderHeader(
         }
     }
     val looks = LocalLooks.current
-    val seats = s.personSummaries.filter { it.totalOwedVnd > 0 || it.surplusVnd > 0 }.sortedByDescending { it.remainingVnd }.mapNotNull { ps ->
+    val seats = g?.let { groupSeats(it, looks) } ?: s.personSummaries.filter { it.totalOwedVnd > 0 || it.surplusVnd > 0 }.sortedByDescending { it.remainingVnd }.mapNotNull { ps ->
         val status = MainUiFormatting.personStatus(ps).text
         // Somebody just added has no look for one frame; then they drop in.
         val look = looks[ps.person.id] ?: return@mapNotNull null
@@ -273,14 +303,25 @@ private fun OrderHeader(
     else Spacer(Modifier.height(18.dp))
 }
 
+/** Everybody who had to send something in an order several people paid for; whoever has sent it all stands at the back. */
+private fun groupSeats(g: GroupLedger, looks: Map<String, Int>): List<Seat> {
+    val left = g.transfers.groupBy { it.fromId }.mapValues { (_, t) -> t.sumOf { it.amountVnd } }
+    return (left.keys + g.done.map { it.fromId }.filter { (g.balances[it] ?: 0) <= 0 }).sortedByDescending { left[it] ?: 0 }.mapNotNull { id ->
+        val owes = left[id] ?: 0
+        Seat(id, g.name(id), looks[id] ?: return@mapNotNull null, owes, if (owes > 0) MainUiFormatting.shortVnd(owes) else "xong",
+            description = "${g.name(id)}, " + if (owes > 0) "còn ${MoneyVnd.formatVnd(owes)}" else "xong")
+    }
+}
+
 /** The first thing on the sheet: what to do next, and what the crowd is up to. */
 @Composable
-private fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> Unit, onAdd: () -> Unit) {
+internal fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> Unit, onAdd: (() -> Unit)?, fact: String? = null, enabled: Boolean = true) {
     Column {
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Ink, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
-        Text(crowd.line, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).clearAndSetSemantics {})
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (action != null) MainButton(onClick = onAction, modifier = Modifier.weight(1f)) { Text(action, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+        if (fact != null) Text(fact, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+        else Text(crowd.line, style = MaterialTheme.typography.bodyMedium, color = Muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).clearAndSetSemantics {})
+        if (onAdd != null) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (action != null) MainButton(onClick = onAction, enabled = enabled, modifier = Modifier.weight(1f)) { Text(action, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
             if (action != null) IconButton(onClick = onAdd, modifier = Modifier.size(56.dp)) { SymbolIcon(Symbols.Add, 60.dp, description = "Thêm khoản") } else FilledTonalButton(onClick = onAdd, modifier = Modifier.cta()) { Text("Thêm khoản") }
         }
     }
@@ -288,7 +329,7 @@ private fun Lead(title: String, crowd: Crowd, action: String?, onAction: () -> U
 
 /** The order's name; with more than one order it opens the list of them. */
 @Composable
-private fun OrderName(session: CollectionSession, orders: List<CollectionSession>, owed: Map<String, Long>, onSelect: (String) -> Unit, modifier: Modifier) {
+private fun OrderName(session: CollectionSession, orders: List<CollectionSession>, status: Map<String, String>, onSelect: (String) -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
@@ -304,19 +345,19 @@ private fun OrderName(session: CollectionSession, orders: List<CollectionSession
                 modifier = Modifier.semantics { heading(); contentDescription = session.title })
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            orders.forEach { o -> OrderItem(o.title, owed[o.id], on = o.id == session.id) { open = false; onSelect(o.id) } }
+            orders.forEach { o -> OrderItem(o.title, status[o.id], on = o.id == session.id) { open = false; onSelect(o.id) } }
         }
     }
 }
 
-/** One order in a menu, with what is still owed in it. */
+/** One order in a menu, with where it stands. */
 @Composable
-fun OrderItem(title: String, owedVnd: Long?, on: Boolean = false, onClick: () -> Unit) {
+fun OrderItem(title: String, status: String?, on: Boolean = false, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Column {
                 Text(title, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (owedVnd != null) MutedText(if (owedVnd > 0) "Còn ${MoneyVnd.formatVnd(owedVnd)}" else "Xong")
+                if (status != null) MutedText(status)
             }
         },
         trailingIcon = if (on) ({ SymbolIcon(Symbols.Check, 34.dp, description = "Đang xem") }) else null, onClick = onClick)
@@ -367,12 +408,14 @@ private fun PersonRow(ps: PersonBalanceSummary, onClick: () -> Unit) {
 @Composable
 fun PaymentRow(payment: Payment, data: SessionData, people: Map<String, Person>, onClick: () -> Unit) {
     val own = data.allocationsOf(payment.id)
-    val status = MainUiFormatting.paymentStatus(payment, own.isNotEmpty())
-    val owners = own.mapNotNull { a ->
+    val group = data.summary.group
+    val senders = group?.done.orEmpty().filter { it.payment.id == payment.id }.map { group!!.name(it.fromId) }
+    val status = MainUiFormatting.paymentStatus(payment, own.isNotEmpty() || senders.isNotEmpty())
+    val owners = if (group != null) senders else own.mapNotNull { a ->
         data.summary.personSummaries.firstOrNull { ps -> ps.obligations.any { it.obligation.id == a.obligationId } }?.person?.displayName
     }.distinct()
     val holder = owners.joinToString(", ").ifEmpty { payment.assignedPersonId?.let { people[it]?.displayName }.orEmpty() }
-    val source = listOfNotNull(sourceLabel(payment.source), payment.txnCode?.let { "Mã $it" }, payment.note?.ifBlank { null }).joinToString(" · ")
+    val source = listOfNotNull(sourceLabel(payment.source).takeUnless { payment.id.startsWith(TICKED) }, payment.txnCode?.let { "Mã $it" }, payment.note?.ifBlank { null }).joinToString(" · ")
     ListRow(
         payment.senderName ?: "Chưa rõ ai gửi", onClick = onClick,
         meta = source.takeIf { holder.isNotEmpty() },
@@ -405,6 +448,8 @@ private fun eventLabel(type: String) = when (type) {
     "CONFIRM" -> "Trừ nợ"
     "REASSIGN" -> "Chuyển sang người khác"
     "UNDO" -> "Hoàn tác"
+    "SETTLE" -> "Chuyển tiền xong"
+    "NET" -> "Cấn trừ"
     else -> type
 }
 

@@ -34,7 +34,7 @@ data class GroupLedger(
 ) {
     val payers get() = spends.map { it.payerId }.distinct()
     val totalVnd get() = MoneyVnd.safeSumVnd(spends.map { it.amountVnd })
-    val withMe get() = ME in people.map { it.id }
+    val withMe get() = ME in balances
     fun name(id: String) = if (id == ME) ME_NAME else people.firstOrNull { it.id == id }?.displayName ?: "?"
 }
 

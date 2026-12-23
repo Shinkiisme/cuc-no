@@ -85,7 +85,7 @@ import com.cucno.app.ui.theme.Muted
 import com.cucno.app.ui.theme.Table
 import java.time.YearMonth
 
-private const val CreateRoute = "create"
+const val CreateRoute = "create"
 
 private class Tab(val route: String, val label: String, val symbol: () -> Symbol)
 

@@ -7,12 +7,15 @@ import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.ParsedDraftLine
 import com.cucno.core.domain.model.PayTo
+import com.cucno.core.domain.model.PaymentVerificationStatus
 import com.cucno.core.domain.model.Person
 import com.cucno.core.domain.model.SessionLedgerSummary
 import com.cucno.core.domain.model.Settlement
+import com.cucno.core.domain.model.TICKED
 import com.cucno.core.domain.model.TextLineRole
 import com.cucno.core.domain.model.foldName
 import com.cucno.core.domain.model.sameName
+import com.cucno.core.domain.model.toId
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,6 +23,26 @@ import java.time.temporal.ChronoUnit
 
 /** What I still have to send to others in this order. */
 fun GroupLedger.iOweVnd() = transfers.filter { it.fromId == ME }.sumOf { it.amountVnd }
+
+/** Where the order stands for me, as words and an amount; zero when I am out of it. Without me in it, what the others still have to send. */
+fun GroupLedger.standing(): Pair<String, Long> {
+    val gets = transfers.filter { it.toId == ME }.sumOf { it.amountVnd }
+    return when {
+        gets > 0 -> "Tôi nhận " to gets
+        !withMe -> "Còn " to transfers.sumOf { it.amountVnd }
+        else -> "Tôi trả " to iOweVnd()
+    }
+}
+
+/** Only one person paid, it was not me, and I had some: all that counts for me is what I owe them. */
+fun GroupLedger.onlyMyDebt(): String? = payers.singleOrNull()?.takeIf { payer ->
+    payer != ME && spends.any { ME in it.sharers } && transfers.none { it.toId == ME }
+}
+
+/** Money that came to me. What the user ticked off in a group order is listed with the transfers instead. */
+val SessionData.moneyIn get() = payments.filter {
+    it.toId == ME && it.assignedPersonId != ME && it.verificationStatus != PaymentVerificationStatus.REVERSED && !(summary.group != null && it.id.startsWith(TICKED))
+}
 
 /** The order in a list: what is left to collect, what I have to pay, or done. */
 fun orderStatus(s: SessionLedgerSummary): String {

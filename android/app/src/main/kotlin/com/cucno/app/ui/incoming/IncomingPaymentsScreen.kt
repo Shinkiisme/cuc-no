@@ -59,7 +59,9 @@ import com.cucno.app.ui.components.VndText
 import com.cucno.app.ui.components.Wrap
 import com.cucno.app.ui.ledger.OrderItem
 import com.cucno.app.ui.ledger.PaymentRow
+import com.cucno.app.ui.moneyIn
 import com.cucno.app.ui.navigation.AppNavigator
+import com.cucno.app.ui.orderStatus
 import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.LeafInk
 import com.cucno.core.domain.model.DedupStatus
@@ -126,10 +128,10 @@ fun IncomingPaymentsScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 onMerge = { id -> vm.mergeDraft(draft, id) },
                 onDismiss = { vm.dismissDraft(draft) })
         }
-        if (d != null && d.payments.isNotEmpty()) {
+        if (d != null && d.moneyIn.isNotEmpty()) {
             item { SectionHeader("Trong đơn này") }
             val names = people.associateBy { it.id }
-            item { ListCard(d.payments) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
+            item { ListCard(d.moneyIn) { p -> PaymentRow(p, d, names) { nav.reconcile(p.sessionId, p.id) } } }
         }
     }
 
@@ -221,7 +223,7 @@ private fun OrderChoice(label: String, orders: List<SessionLedgerSummary>, enabl
     Box {
         if (main) Button(onClick = go, enabled = enabled) { Text(label) } else FilledTonalButton(onClick = go, enabled = enabled) { Text(label) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            orders.forEach { o -> OrderItem(o.session.title, o.groupRemainingVnd) { open = false; onPick(o.session.id) } }
+            orders.forEach { o -> OrderItem(o.session.title, orderStatus(o)) { open = false; onPick(o.session.id) } }
         }
     }
 }
