@@ -12,12 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -72,6 +70,7 @@ import com.cucno.app.ui.components.SymbolIcon
 import com.cucno.app.ui.components.Symbols
 import com.cucno.app.ui.components.Toast
 import com.cucno.app.ui.components.dress
+import com.cucno.app.ui.components.isTyping
 import com.cucno.app.ui.components.squash
 import com.cucno.app.ui.components.watched
 import com.cucno.app.ui.create.CreateSessionScreen
@@ -125,7 +124,6 @@ class AppNavigator(private val nav: NavHostController) {
     fun back() = nav.popBackStack()
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoViewModel = viewModel(), onSharedTaken: () -> Unit) {
     val nav = rememberNavController()
@@ -173,11 +171,11 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoVi
     LaunchedEffect(looks) { if (looks.isNotEmpty() && looks != vm.settings.looks) vm.settings.saveLooks(looks) }
 
     CompositionLocalProvider(LocalPeople provides people, LocalLooks provides looks, LocalCalm provides vm.settings.calm) { Scaffold(
-        modifier = Modifier.watched().background(Table).imePadding(),
+        modifier = Modifier.watched().background(Table).then(if (LocalWindowInfo.current.isWindowFocused) Modifier.imePadding() else Modifier),
         containerColor = Table,
         snackbarHost = { SnackbarHost(snackbar) { Toast(it.visuals.message) } },
         // Hidden while typing so the dock does not ride on the keyboard.
-        bottomBar = { if (topLevel && !WindowInsets.isImeVisible) Dock(route, waiting = drafts.size, navigator::tab) }
+        bottomBar = { if (topLevel && !isTyping()) Dock(route, waiting = drafts.size, navigator::tab) }
     ) { padding ->
         CompositionLocalProvider(LocalBottomInset provides padding.calculateBottomPadding()) {
             NavHost(nav, startDestination = "ledger", enterTransition = { fadeIn(tween(260)) }, exitTransition = { fadeOut(tween(200)) }) {

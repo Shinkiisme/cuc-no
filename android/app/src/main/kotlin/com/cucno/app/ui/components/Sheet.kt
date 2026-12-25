@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,6 @@ import com.cucno.app.ui.theme.TableLow
  * [footer] stays above the dock while the rows scroll, and steps aside for the keyboard
  * unless it is only a button ([footerWhileTyping]).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, top: String = "", footerWhileTyping: Boolean = false, content: LazyListScope.() -> Unit) {
     val state = rememberLazyListState()
@@ -68,7 +68,7 @@ fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable
     val bar = WindowInsets.statusBars.getTop(density).toFloat()
     val inset = LocalBottomInset.current
     var footerPx by remember { mutableIntStateOf(0) }
-    val showFooter = footer != null && (footerWhileTyping || !WindowInsets.isImeVisible)
+    val showFooter = footer != null && (footerWhileTyping || !isTyping())
     val under = if (showFooter) with(density) { footerPx.toDp() } else 0.dp
     /** The top edge of the sheet; above the screen once the header has scrolled away. */
     fun edge(): Float = state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.let { (it.offset + it.size).toFloat() } ?: -200f
@@ -96,6 +96,14 @@ fun SheetScreen(header: @Composable ColumnScope.() -> Unit, footer: (@Composable
         }
     }
 }
+
+/**
+ * The keyboard is up for this screen. When it is up for a dialog the screen behind must stay as it is:
+ * whatever it drops to make room takes its open dialog, and the keyboard, along.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun isTyping(): Boolean = LocalWindowInfo.current.isWindowFocused && WindowInsets.isImeVisible
 
 private val Side = 20.dp
 
