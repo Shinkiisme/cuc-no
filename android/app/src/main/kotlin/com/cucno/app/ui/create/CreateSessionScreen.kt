@@ -484,11 +484,7 @@ private fun DraftLineCard(
                 }
             }
         } else if (line.role == TextLineRole.OBLIGATION || line.role == TextLineRole.UNRESOLVED_RELATION) {
-            MoneyField(line.amountVnd?.toString().orEmpty(), line.description) { v ->
-                val amount = MainUiFormatting.parseVndInput(v)
-                onEdit { it.copy(amountVnd = amount, role = TextLineRole.OBLIGATION, needsReview = amount == null,
-                    reviewReason = if (amount == null) "Xem lại số tiền" else null) }
-            }
+            MoneyField(line.amountVnd?.toString().orEmpty(), line.description) { v -> onEdit { MainUiFormatting.typeAmount(it, v) } }
             if (line.ambiguousPersonIds.isNotEmpty()) Wrap {
                 people.filter { it.id in line.ambiguousPersonIds }.forEach { p ->
                     FilledTonalButton(onClick = { onEdit { it.copy(matchedPersonId = p.id, ambiguousPersonIds = emptyList(),
@@ -496,7 +492,7 @@ private fun DraftLineCard(
                         Text((listOf(p.displayName) + p.aliases).joinToString(" · "))
                     }
                 }
-            } else if (line.role == TextLineRole.OBLIGATION && line.needsReview && line.personName != null && line.amountVnd != null) {
+            } else if (line.role == TextLineRole.OBLIGATION && line.needsReview && name != null && (line.amountVnd ?: 0L) > 0L) {
                 FilledTonalButton(onClick = { onEdit { it.copy(needsReview = false, reviewReason = null) } }) { Text("Đúng rồi") }
             }
         } else if (line.role != TextLineRole.BILL_TOTAL) line.amountVnd?.let { LabeledAmount(line.description, it) }

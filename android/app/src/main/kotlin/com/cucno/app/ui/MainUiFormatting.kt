@@ -93,6 +93,12 @@ object MainUiFormatting {
     fun isReady(line: ParsedDraftLine) = line.role == TextLineRole.OBLIGATION && (line.amountVnd ?: 0L) > 0L &&
         !line.needsReview && line.ambiguousPersonIds.isEmpty()
 
+    /** Half a number is a number too, so the line waits for a "Đúng rồi" instead of leaving at the first digit. */
+    fun typeAmount(line: ParsedDraftLine, typed: String): ParsedDraftLine {
+        val amount = parseVndInput(typed)
+        return line.copy(amountVnd = amount, role = TextLineRole.OBLIGATION, needsReview = true, reviewReason = if (amount == null) "Xem lại số tiền" else null)
+    }
+
     fun nameMatches(person: Person, name: String?) =
         !name.isNullOrBlank() && (person.aliases + person.displayName).any { it.trim().equals(name.trim(), true) }
 

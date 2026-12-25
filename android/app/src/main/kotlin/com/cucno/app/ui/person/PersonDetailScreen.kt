@@ -240,7 +240,8 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
             }
         }
         if (person != null) item { SectionHeader("Tên khác") }
-        if (person != null) item {
+        // Keyed, so rows arriving above do not close the keyboard.
+        if (person != null) item(key = "alias") {
             AppCard {
                 MutedText(if (personId == ME) "Thấy tên này trong tin nhắn, app biết là tôi." else "Thấy tên này trong tin nhắn hay ngân hàng, app đoán là ${person.displayName}.")
                 if (person.aliases.isNotEmpty()) Wrap {

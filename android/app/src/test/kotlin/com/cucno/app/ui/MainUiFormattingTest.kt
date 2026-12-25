@@ -197,6 +197,15 @@ class MainUiFormattingTest {
         assertTrue(!MainUiFormatting.isReady(MainUiFormatting.editLine(line, people[2], "", TextLineRole.PAYMENT_CLAIM)))
     }
 
+    @Test fun aLineStaysOpenWhileItsAmountIsTyped() {
+        val line = ParsedDraftLine("l", rawClause = "Huy com", personName = "Huy", description = "Cơm", role = TextLineRole.OBLIGATION, needsReview = true)
+        val typed = "45000".indices.map { MainUiFormatting.typeAmount(line, "45000".take(it + 1)) }
+        assertTrue(typed.none(MainUiFormatting::isReady))
+        assertEquals(45_000L, typed.last().amountVnd)
+        assertTrue(MainUiFormatting.isReady(typed.last().copy(needsReview = false)))
+        assertNull(MainUiFormatting.typeAmount(line, "").amountVnd)
+    }
+
     @Test fun senderIsOfferedOnlyForOneHolderAndUnknownName() {
         assertEquals("P02", MainUiFormatting.rememberSenderFor(t3, listOf(people[1]), people)?.id)
         assertNull(MainUiFormatting.rememberSenderFor(t3, people.take(2), people))

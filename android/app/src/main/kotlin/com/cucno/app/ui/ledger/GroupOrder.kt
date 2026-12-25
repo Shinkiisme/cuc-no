@@ -96,7 +96,8 @@ fun LazyListScope.groupOrder(vm: CucNoViewModel, nav: AppNavigator, d: SessionDa
         }
     }
     item { SectionHeader("Đã chi") }
-    item { Spends(vm, d, g, busy) }
+    // Keyed, so money arriving above does not close its dialogs.
+    item(key = "spends") { Spends(vm, d, g, busy) }
 }
 
 /** The transfers of whoever [shown] says, still to be made or done. A row keeps its place when it is ticked off. */
