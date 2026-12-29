@@ -21,6 +21,7 @@ import com.cucno.app.ui.components.TextButton
 import com.cucno.app.ui.navigation.AppNavigator
 import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
+import com.cucno.core.domain.model.SplitMode
 
 private const val OfferedForMillis = 12 * 3_600_000L
 
@@ -54,7 +55,9 @@ fun SpentScan(vm: CucNoViewModel, nav: AppNavigator, amountVnd: Long, onDone: ()
     val unfinished = remember(amountVnd) {
         val d = vm.split.value
         // What an earlier visit filled in for this same payment is nothing to lose.
-        !d.isBlank && !(d.equalTotalText == amountVnd.toString() && d.equalNames == listOf(ME_NAME))
+        !d.isBlank && !(d.mode == SplitMode.EQUAL && d.rows.all { it.personName.isBlank() && it.amountText.isBlank() } &&
+            d.title.isBlank() && d.payerName == ME_NAME &&
+            d.equalTotalText == amountVnd.toString() && d.equalNames == listOf(ME_NAME))
     }
     val go = { vm.startSpent(amountVnd); nav.scan() }
     if (unfinished) ConfirmDialog("Đang có đơn viết dở", "Ghi khoản mới thì đơn đó mất.", "Ghi khoản mới", onDone, go)

@@ -56,18 +56,31 @@ class SpeechReader(private val context: Context) {
     private suspend fun record(names: List<String>, dishes: List<String>?, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): Speech = coroutineScope {
         // Recording starts at once; the model loads meanwhile and catches up. It is stored as soon as it exists, even if we are cancelled.
         val loading = async(Dispatchers.Default) { kept ?: recognizer(First).also { kept = it } }
-        val loadingSecond = async(Dispatchers.Default) { val first = loading.await(); second ?: if (roomy()) recognizer(Second).also { second = it } else first }
+        val loadingSecond = async(Dispatchers.Default) {
+            runCatching {
+                val first = loading.await()
+                second ?: if (roomy()) recognizer(Second).also { second = it } else first
+            }.getOrNull()
+        }
         val sound = FloatArray(SampleRate * MaxSeconds)
         var filled = 0
         var partial = launch { }
         try {
             withContext(Dispatchers.IO) {
-                val recorder = recorder()
+                val (recorder, isFloat) = openRecorder()
                 try {
                     recorder.startRecording()
                     val chunk = FloatArray(SampleRate / 20)
+                    val pcm16 = if (isFloat) null else ShortArray(chunk.size)
                     while (isActive && !stopped() && filled < sound.size) {
-                        val n = recorder.read(chunk, 0, minOf(chunk.size, sound.size - filled), AudioRecord.READ_BLOCKING)
+                        val toRead = minOf(chunk.size, sound.size - filled)
+                        val n = if (pcm16 == null) {
+                            recorder.read(chunk, 0, toRead, AudioRecord.READ_BLOCKING)
+                        } else {
+                            val read = recorder.read(pcm16, 0, toRead, AudioRecord.READ_BLOCKING)
+                            for (i in 0 until read.coerceAtLeast(0)) chunk[i] = pcm16[i] / 32768f
+                            read
+                        }
                         check(n > 0) { "Không nghe được từ micro" }
                         chunk.copyInto(sound, filled, 0, n)
                         filled += n
@@ -78,6 +91,7 @@ class SpeechReader(private val context: Context) {
                         }
                     }
                 } finally {
+                    runCatching { recorder.stop() }
                     recorder.release()
                 }
             }
@@ -87,12 +101,18 @@ class SpeechReader(private val context: Context) {
                 val recognizer = loading.await()
                 val said = sound.copyOf(filled)
                 val text = read(recognizer, said, names, dishes)
-                // A model repeats its own mistakes, another one makes different ones. On 688 made-up recordings this found
-                // 7 in 10 of the mistakes nothing else pointed at; the first model listening again found 3 in 10.
-                Speech(text, if (text.isEmpty()) emptyList() else Speeds.map { val other = loadingSecond.await(); ensureActive(); read(other, faster(said, it), names, dishes) }.distinct() - text)
+                if (text.isEmpty()) {
+                    loadingSecond.cancel()
+                    Speech("", emptyList())
+                } else {
+                    // A model repeats its own mistakes, another one makes different ones.
+                    val other = loadingSecond.await() ?: recognizer
+                    Speech(text, Speeds.map { ensureActive(); read(other, faster(said, it), names, dishes) }.distinct() - text)
+                }
             }
         } finally {
             // The model must outlive the last decode.
+            loadingSecond.cancel()
             withContext(kotlinx.coroutines.NonCancellable) { partial.join() }
         }
     }
@@ -125,10 +145,24 @@ class SpeechReader(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission") // The screen asks before it calls listen().
-    private fun recorder(): AudioRecord {
-        val format = AudioFormat.Builder().setSampleRate(SampleRate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).build()
-        return AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION).setAudioFormat(format)
-            .setBufferSizeInBytes(SampleRate * Float.SIZE_BYTES).build()
+    private fun openRecorder(): Pair<AudioRecord, Boolean> {
+        fun tryBuild(encoding: Int, bytesPerSample: Int): AudioRecord? {
+            val minBytes = AudioRecord.getMinBufferSize(SampleRate, AudioFormat.CHANNEL_IN_MONO, encoding)
+            if (minBytes <= 0) return null
+            val format = AudioFormat.Builder().setSampleRate(SampleRate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(encoding).build()
+            val rec = runCatching {
+                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION).setAudioFormat(format)
+                    .setBufferSizeInBytes(maxOf(minBytes, SampleRate * bytesPerSample)).build()
+            }.getOrNull() ?: return null
+            if (rec.state != AudioRecord.STATE_INITIALIZED) {
+                rec.release()
+                return null
+            }
+            return rec
+        }
+        tryBuild(AudioFormat.ENCODING_PCM_FLOAT, Float.SIZE_BYTES)?.let { return it to true }
+        tryBuild(AudioFormat.ENCODING_PCM_16BIT, Short.SIZE_BYTES)?.let { return it to false }
+        error("Không khởi tạo được micro")
     }
 
     private fun loudness(chunk: FloatArray, n: Int): Float {

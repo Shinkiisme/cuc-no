@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
@@ -41,11 +42,15 @@ fun ScanCamera(front: Boolean, onFront: (Boolean) -> Unit, onFrame: suspend (Bit
     val look by rememberUpdatedState(onFrame)
     LaunchedEffect(front, owner) {
         val executor = Executors.newSingleThreadExecutor()
+        val active = AtomicBoolean(true)
         var provider: ProcessCameraProvider? = null
         var analysis: ImageAnalysis? = null
         try {
             val cameras = ProcessCameraProvider.awaitInstance(context).also { provider = it }
             onFront(cameras.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) && cameras.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
+            // A phone with only a front camera still works.
+            val selector = if (front || !cameras.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+            val isFront = selector == CameraSelector.DEFAULT_FRONT_CAMERA
             // Both 4:3, so the frames show what the preview shows.
             val shape = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
             val preview = Preview.Builder().setResolutionSelector(shape.build()).build().also { it.surfaceProvider = view.surfaceProvider }
@@ -56,18 +61,21 @@ fun ScanCamera(front: Boolean, onFront: (Boolean) -> Unit, onFrame: suspend (Bit
                 .build().also { analysis = it }
             frames.setAnalyzer(executor) { proxy ->
                 proxy.use {
+                    if (!active.get()) return@use
                     // Turned from one side straight to the other, the screen is not rebuilt.
                     view.display?.let { d -> frames.targetRotation = d.rotation }
                     val raw = it.toBitmap()
-                    val turn = it.imageInfo.rotationDegrees
-                    val upright = if (turn == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(turn.toFloat()) }, true)
-                    runBlocking { look(upright, Frame(raw.width, raw.height, turn, front)) }
-                    if (upright !== raw) upright.recycle()
-                    raw.recycle()
+                    var upright: Bitmap = raw
+                    try {
+                        val turn = it.imageInfo.rotationDegrees
+                        upright = if (turn == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(turn.toFloat()) }, true)
+                        runBlocking { if (active.get()) look(upright, Frame(raw.width, raw.height, turn, isFront)) }
+                    } finally {
+                        if (upright !== raw) upright.recycle()
+                        raw.recycle()
+                    }
                 }
             }
-            // A phone with only a front camera still works.
-            val selector = if (front || !cameras.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             cameras.unbindAll()
             cameras.bindToLifecycle(owner, selector, preview, frames)
             awaitCancellation()
@@ -76,6 +84,7 @@ fun ScanCamera(front: Boolean, onFront: (Boolean) -> Unit, onFrame: suspend (Bit
         } catch (_: Exception) {
             onBroken()
         } finally {
+            active.set(false)
             analysis?.clearAnalyzer()
             provider?.unbindAll()
             executor.shutdown()

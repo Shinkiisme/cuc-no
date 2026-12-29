@@ -13,12 +13,16 @@ import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import com.cucno.app.R
+import com.cucno.app.safeLaunch
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.PayTo
 import com.cucno.core.domain.model.payNote
 import com.cucno.core.domain.model.payCode
 import com.cucno.core.domain.model.vietQr
 import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
 import org.opencv.core.Mat
@@ -67,16 +71,27 @@ fun PayRequest.picture(context: Context, qr: Bitmap): Bitmap {
     return out
 }
 
-/** Opens the phone's share sheet with the picture. */
-fun PayRequest.share(context: Context, qr: Bitmap, message: String) =
-    context.startActivity(pictureChooser(context, picture(context, qr), "Gửi mã QR", message))
+/** Opens the phone's share sheet with the picture. Returns false when no share target exists. */
+suspend fun PayRequest.share(context: Context, qr: Bitmap, message: String): Boolean {
+    val chooser = withContext(Dispatchers.IO) { pictureChooser(context, picture(context, qr), "Gửi mã QR", message) }
+    var ok = true
+    safeLaunch({ ok = false }) { context.startActivity(chooser) }
+    return ok
+}
 
 /** Writes [picture] to the cache, recycles it and returns the share sheet that offers it. */
 fun pictureChooser(context: Context, picture: Bitmap, title: String, message: String? = null): Intent {
-    val folder = File(context.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
-    val file = File(folder, "CucNo.png")
-    file.outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-    picture.recycle()
+    val folder = File(context.cacheDir, "share").apply {
+        mkdirs()
+        val cutoff = System.currentTimeMillis() - 60_000L
+        listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+    }
+    val file = File(folder, "CucNo-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(6)}.png")
+    try {
+        file.outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    } finally {
+        picture.recycle()
+    }
     val uri: Uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -85,5 +100,6 @@ fun pictureChooser(context: Context, picture: Bitmap, title: String, message: St
     return Intent.createChooser(send, title)
 }
 
-fun shareText(context: Context, text: String) = context.startActivity(
-    Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Gửi lời nhắc"))
+fun shareText(context: Context, text: String) = safeLaunch {
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Gửi lời nhắc"))
+}

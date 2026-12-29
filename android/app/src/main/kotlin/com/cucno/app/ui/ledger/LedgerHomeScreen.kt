@@ -152,6 +152,7 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var repeating by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     val current = data
     val session = current?.summary?.session
     if (renaming && session != null) NameDialog("Đổi tên đơn", "Tên đơn", session.title, { renaming = false }) { vm.renameSession(session.id, it) }
@@ -196,9 +197,22 @@ fun LedgerHomeScreen(vm: CucNoViewModel, nav: AppNavigator) {
         val rows = d.summary.personSummaries.sortedByDescending { it.remainingVnd }
         val waiting = d.summary.unassignedInScopePayments
         val sendAll = {
-            rows.filter { it.state == PersonLedgerState.AMBIGUOUS_PENDING }.takeIf { it.isNotEmpty() }
-                ?.let { vm.notify("Chưa nhắc ${it.joinToString { p -> p.person.displayName }}: có tiền chưa rõ của ai") }
-            scope.launch { sendGroupPicture(context, vm.settings, d.summary) }
+            if (!sending) {
+                sending = true
+                rows.filter { it.state == PersonLedgerState.AMBIGUOUS_PENDING }.takeIf { it.isNotEmpty() }
+                    ?.let { vm.notify("Chưa nhắc ${it.joinToString { p -> p.person.displayName }}: có tiền chưa rõ của ai") }
+                scope.launch {
+                    try {
+                        if (!sendGroupPicture(context, vm.settings, d.summary)) vm.notify("Không còn gì để gửi")
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        vm.notify("Chưa gửi được ảnh. Thử lại.")
+                    } finally {
+                        sending = false
+                    }
+                }
+            }
             Unit
         }
         if (group != null) groupOrder(vm, nav, d, group, crowd, busy)

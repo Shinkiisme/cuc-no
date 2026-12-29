@@ -56,7 +56,10 @@ data class BillState(
 
     fun withEater(name: String): BillState = if (eaters.any { it.equals(name, true) }) this
         else copy(eaters = eaters + name, owners = owners.mapValues { (id, who) -> if (id in shared) who + name else who })
-    fun withoutEater(name: String) = copy(eaters = eaters - name, owners = owners.mapValues { (_, who) -> who.filter { it != name } })
+    fun withoutEater(name: String): BillState {
+        val nextOwners = owners.mapValues { (_, who) -> who.filter { it != name } }
+        return copy(eaters = eaters - name, owners = nextOwners, shared = shared.filterNot { nextOwners[it].isNullOrEmpty() }.toSet())
+    }
     /** The face taken for [old] was [new] all along. */
     fun instead(old: String, new: String): BillState {
         fun swap(names: List<String>) = names.map { if (it == old) eaters.firstOrNull { e -> e.equals(new, true) } ?: new else it }

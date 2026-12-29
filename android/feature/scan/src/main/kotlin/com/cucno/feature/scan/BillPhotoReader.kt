@@ -64,7 +64,7 @@ class BillPhotoReader(context: Context) {
             }
             // Accents last, once, on the reading that won.
             val (draft, picture, read) = best
-            better(BillParser.parse(level(accented(picture, read)), people), draft)
+            runCatching { better(BillParser.parse(level(accented(picture, read)), people), draft) }.getOrDefault(draft)
         } finally {
             closer?.recycle()
         }
@@ -148,16 +148,21 @@ class BillPhotoReader(context: Context) {
         options.inJustDecodeBounds = false
         options.inSampleSize = sample
         val decoded = open(uri) { BitmapFactory.decodeStream(it, null, options) } ?: throw IOException("Cannot decode image")
-        val exif = open(uri) { ExifInterface(it) }
-        val scale = minOf(1f, sqrt(MAX_PIXELS.toFloat() / (decoded.width.toLong() * decoded.height)))
-        val matrix = Matrix().apply {
-            setScale(scale, scale)
-            postRotate(exif.rotationDegrees.toFloat())
-            if (exif.isFlipped) postScale(-1f, 1f)
+        return try {
+            val exif = open(uri) { ExifInterface(it) }
+            val scale = minOf(1f, sqrt(MAX_PIXELS.toFloat() / (decoded.width.toLong() * decoded.height)))
+            val matrix = Matrix().apply {
+                setScale(scale, scale)
+                postRotate(exif.rotationDegrees.toFloat())
+                if (exif.isFlipped) postScale(-1f, 1f)
+            }
+            val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+            if (upright !== decoded) decoded.recycle()
+            upright
+        } catch (t: Throwable) {
+            decoded.recycle()
+            throw t
         }
-        val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-        if (upright !== decoded) decoded.recycle()
-        return upright
     }
 
     private fun <T> open(uri: Uri, use: (InputStream) -> T): T =

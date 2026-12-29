@@ -484,7 +484,12 @@ class Crowd(private val closeUp: Boolean = false, private val dice: Random = Ran
         if (!c.met && head != null && head.fallTo == 0 && c.y > head.topY - c.r * 0.8f) { c.met = true; c.vy = -430f; head.softY += 560f; head.blinkUntil = t + 0.35f; onBump(Bump.Light) }
         if (c.thrown) {
             c.x += c.vx * dt
-            if (c.x < c.r || c.x > width - c.r) { c.x = c.x.coerceIn(c.r, width - c.r); c.vx *= -0.7f }
+            if (c.x < c.r || c.x > width - c.r) {
+                val lo = minOf(c.r, width - c.r)
+                val hi = maxOf(c.r, width - c.r)
+                c.x = c.x.coerceIn(lo, hi)
+                c.vx *= -0.7f
+            }
             for (m in mates) if (abs(m.x - c.x) < m.w * 0.45f + c.r * 0.6f && c.y > m.topY && c.y < m.y && tip(m, sign(c.vx).toInt())) { c.vx *= 0.7f; onBump(Bump.Light) }
         }
         if (c.y > floor) { c.met = true; c.thrown = false; c.y = floor; c.vy = if (c.vy > 120f) -c.vy * 0.3f else 0f }

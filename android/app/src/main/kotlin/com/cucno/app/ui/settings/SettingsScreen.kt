@@ -1,13 +1,10 @@
 package com.cucno.app.ui.settings
 
 import android.Manifest
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +28,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cucno.app.BuildConfig
 import com.cucno.app.R
+import com.cucno.app.canAskPermission
+import com.cucno.app.markPermissionAsked
+import com.cucno.app.openAppSettings
+import com.cucno.app.openInstallUnknownAppsSettings
+import com.cucno.app.openNotificationListenerSettings
+import com.cucno.app.openNotificationSettings
+import com.cucno.app.readPermissions
+import com.cucno.app.safeLaunch
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.Tone
 import com.cucno.app.ui.components.AlertDialog
@@ -66,8 +71,12 @@ import java.util.Locale
 
 @Composable
 fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshListenerPermission() }
     val context = LocalContext.current
+    var perms by remember { mutableStateOf(readPermissions(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        vm.refreshListenerPermission()
+        perms = readPermissions(context)
+    }
     val health by vm.health.snapshot.collectAsStateWithLifecycle()
     val enabled by vm.allowlist.enabledPackages.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
@@ -76,15 +85,38 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
     var restoring by remember { mutableStateOf<Uri?>(null) }
     var account by remember { mutableStateOf<Pair<String, PayTo?>?>(null) }
     val askAlerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
+        if (Build.VERSION.SDK_INT >= 33) markPermissionAsked(context, Manifest.permission.POST_NOTIFICATIONS)
+        perms = readPermissions(context)
         vm.settings.alerts = given
-        if (!given) vm.notify("Máy đang chặn thông báo của app")
+        if (!given) {
+            if (Build.VERSION.SDK_INT >= 33 && !canAskPermission(context, Manifest.permission.POST_NOTIFICATIONS)) {
+                if (!openNotificationSettings(context)) vm.notify("Máy đang chặn thông báo của app")
+            } else vm.notify("Máy đang chặn thông báo của app")
+        }
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
+        markPermissionAsked(context, Manifest.permission.CAMERA)
+        perms = readPermissions(context)
+        if (!given && !canAskPermission(context, Manifest.permission.CAMERA)) {
+            if (!openAppSettings(context)) vm.notify("Chưa bật được quyền máy ảnh")
+        }
+    }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
+        markPermissionAsked(context, Manifest.permission.RECORD_AUDIO)
+        perms = readPermissions(context)
+        if (!given && !canAskPermission(context, Manifest.permission.RECORD_AUDIO)) {
+            if (!openAppSettings(context)) vm.notify("Chưa bật được quyền micro")
+        }
     }
     // Reading bank notifications without being able to say anything would be half the job.
     val listening = health.state != ListenerConnectionState.NOT_ENABLED
     LaunchedEffect(listening) {
         if (!listening || vm.settings.alertsChosen) return@LaunchedEffect
-        vm.settings.alerts = true
-        if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled()) askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 && !perms.notifications) {
+            askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            vm.settings.alerts = perms.notifications
+        }
     }
     var showLicenses by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::saveBackup) }
@@ -127,7 +159,7 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 val (label, tone) = listenerStatus(health)
                 StatusChip(label, tone)
                 MutedText("Chỉ đọc ngân hàng bạn bật ở dưới.\nKhông gửi đi đâu, không tự trừ nợ.")
-                MainButton(onClick = { context.startActivity(ListenerHealthMonitor.buildNotificationListenerSettingsIntent()) }) { Text("Mở phần cấp quyền") }
+                MainButton(onClick = { if (!openNotificationListenerSettings(context)) vm.notify("Không mở được cài đặt quyền đọc thông báo") }) { Text("Mở phần cấp quyền") }
                 if (health.state == ListenerConnectionState.CONNECTING || health.state == ListenerConnectionState.DISCONNECTED) {
                     MutedText("Nếu chờ lâu chưa nhận, thử kết nối lại hoặc tắt rồi bật lại Cục Nợ trong phần cấp quyền.")
                     TextButton(onClick = { vm.refreshListenerPermission(forceRebind = true) }, modifier = Modifier.cta()) { Text("Kết nối lại") }
@@ -136,19 +168,74 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 if (Build.VERSION.SDK_INT >= 33 && health.state == ListenerConnectionState.NOT_ENABLED) {
                     MutedText("Bị chặn? Mở Thông tin ứng dụng, bấm ⋮, chọn “Cho phép cài đặt bị hạn chế”.")
                     TextButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                        if (!openAppSettings(context)) vm.notify("Không mở được Thông tin ứng dụng")
                     }, modifier = Modifier.cta()) { Text("Mở Thông tin ứng dụng") }
                 }
             }
         }
         item {
-            val on = vm.settings.alerts && NotificationManagerCompat.from(context).areNotificationsEnabled()
+            val on = vm.settings.alerts && perms.notifications
             ListRow("Báo khi tiền vào, tiền ra", Modifier.toggleable(on, role = Role.Switch) { want ->
-                vm.settings.alerts = want
-                if (want && !on) {
-                    if (Build.VERSION.SDK_INT >= 33) askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.notify("Máy đang chặn thông báo của app")
+                if (!want) {
+                    vm.settings.alerts = false
+                } else if (perms.notifications) {
+                    vm.settings.alerts = true
+                } else {
+                    vm.settings.alerts = true
+                    if (Build.VERSION.SDK_INT >= 33 && canAskPermission(context, Manifest.permission.POST_NOTIFICATIONS)) {
+                        askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!openNotificationSettings(context)) {
+                        vm.notify("Máy đang chặn thông báo của app")
+                    }
                 }
             }, trailing = { EggSwitch(on) })
+        }
+        item { SectionHeader("Quyền trên máy") }
+        item {
+            val (listenerLabel, listenerTone) = listenerStatus(health)
+            data class PermRow(val title: String, val meta: String, val label: String, val tone: Tone, val onClick: () -> Unit)
+            val rows = buildList {
+                add(PermRow("Đọc thông báo ngân hàng", "Đọc biến động số dư để gợi ý tiền về", listenerLabel, listenerTone) {
+                    if (!openNotificationListenerSettings(context)) vm.notify("Không mở được cài đặt quyền đọc thông báo")
+                })
+                add(PermRow(
+                    "Gửi thông báo", "Báo khi tiền vào, tiền ra",
+                    if (perms.notifications) "Đã bật" else "Chưa bật",
+                    if (perms.notifications) Tone.Positive else Tone.Pending
+                ) {
+                    if (!perms.notifications && Build.VERSION.SDK_INT >= 33 && canAskPermission(context, Manifest.permission.POST_NOTIFICATIONS)) {
+                        askAlerts.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!openNotificationSettings(context)) vm.notify("Không mở được cài đặt thông báo")
+                })
+                if (perms.hasCamera) add(PermRow(
+                    "Máy ảnh", "Chụp hóa đơn và soi bàn ăn",
+                    if (perms.camera) "Đã bật" else "Chưa bật",
+                    if (perms.camera) Tone.Positive else Tone.Pending
+                ) {
+                    if (!perms.camera && canAskPermission(context, Manifest.permission.CAMERA)) {
+                        askCamera.launch(Manifest.permission.CAMERA)
+                    } else if (!openAppSettings(context)) vm.notify("Không mở được cài đặt quyền máy ảnh")
+                })
+                if (perms.hasMicrophone) add(PermRow(
+                    "Micro", "Đọc món hoặc ghi đơn bằng giọng nói",
+                    if (perms.microphone) "Đã bật" else "Chưa bật",
+                    if (perms.microphone) Tone.Positive else Tone.Pending
+                ) {
+                    if (!perms.microphone && canAskPermission(context, Manifest.permission.RECORD_AUDIO)) {
+                        askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    } else if (!openAppSettings(context)) vm.notify("Không mở được cài đặt quyền micro")
+                })
+                add(PermRow(
+                    "Cài bản mới", "Cài file cập nhật trực tiếp",
+                    if (perms.installUnknown) "Đã bật" else "Chưa bật",
+                    if (perms.installUnknown) Tone.Positive else Tone.Pending
+                ) {
+                    if (!openInstallUnknownAppsSettings(context)) vm.notify("Không mở được cài đặt nguồn cài ứng dụng")
+                })
+            }
+            ListCard(rows, dividerInset = 4.dp) { row ->
+                ListRow(row.title, meta = row.meta, onClick = row.onClick, trailing = { StatusChip(row.label, row.tone) })
+            }
         }
         item { SectionHeader("Ngân hàng") }
         item {
@@ -170,9 +257,9 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
         item {
             AppCard {
                 MutedText("Gỡ app hay mất máy là mất sổ.\nLưu một file phòng hờ.")
-                Button(onClick = { save.launch("CucNo-" + SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) + ".json") },
+                Button(onClick = { safeLaunch({ vm.notify("Máy này không mở được trình chọn file") }) { save.launch("CucNo-" + SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) + ".json") } },
                     modifier = Modifier.cta()) { Text("Lưu bản sao") }
-                FilledTonalButton(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.cta()) { Text("Khôi phục") }
+                FilledTonalButton(onClick = { safeLaunch({ vm.notify("Máy này không mở được trình chọn file") }) { open.launch(arrayOf("*/*")) } }, modifier = Modifier.cta()) { Text("Khôi phục") }
             }
         }
         item { SectionHeader("Giới thiệu") }

@@ -53,7 +53,8 @@ class Updater(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("cucno_update", Context.MODE_PRIVATE)
     private val downloads = context.getSystemService(DownloadManager::class.java)
-    private val file get() = File(context.getExternalFilesDir(DIR), FILE)
+    private val lock = Any()
+    private val file get() = context.getExternalFilesDir(DIR)?.let { File(it, FILE) }
 
     /** The newer version, once one is known. */
     var found by mutableStateOf(prefs.getString("name", null)?.takeIf { isNewer(it, BuildConfig.VERSION_NAME) }
@@ -109,8 +110,8 @@ class Updater(private val context: Context) {
     }
 
     /** The phone's own download service carries on when the app is closed or the network drops. Mobile data is only spent [byHand]. */
-    fun download(byHand: Boolean) {
-        val new = found ?: return
+    fun download(byHand: Boolean) = synchronized(lock) {
+        val new = found ?: return@synchronized
         drop()
         val id = downloads.enqueue(DownloadManager.Request(Uri.parse(new.url)).setTitle("${context.getString(R.string.app_name)} ${new.name}")
             .setMimeType(APK).setAllowedOverMetered(byHand).addRequestHeader("User-Agent", AGENT)
@@ -123,45 +124,57 @@ class Updater(private val context: Context) {
     /** Brings [step] up to date. Returns what went wrong, if something did. */
     suspend fun follow(): String? = withContext(Dispatchers.IO) { look() }
 
-    private fun look(): String? {
-        val id = prefs.getLong("download", -1).takeIf { it >= 0 } ?: return null
+    private fun look(): String? = synchronized(lock) {
+        val id = prefs.getLong("download", -1).takeIf { it >= 0 } ?: return@synchronized null
         // This is the new version now; the file is only in the way.
-        val new = found ?: return drop().let { null }
+        val new = found ?: return@synchronized drop().let { null }
         downloads.query(DownloadManager.Query().setFilterById(id))?.use { row ->
             if (!row.moveToFirst()) return@use
             fun read(column: String) = row.getLong(row.getColumnIndexOrThrow(column))
             when (val status = read(DownloadManager.COLUMN_STATUS).toInt()) {
-                DownloadManager.STATUS_SUCCESSFUL -> step = Step.Ready
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    val target = file
+                    if (target == null || !target.exists()) {
+                        if (prefs.getLong("download", -1) == id) drop()
+                        return@synchronized "File tải về đã bị xóa. Tải lại nhé."
+                    }
+                    step = Step.Ready
+                }
                 DownloadManager.STATUS_FAILED -> {
                     val full = read(DownloadManager.COLUMN_REASON).toInt() == DownloadManager.ERROR_INSUFFICIENT_SPACE
-                    drop()
-                    return if (full) "Máy hết chỗ. Dọn bớt rồi tải lại." else "Tải hỏng giữa chừng. Thử lại nhé."
+                    if (prefs.getLong("download", -1) == id) drop()
+                    return@synchronized if (full) "Máy hết chỗ. Dọn bớt rồi tải lại." else "Tải hỏng giữa chừng. Thử lại nhé."
                 }
                 // Fetching by itself and waiting for Wi-Fi: offered as before, so the user can still have it at once.
                 else -> step = if (!wanted && status != DownloadManager.STATUS_RUNNING) Step.Found
                     else Step.Loading((read(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR).toFloat() / new.bytes.coerceAtLeast(1)).coerceIn(0f, 1f), status != DownloadManager.STATUS_RUNNING)
             }
-            return null
+            return@synchronized null
         }
         // Cancelled from the notification, or cleaned up by the phone.
-        drop()
-        return null
+        if (prefs.getLong("download", -1) == id) drop()
+        null
     }
+
+    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     /** Opens the phone's installer. False, and the file is gone, when it is not a newer copy of this app. */
     fun install(): Boolean {
-        val info = context.packageManager.getPackageArchiveInfo(file.path, 0)
-        if (info?.packageName != context.packageName || PackageInfoCompat.getLongVersionCode(info) < BuildConfig.VERSION_CODE) { drop(); return false }
+        val target = file ?: run { drop(); return false }
+        if (!target.exists()) { drop(); return false }
+        val info = context.packageManager.getPackageArchiveInfo(target.path, 0)
+        val minCode = if (BuildConfig.DEBUG) BuildConfig.VERSION_CODE else BuildConfig.VERSION_CODE + 1
+        if (info?.packageName != context.packageName || PackageInfoCompat.getLongVersionCode(info) < minCode) { drop(); return false }
         // Cleared, or the phone brings back the "App installed" page left over from the update before.
-        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", file), APK)
+        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", target), APK)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         return true
     }
 
-    private fun drop() {
+    private fun drop() = synchronized(lock) {
         prefs.getLong("download", -1).takeIf { it >= 0 }?.let { downloads.remove(it) }
         // The download service would put a second file beside one that is still there.
-        file.delete()
+        file?.delete()
         prefs.edit().remove("download").apply()
         step = Step.Found
     }

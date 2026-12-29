@@ -48,9 +48,11 @@ val SessionData.moneyIn get() = payments.filter {
 /** The order in a list: what is left to collect, what I have to pay, or done. */
 fun orderStatus(s: SessionLedgerSummary): String {
     val mine = s.group?.iOweVnd() ?: 0
+    val groupOpen = s.group?.transfers?.sumOf { it.amountVnd } ?: 0
     return when {
         s.groupRemainingVnd > 0 -> "Còn ${MoneyVnd.formatVnd(s.groupRemainingVnd)}"
         mine > 0 -> "Tôi trả ${MoneyVnd.formatVnd(mine)}"
+        groupOpen > 0 -> "Còn ${MoneyVnd.formatVnd(groupOpen)}"
         else -> "Xong"
     }
 }
@@ -64,7 +66,7 @@ data class BothWays(val theyOweVnd: Long, val iOweVnd: Long, val iOweIn: List<St
 fun bothWays(orders: List<SessionLedgerSummary>, personId: String): BothWays? {
     val old = orders.sortedBy { it.session.createdAtMillis }
     val theirs = old.mapNotNull { o -> o.personSummaries.firstOrNull { it.person.id == personId && it.canRemindIndividually }?.let { Settlement(o.session.id, personId, ME, it.remainingVnd) } }
-    val mine = old.mapNotNull { o -> o.group?.transfers?.firstOrNull { it.fromId == ME && it.toId == personId }?.let { o.session.title to Settlement(o.session.id, ME, personId, it.amountVnd) } }
+    val mine = old.filter { it.unassignedInScopePayments.isEmpty() }.mapNotNull { o -> o.group?.transfers?.firstOrNull { it.fromId == ME && it.toId == personId }?.let { o.session.title to Settlement(o.session.id, ME, personId, it.amountVnd) } }
     if (theirs.isEmpty() || mine.isEmpty()) return null
     val (they, me) = theirs.sumOf { it.amountVnd } to mine.sumOf { it.second.amountVnd }
     fun upTo(all: List<Settlement>): List<Settlement> {

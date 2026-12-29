@@ -19,7 +19,7 @@ import com.cucno.app.ui.theme.CucNoTheme
 import com.cucno.app.ui.theme.Table
 
 class MainActivity : ComponentActivity() {
-    private val handled = setOf(Intent.ACTION_SEND, MoneyAlerts.OPEN_INCOMING, SpentAsk.OPEN_WHO, SpentAsk.OPEN_PICTURE)
+    private val handled = setOf(Intent.ACTION_SEND, MoneyAlerts.OPEN_INCOMING, SpentAsk.OPEN_WHO, SpentAsk.OPEN_PICTURE, SpentAsk.OPEN_SESSION)
 
     /** What another app shared with this one, or a tapped alert, until the screen has taken it. */
     private val shared = mutableStateOf<Intent?>(null)
@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(bars, bars)
                     window.setBackgroundDrawable(Table.toArgb().toDrawable())
                 }
-                CucNoApp(shared.value?.getStringExtra(Intent.EXTRA_TEXT), shared.value?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) },
+                CucNoApp(shared.value?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(), shared.value?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) },
                     alert = shared.value?.takeIf { it.action != Intent.ACTION_SEND }) { shared.value = null }
             }
         }

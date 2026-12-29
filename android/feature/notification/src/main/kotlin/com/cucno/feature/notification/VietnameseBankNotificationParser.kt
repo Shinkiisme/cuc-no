@@ -41,8 +41,8 @@ class VietnameseBankNotificationParser {
         }
         val full = "${title.orEmpty()}\n$body"
         if (OTP.containsMatchIn(full)) return NotificationParseOutcome.IgnoredOtpOrPromo("otp")
-        // The note is the sender's own words: it must not decide whether money came in.
-        val outside = labelledNotes(full).fold(full) { text, m -> text.replace(m.groupValues[1], " ") }
+        // The note is the sender's own words: blank only its captured span so digits/words in the amount stay intact.
+        val outside = blankNoteSpans(full, labelledNotes(full))
         if (listOf(PROMO, NO_MONEY, RANGE).any { it.containsMatchIn(outside) }) {
             return NotificationParseOutcome.IgnoredOtpOrPromo("promo")
         }
@@ -59,9 +59,10 @@ class VietnameseBankNotificationParser {
             (LEFTOVER_BALANCE.containsMatchIn(stripped) || amounts.map(::digitsOf).distinct().size > 1)
         val vnd = digitsOf(amount).toLongOrNull()?.takeIf { it > 0L }
         val wording = NOT_CREDIT.replace(stripped, " ")
+        val debitText = DEBIT_NOUN.replace(stripped, " ")
         val hasCreditMarker = sign == "+" || CREDIT_MARKER.containsMatchIn(wording) ||
             BANK_CREDIT_MARKERS[packageName]?.containsMatchIn(wording) == true
-        if (sign == "-" || STRONG_DEBIT.containsMatchIn(stripped) ||
+        if (sign == "-" || STRONG_DEBIT.containsMatchIn(debitText) ||
             (!hasCreditMarker && WEAK_DEBIT.containsMatchIn(stripped))
         ) return NotificationParseOutcome.IgnoredDebit("debit", vnd.takeUnless { unclear || sign == "+" || CASH.containsMatchIn(full) })
         if (!hasCreditMarker) return NotificationParseOutcome.IgnoredMaskedOrUnknown("not_credit")
@@ -98,6 +99,21 @@ class VietnameseBankNotificationParser {
     private fun tidyAmounts(s: String) = SPACED_SIGN.replace(CURRENCY_FIRST.replace(s, "$1$2 VND"), "$1$2")
 
     private fun labelledNotes(s: String) = listOf(NOTE, REF_NOTE, PAREN_NOTE).mapNotNull { it.find(s) }
+
+    private fun blankNoteSpans(full: String, matches: List<MatchResult>): String {
+        val ranges = matches.mapNotNull { it.groups[1]?.range?.takeUnless(IntRange::isEmpty) }
+            .sortedBy { it.first }
+        if (ranges.isEmpty()) return full
+        val merged = mutableListOf<IntRange>()
+        for (r in ranges) {
+            val prev = merged.lastOrNull()
+            if (prev != null && r.first <= prev.last + 1) merged[merged.lastIndex] = prev.first..maxOf(prev.last, r.last)
+            else merged += r
+        }
+        val out = StringBuilder(full)
+        for (r in merged.asReversed()) out.replace(r.first, r.last + 1, " ")
+        return out.toString()
+    }
 
     /** Some banks print the note with no label at all. */
     private fun noteOf(s: String): String? = clean(
@@ -153,7 +169,9 @@ class VietnameseBankNotificationParser {
         )
 
         // Wording that contains a credit word but says nothing about money coming in.
-        val NOT_CREDIT = Regex("$F$WB_L(người\\s+nhận|nguoi\\s+nhan|tổng\\s+cộng|tong\\s+cong)$WB_R")
+        val NOT_CREDIT = Regex("$F$WB_L(người\\s+nhận|nguoi\\s+nhan|xác\\s+nhận|xac\\s+nhan|(?:tk|tài\\s+khoản|tai\\s+khoan|bên|ben)\\s+nh[ậa]n|tổng\\s+cộng|tong\\s+cong)$WB_R")
+        // Mentioning a debit card/account does not make a "+200.000" credit into an outgoing debit.
+        val DEBIT_NOUN = Regex("$F$WB_L(?:thẻ|the|tài\\s+khoản|tai\\s+khoan|tk)\\s+ghi\\s+n[ợo]$WB_R")
 
         // "từ 1,000,000 VND", "đến 500.000đ": the range in an offer, not a sum received.
         val RANGE = Regex("$F$WB_L(?:từ|đến|tới)\\s+\\d[\\d.,]*\\s*(?:vnd|vnđ|đ)$WB_R")
@@ -215,10 +233,10 @@ class VietnameseBankNotificationParser {
         val BANK_CREDIT_MARKERS: Map<String, Regex> = mapOf(
             "com.VCB" to Regex("$F(gd:\\s*\\+)"),
             "vn.com.techcombank.bb.app" to Regex("$F(ghi có|tiền vào)"),
-            "com.mbmobile" to Regex("$F(gd:\\s*\\+|${WB_L}tk$WB_R.*\\+)"),
-            "com.vnpay.bidv" to Regex("$F(tăng|\\+)"),
-            "mobile.acb.com.vn" to Regex("$F(ghi có|\\+)"),
-            "com.vnpay.vpbankonline" to Regex("$F(\\+|nhận)"),
+            "com.mbmobile" to Regex("$F(gd:\\s*\\+)"),
+            "com.vnpay.bidv" to Regex("$F(tăng)"),
+            "mobile.acb.com.vn" to Regex("$F(ghi có)"),
+            "com.vnpay.vpbankonline" to Regex("$F(nhận)"),
             "com.mservice.momotransfer" to Regex("$F(bạn đã nhận|nhận tiền)"),
             "com.cucno.app" to Regex("$F(nhận)")
         )

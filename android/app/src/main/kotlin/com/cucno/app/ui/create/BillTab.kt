@@ -1,5 +1,7 @@
 package com.cucno.app.ui.create
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -46,7 +48,14 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cucno.app.canAskPermission
+import com.cucno.app.markPermissionAsked
+import com.cucno.app.openAppSettings
+import com.cucno.app.safeLaunch
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.Tone
@@ -94,19 +103,46 @@ fun BillTab(vm: CucNoViewModel) {
     val reading by vm.billReading.collectAsStateWithLifecycle()
     val error by vm.billError.collectAsStateWithLifecycle()
     val brush by vm.billBrush.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    var cameraGranted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var cameraDenied by rememberSaveable { mutableStateOf(false) }
+    var cameraAskable by remember { mutableStateOf(canAskPermission(context, Manifest.permission.CAMERA)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val granted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        cameraGranted = granted
+        cameraAskable = canAskPermission(context, Manifest.permission.CAMERA)
+        if (granted) cameraDenied = false
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::readBill) }
     var shot by rememberSaveable { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) shot?.let(vm::readBill) }
-    val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val photograph = { vm.newShot().let { shot = it; try { camera.launch(it) } catch (_: android.content.ActivityNotFoundException) { vm.notify("Máy này không có app chụp ảnh") } } }
+    val choose = { safeLaunch({ vm.notify("Máy này không mở được thư viện ảnh") }) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+    val photograph = { vm.newShot().let { shot = it; safeLaunch({ vm.notify("Máy này không có app chụp ảnh") }) { camera.launch(it) } } }
     // Declaring the camera for the scan screen makes Android refuse the photo intent until this is granted.
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) photograph() else vm.notify("Chưa được dùng máy ảnh. Bật lại trong phần quyền của app.")
+        markPermissionAsked(context, Manifest.permission.CAMERA)
+        cameraGranted = ok
+        cameraDenied = !ok
+        cameraAskable = canAskPermission(context, Manifest.permission.CAMERA)
+        if (ok) photograph()
+    }
+    val takePhoto = {
+        when {
+            !hasCamera -> vm.notify("Máy này không có máy ảnh")
+            cameraGranted -> photograph()
+            cameraAskable -> allow.launch(Manifest.permission.CAMERA)
+            else -> cameraDenied = true
+        }
     }
     var editing by remember { mutableStateOf<BillItem?>(null) }
     var charging by remember { mutableStateOf<BillCharge?>(null) }
 
     error?.let { Callout(Tone.Pending, it) }
+    if (cameraDenied && !cameraGranted && hasCamera) Callout(Tone.Pending, "Chưa có quyền máy ảnh", body = "Bật quyền máy ảnh để chụp hóa đơn.") {
+        if (cameraAskable) FilledTonalButton(onClick = { allow.launch(Manifest.permission.CAMERA) }) { Text("Cho phép") }
+        else FilledTonalButton(onClick = { if (!openAppSettings(context)) vm.notify("Không mở được cài đặt quyền máy ảnh") }) { Text("Mở cài đặt") }
+    }
     if (reading) Column(Modifier.fillMaxWidth().padding(vertical = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Loading()
         MutedText("Đang đọc…")
@@ -119,8 +155,8 @@ fun BillTab(vm: CucNoViewModel) {
                 Text("Chụp hóa đơn là đủ", style = MaterialTheme.typography.titleLarge, color = Ink)
                 Text("App đọc món và giá, bạn chỉ ai ăn gì.\nĐơn GrabFood, ShopeeFood cũng đọc.",
                     style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-                MainButton(onClick = { allow.launch(android.Manifest.permission.CAMERA) }) { Text("Chụp hóa đơn") }
-                FilledTonalButton(onClick = { choose() }, modifier = Modifier.cta()) { Text("Chọn ảnh") }
+                if (hasCamera) MainButton(onClick = takePhoto) { Text("Chụp hóa đơn") }
+                FilledTonalButton(onClick = choose, modifier = Modifier.cta()) { Text("Chọn ảnh") }
             }
         }
         return

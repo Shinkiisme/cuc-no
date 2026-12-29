@@ -22,7 +22,7 @@ fun guessOrder(draft: NotificationDraft, orders: List<SessionLedgerSummary>): Dr
             note = draft.note, receivedAtMillis = draft.receivedAtMillis, verificationStatus = PaymentVerificationStatus.VERIFIED_IN_SCOPE)
         // Where several people paid there are no dishes to match, only what each still has to send me.
         val debts = if (s.group == null) ReconcileInputs.obligations(s) else s.personSummaries.map { Obligation("sum-" + it.person.id, s.session.id, it.person.id, "Phần của ${it.person.displayName}", it.remainingVnd, s.session.createdAtMillis) }
-        ReconciliationEngine().reconcile(payment, s.personSummaries.map { it.person }, debts, ReconcileInputs.syntheticAllocations(s))
+        ReconciliationEngine().reconcile(payment, s.group?.people ?: s.personSummaries.map { it.person }, debts, ReconcileInputs.syntheticAllocations(s))
             .candidates.take(2).map { DraftGuess(s.session.id, s.session.title, it) }
     }.sortedWith(compareByDescending<DraftGuess> { it.candidate.score }.thenBy { it.candidate.unallocatedRemainderVnd })
     val top = fits.firstOrNull()?.takeIf { it.candidate.knownPayer } ?: return null

@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cucno.app.safeLaunch
 import com.cucno.app.ui.BothWays
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
@@ -93,6 +95,7 @@ import com.cucno.app.ui.theme.Ink
 import com.cucno.app.ui.theme.LeafInk
 import com.cucno.app.ui.theme.Muted
 import com.cucno.core.domain.model.ME
+import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.NETTED
 import com.cucno.core.domain.model.Obligation
@@ -100,6 +103,7 @@ import com.cucno.core.domain.model.PaymentVerificationStatus
 import com.cucno.core.domain.model.ReminderDraft
 import com.cucno.core.domain.model.toId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -123,7 +127,8 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
     val drafts by vm.pendingDrafts.collectAsStateWithLifecycle()
     val justPaid = drafts.firstOrNull { d -> guesses[d.id]?.let { it.sessionId == sessionId && it.candidate.personId == personId } == true }
     val payer = data?.summary?.session?.payerName.orEmpty()
-    val payTo = vm.settings.payTo(payer)
+    val payee = if (group != null) ME_NAME else payer.ifEmpty { ME_NAME }
+    val payTo = vm.settings.payTo(payee)
     var paying by remember { mutableStateOf(false) }
     var addingAccount by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(3)) { uris ->
@@ -174,7 +179,8 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
         if (person != null && personId != ME) bothWays(orders, personId)?.let { both -> item { BothWaysCard(person.displayName, both, busy) { vm.setOff(person, both) } } }
         val netted = data?.payments.orEmpty().filter { it.id.startsWith(NETTED) && it.verificationStatus == PaymentVerificationStatus.VERIFIED_IN_SCOPE && personId in listOf(it.assignedPersonId, it.receiverId) }
         items(netted.distinctBy { it.id.substringBeforeLast(':') }, key = { it.id }) { p ->
-            Callout(Tone.Positive, "Đã cấn trừ ${MoneyVnd.formatVnd(netted.filter { it.id.substringBeforeLast(':') == p.id.substringBeforeLast(':') && it.toId == p.toId }.sumOf { it.amountVnd })}") {
+            val groupTotal = netted.filter { it.id.substringBeforeLast(':') == p.id.substringBeforeLast(':') && (personId == ME || it.toId == p.toId) }.sumOf { it.amountVnd }
+            Callout(Tone.Positive, "Đã cấn trừ ${MoneyVnd.formatVnd(groupTotal)}") {
                 FilledTonalButton(onClick = { vm.undoSettlement(p) }, enabled = !busy) { Text("Hoàn tác") }
             }
         }
@@ -201,7 +207,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
                     }
                 }
                 reminder?.let { draft -> item(key = draft.id) {
-                    ReminderCard(draft, payTo?.let { PayRequest(sessionId, data?.summary?.session?.title.orEmpty(), personId, ps.person.displayName, ps.remainingVnd, it) })
+                    ReminderCard(draft, payTo?.let { PayRequest(sessionId, data?.summary?.session?.title.orEmpty(), personId, ps.person.displayName, ps.remainingVnd, it) }) { vm.notify(it) }
                 } }
             }
             if (group == null) item {
@@ -259,7 +265,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
                 if ((counts[personId] ?: 0) > 0) Text("Đã có ${counts[personId]} mẫu", style = MaterialTheme.typography.titleSmall, color = Ink)
                 MutedText("Để app đoán trong ảnh nhóm. Không giữ ảnh, chỉ lưu trên máy này." + if (personId == ME) "" else " Hỏi ${person?.displayName ?: "người này"} trước đã.")
                 FilledTonalButton(
-                    onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onClick = { safeLaunch({ vm.notify("Máy này không mở được thư viện ảnh") }) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
                     enabled = !faceBusy && person != null, modifier = Modifier.cta()
                 ) { Text(if (faceBusy) "Đang xem ảnh…" else "Chọn 1 đến 3 ảnh") }
                 if ((counts[personId] ?: 0) > 0) {
@@ -272,7 +278,7 @@ fun PersonDetailScreen(vm: CucNoViewModel, sessionId: String, personId: String, 
         }
     }
     if (paying && ps != null) PaidDialog(ps.person.displayName, ps.remainingVnd, { paying = false }) { amount -> data?.let { vm.markPaid(it, ps, amount) } }
-    if (addingAccount) PayToDialog(payer, null, { addingAccount = false }) { vm.settings.savePayTo(payer, it) }
+    if (addingAccount) PayToDialog(payee, null, { addingAccount = false }) { vm.settings.savePayTo(payee, it) }
     if (renaming && person != null) NameDialog("Đổi tên", "Tên", person.displayName, { renaming = false }) { vm.renamePerson(person, it) }
     if (deleting && person != null) ConfirmDialog("Xóa ${person.displayName}?", "Tên ngân hàng và mẫu mặt đã nhớ cũng mất.",
         "Xóa", { deleting = false }) { vm.deletePerson(person) { nav.back() } }
@@ -322,8 +328,10 @@ internal fun PaidDialog(name: String, owedVnd: Long, onDismiss: () -> Unit, onSa
 }
 
 @Composable
-private fun ReminderCard(draft: ReminderDraft, pay: PayRequest?) {
+private fun ReminderCard(draft: ReminderDraft, pay: PayRequest?, onError: (String) -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sending by remember { mutableStateOf(false) }
     if (draft.isInvalidated) {
         Callout(Tone.Danger, "Số nợ đã đổi, đừng gửi câu này", body = draft.messageText)
         return
@@ -344,7 +352,20 @@ private fun ReminderCard(draft: ReminderDraft, pay: PayRequest?) {
             if (pay == null || code == null) Button(onClick = { shareText(context, draft.messageText) }) { Text("Gửi qua…") }
             else {
                 FilledTonalButton(onClick = { shareText(context, draft.messageText) }) { Text("Gửi chữ") }
-                Button(onClick = { pay.share(context, code, draft.messageText) }) { Text("Gửi mã QR") }
+                Button(enabled = !sending, onClick = {
+                    sending = true
+                    scope.launch {
+                        try {
+                            if (!pay.share(context, code, draft.messageText)) onError("Không mở được ứng dụng gửi")
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            onError("Chưa gửi được ảnh. Thử lại.")
+                        } finally {
+                            sending = false
+                        }
+                    }
+                }) { Text("Gửi mã QR") }
             }
         }
     }

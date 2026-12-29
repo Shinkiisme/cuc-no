@@ -1,5 +1,7 @@
 package com.cucno.app.ui.create
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,7 +66,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cucno.app.canAskPermission
+import com.cucno.app.markPermissionAsked
+import com.cucno.app.openAppSettings
+import com.cucno.app.safeLaunch
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.ImageGeometry
 import com.cucno.app.ui.MainUiFormatting
@@ -178,7 +187,7 @@ private fun PhotoTab(vm: CucNoViewModel, nav: AppNavigator) {
     val data by vm.currentData.collectAsStateWithLifecycle()
     var addingExtra by remember { mutableStateOf(false) }
 
-    val choose = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val choose = { safeLaunch({ vm.notify("Máy này không mở được thư viện ảnh") }) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
     if (photo.image == null) AppCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.Bottom) { Buddy(12, 72.dp); Buddy(9, 104.dp); Buddy(1, 84.dp) }
@@ -420,13 +429,42 @@ private fun AskWho(name: String, lines: List<ParsedDraftLine>, everyone: List<Pe
 /** A button that turns into somebody listening. */
 @Composable
 private fun Speak(vm: CucNoViewModel) {
+    val context = LocalContext.current
     val heard by vm.heard.collectAsStateWithLifecycle()
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) vm.listen() else vm.notify("Chưa được dùng micro. Bật lại trong phần quyền của app.")
+    val hasMic = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }
+    var micGranted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var micDenied by rememberSaveable { mutableStateOf(false) }
+    var micAskable by remember { mutableStateOf(canAskPermission(context, Manifest.permission.RECORD_AUDIO)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        micGranted = granted
+        micAskable = canAskPermission(context, Manifest.permission.RECORD_AUDIO)
+        if (granted) micDenied = false
     }
-    DisposableEffect(Unit) { onDispose(vm::stopListening) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.cancelListening() }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        markPermissionAsked(context, Manifest.permission.RECORD_AUDIO)
+        micGranted = allowed
+        micDenied = !allowed
+        micAskable = canAskPermission(context, Manifest.permission.RECORD_AUDIO)
+        if (allowed) vm.listen()
+    }
+    DisposableEffect(Unit) { onDispose(vm::cancelListening) }
     val h = heard
-    if (h == null) FilledTonalButton(onClick = { ask.launch(android.Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.cta()) {
+    if (micDenied && !micGranted && hasMic) {
+        Callout(Tone.Pending, "Chưa có quyền micro", body = "Bật quyền micro để nói thay vì gõ.") {
+            if (micAskable) FilledTonalButton(onClick = { ask.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Cho phép") }
+            else FilledTonalButton(onClick = { if (!openAppSettings(context)) vm.notify("Không mở được cài đặt quyền micro") }) { Text("Mở cài đặt") }
+        }
+    }
+    if (h == null) FilledTonalButton(onClick = {
+        when {
+            !hasMic -> vm.notify("Máy này không có micro")
+            micGranted -> vm.listen()
+            micAskable -> ask.launch(Manifest.permission.RECORD_AUDIO)
+            else -> micDenied = true
+        }
+    }, modifier = Modifier.cta()) {
         SymbolIcon(Symbols.Mic, 40.dp)
         Text("Nói thay vì gõ", Modifier.padding(start = 8.dp))
     } else AppCard {

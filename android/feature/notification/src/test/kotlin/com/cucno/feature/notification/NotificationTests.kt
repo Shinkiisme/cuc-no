@@ -66,6 +66,18 @@ class ParserTest {
         assertEquals("Z70", credit.txnCode)
     }
 
+    @Test fun noteBlankingDoesNotCorruptAmount() {
+        assertEquals(150_000L, credit(parser.parsePasted("TK ••42 +150.000 VND. So du: 2.000.000 VND. ND: 1", 0)).amountVnd)
+        assertEquals(50_000L, credit(parser.parsePasted("TK ••42 +50.000 VND. ND: 50.000", 0)).amountVnd)
+    }
+
+    @Test fun debitsAndCreditMarkersDoNotFlipSigns() {
+        assertTrue(parse("com.VCB", "Thanh toán 200.000 VND tại Highlands Coffee. Số dư: 1.500.000 VND", title = "Xác nhận giao dịch") is NotificationParseOutcome.IgnoredDebit)
+        assertTrue(parser.parsePasted("Chuyển tiền 500.000 VND đến TK nhận 1903123456", 0) is NotificationParseOutcome.IgnoredDebit)
+        assertTrue(parse("com.vnpay.vpbankonline", "TK ••42 thanh toán 150.000 VND tại G+ Coffee. Hotline +841900545415") is NotificationParseOutcome.IgnoredDebit)
+        assertEquals(200_000L, credit(parser.parsePasted("TK thẻ ghi nợ ••42 +200.000 VND. Số dư: 1.500.000 VND", 0)).amountVnd)
+    }
+
     @Test fun shortCodeSurvivesWhateverTheBankGluesAroundIt() {
         listOf(
             "TK 0123xxx456|GD: +50,000VND|ND: CN7K2P-FT26339012345678|SD: 1,000,000VND",

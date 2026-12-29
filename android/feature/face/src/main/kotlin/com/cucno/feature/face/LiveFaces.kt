@@ -121,9 +121,14 @@ class LiveFaces(private val config: FaceRecognitionConfig = FaceRecognitionConfi
     /** The user says who [face] is; it may have left the picture while they were typing. */
     @Synchronized fun name(face: Seen, name: String) {
         add(name)
-        (tracks.firstOrNull { it.id == face.id }?.clear ?: face.clear)?.takeIf { it.confidence >= config.minConfidence }?.let { learn[name] = it }
-        val t = tracks.firstOrNull { it.id == face.id } ?: return
-        t.name?.takeIf { it != name }?.let { atTable -= it }
+        val existing = tracks.firstOrNull { it.id == face.id }
+        val old = existing?.name ?: face.name
+        if (old != null && old != name) {
+            atTable -= old
+            learn -= old
+        }
+        (existing?.clear ?: face.clear)?.takeIf { it.confidence >= config.minConfidence }?.let { learn[name] = it }
+        val t = existing ?: return
         tracks.filter { it !== t && it.name == name }.forEach { it.name = null; it.byHand = false }
         t.name = name; t.byHand = true; t.stranger = false; t.ignored = false; t.unsure = 0
     }

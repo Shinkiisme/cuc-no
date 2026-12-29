@@ -12,20 +12,24 @@ class ModelAssetLoader(private val context: Context) {
 
     fun load(m: OnnxModelAsset): MatOfByte {
         val model = Mat(m.expectedSizeBytes.toInt(), 1, CvType.CV_8UC1)
-        val md = MessageDigest.getInstance("SHA-256")
-        var size = 0
-        context.assets.open(m.assetPath).use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                if (size + n <= m.expectedSizeBytes) model.put(size, 0, buf, 0, n)
-                md.update(buf, 0, n)
-                size += n
+        try {
+            val md = MessageDigest.getInstance("SHA-256")
+            var size = 0
+            context.assets.open(m.assetPath).use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    if (size + n <= m.expectedSizeBytes) model.put(size, 0, buf, 0, n)
+                    md.update(buf, 0, n)
+                    size += n
+                }
             }
+            if (toHex(md.digest()) != m.sha256) throw IOException("Model ${m.name} failed integrity check")
+            return MatOfByte(model)
+        } finally {
+            model.release()
         }
-        if (toHex(md.digest()) != m.sha256) throw IOException("Model ${m.name} failed integrity check")
-        return MatOfByte(model)
     }
 
     companion object {

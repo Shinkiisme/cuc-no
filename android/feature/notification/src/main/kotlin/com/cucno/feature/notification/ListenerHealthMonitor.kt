@@ -1,10 +1,14 @@
 package com.cucno.feature.notification
 
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import com.cucno.core.domain.model.ListenerConnectionState
 import com.cucno.core.domain.model.ListenerHealthSnapshot
+import com.cucno.feature.notification.service.CucNoNotificationListenerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +59,14 @@ class ListenerHealthMonitor(private val clock: () -> Long = System::currentTimeM
         const val REBIND_COOLDOWN_MS = 3_000L
 
         fun isNotificationListenerPermissionGranted(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                val manager = context.getSystemService(NotificationManager::class.java)
+                if (manager != null) {
+                    return manager.isNotificationListenerAccessGranted(
+                        ComponentName(context.applicationContext, CucNoNotificationListenerService::class.java)
+                    )
+                }
+            }
             val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
                 ?: return false
             val pkg = context.packageName

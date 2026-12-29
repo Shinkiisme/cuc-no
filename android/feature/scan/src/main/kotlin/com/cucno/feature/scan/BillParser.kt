@@ -338,14 +338,15 @@ object BillParser {
             }
 
             val isDiscount = discount.containsMatchIn(label)
+            val lastMoney = row.moneys.lastOrNull()
             if (!row.bought && (isDiscount || fee.containsMatchIn(label))) {
                 finishName()
                 person = null
                 val name = row.name.trim(' ', ':', '(', ')').ifEmpty { if (isDiscount) "Giảm giá" else "Phụ thu" }
-                val sign = if (isDiscount) -1 else 1
+                val sign = if (isDiscount || lastMoney?.negative == true) -1 else 1
                 // Vouchers show their code and value in the label, so only the right-most number is money off.
                 val take = { value: Long -> charge(name, sign * value) }
-                if (row.moneys.isNotEmpty()) take(row.moneys.last().value) else waiting = take
+                if (lastMoney != null) take(lastMoney.value) else waiting = take
                 return@forEachIndexed
             }
 
@@ -403,6 +404,12 @@ object BillParser {
             }
             if (title?.name?.let { it in name } == true) title = null
 
+            if (lastMoney != null && lastMoney.negative && row.moneys.size == 1 && !row.bought) {
+                finishName()
+                person = null
+                charge(row.name.trim(' ', ':', '(', ')').ifEmpty { "Giảm giá" }, -lastMoney.value)
+                return@forEachIndexed
+            }
             item(row, name, numbered, amountColumn, above)?.let { (item, unit) ->
                 val id = "item-${items.size + 1}"
                 items += item.copy(id = id, personName = person, reviewReason = item.reviewReason ?: "Xem lại giá".takeIf { closed })

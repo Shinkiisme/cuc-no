@@ -193,8 +193,8 @@ private fun amountAt(t: List<Token>, i: Int): Amount? {
         number *= 100.toBigDecimal(); end++; structured = true
         val tail = t.getOrNull(end)
         if (tail?.w in halfWords) { number += 50.toBigDecimal(); end++ }
-        // "1 trăm 2", "1 trăm lẻ 8 ngàn"
-        else if (tail?.kind == Kind.NUM && tail.text.length <= 2 && !counts(t, end + 1) && t.getOrNull(end + 1)?.w !in dongWords) {
+        // "1 trăm 2", "1 trăm lẻ 8 ngàn", "2 trăm 50k"
+        else if (tail?.kind == Kind.NUM && tail.text.length <= 2 && t.getOrNull(end + 1)?.w.let { it !in countedNouns && it !in millionWords && it != "%" && it !in dongWords }) {
             number += (if (tail.text.length == 1) tail.text.toInt() * 10 else tail.text.toInt()).toBigDecimal(); end++
         } else if (tail?.w in listOf("lẻ", "le") && t.getOrNull(end + 1)?.let { it.kind == Kind.NUM && it.text.length == 1 } == true) {
             number += t[end + 1].text.toBigDecimal(); end += 2

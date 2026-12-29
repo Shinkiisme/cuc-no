@@ -40,7 +40,7 @@ class ReconciliationEngine {
         val existing = active.filter { it.paymentId == payment.id }
         val budget = safeSubVnd(payment.amountVnd, safeSumVnd(existing.map { it.amountVnd }))
         if (budget <= 0) return empty
-        val items = obligations.filter { !it.isVoided && it.sessionId == payment.sessionId }
+        val items = obligations.filter { !it.isVoided && !it.isOwnShare && it.sessionId == payment.sessionId }
         val open = balances(items, active).filter { it.remainingVnd > 0 }.groupBy { it.obligation.personId }
         val assigned = existing.map { it.obligationId }.toSet()
         val owners = items.filter { it.id in assigned }.map { it.personId }.toSet()

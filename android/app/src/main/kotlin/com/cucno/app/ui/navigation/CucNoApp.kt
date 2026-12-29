@@ -109,17 +109,17 @@ private val Tabs = listOf(
 
 /** Navigation callbacks shared by every screen. */
 class AppNavigator(private val nav: NavHostController) {
-    fun reconcile(sessionId: String, paymentId: String) = nav.navigate("reconcile/$sessionId/$paymentId")
-    fun person(sessionId: String, personId: String) = nav.navigate("person/$sessionId/$personId")
-    fun spend(sessionId: String) = nav.navigate("spend/$sessionId")
+    fun reconcile(sessionId: String, paymentId: String) = nav.navigate("reconcile/${Uri.encode(sessionId)}/${Uri.encode(paymentId)}")
+    fun person(sessionId: String, personId: String) = nav.navigate("person/${Uri.encode(sessionId)}/${Uri.encode(personId)}")
+    fun spend(sessionId: String) = nav.navigate("spend/${Uri.encode(sessionId)}")
     fun scan() = nav.navigate("scan")
     fun dishes() = nav.navigate("dishes")
     fun turn() = nav.navigate("turn")
     fun month(month: YearMonth) = nav.navigate("month/$month")
-    fun tab(route: String) = nav.navigate(route) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+    fun tab(route: String, fresh: Boolean = false) = nav.navigate(route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = !fresh }
         launchSingleTop = true
-        restoreState = true
+        restoreState = !fresh
     }
     fun back() = nav.popBackStack()
 }
@@ -131,7 +131,7 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoVi
     LaunchedEffect(sharedText, sharedImage) {
         if (sharedText == null && sharedImage == null) return@LaunchedEffect
         vm.openShared(sharedText, sharedImage)
-        navigator.tab(CreateRoute)
+        navigator.tab(CreateRoute, fresh = true)
         onSharedTaken()
     }
     val context = LocalContext.current
@@ -140,7 +140,11 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoVi
         val intent = alert ?: return@LaunchedEffect
         val at = intent.getLongExtra(SpentAsk.AT, 0)
         when (intent.action) {
-            MoneyAlerts.OPEN_INCOMING -> navigator.tab("incoming")
+            MoneyAlerts.OPEN_INCOMING -> navigator.tab("incoming", fresh = true)
+            SpentAsk.OPEN_SESSION -> {
+                intent.getStringExtra(SpentAsk.SESSION)?.takeIf(String::isNotEmpty)?.let(vm::selectSession)
+                navigator.tab("ledger", fresh = true)
+            }
             SpentAsk.OPEN_WHO -> intent.getLongExtra(SpentAsk.AMOUNT, 0).takeIf { it > 0 }?.let {
                 // The page offers it from here on, so nothing is lost by taking the notification away.
                 vm.settings.spent = Spent(it, at)
@@ -150,10 +154,16 @@ fun CucNoApp(sharedText: String?, sharedImage: Uri?, alert: Intent?, vm: CucNoVi
             SpentAsk.OPEN_PICTURE -> {
                 val id = intent.getStringExtra(SpentAsk.SESSION).orEmpty()
                 vm.selectSession(id)
-                navigator.tab("ledger")
+                navigator.tab("ledger", fresh = true)
                 SpentAsk(context).dismiss(at)
-                val summary = vm.repository.observeSessionSummary(id).first()
-                if (summary == null || !sendGroupPicture(context, vm.settings, summary)) vm.notify("Không còn gì để gửi")
+                try {
+                    val summary = vm.repository.observeSessionSummary(id).first()
+                    if (summary == null || !sendGroupPicture(context, vm.settings, summary)) vm.notify("Không còn gì để gửi")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    vm.notify("Chưa gửi được ảnh. Thử lại.")
+                }
             }
         }
         onSharedTaken()

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.GeneralSecurityException
 import java.util.UUID
 import kotlin.math.abs
 
@@ -184,11 +185,24 @@ class LedgerRepositoryImpl(
     }
 
     private suspend fun change(sessionId: String, obligationId: String, edit: (item: Obligation, allocatedVnd: Long) -> Obligation): Obligation {
+        val currentSession = session(sessionId)
         val item = requireNotNull(ledger.items(sessionId).map { it.value }.find { it.id == obligationId && !it.isVoided }) {
             "Khoản này không còn trong đơn"
         }
-        val allocated = MoneyVnd.safeSumVnd(ledger.allocations(sessionId).map { it.value }
-            .filter { it.obligationId == obligationId && it.status == AllocationStatus.ACTIVE }.map { it.amountVnd })
+        val activeAllocations = ledger.allocations(sessionId).map { it.value }.filter { it.status == AllocationStatus.ACTIVE }
+        if (summary(currentSession).group != null) {
+            val allocatedPaymentIds = activeAllocations.map { it.paymentId }.toSet()
+            val hasGroupPayment = ledger.payments(sessionId).map { it.value }.any {
+                it.verificationStatus == PaymentVerificationStatus.VERIFIED_IN_SCOPE &&
+                    !it.isOverpaymentSurplus &&
+                    it.id !in allocatedPaymentIds &&
+                    (it.assignedPersonId == item.personId || it.receiverId == item.personId ||
+                        it.assignedPersonId == item.payerId || it.receiverId == item.payerId)
+            }
+            require(!hasGroupPayment) { "Đơn này đã ghi thanh toán. Hoàn tác thanh toán rồi hãy sửa hoặc xóa." }
+        }
+        val allocated = MoneyVnd.safeSumVnd(activeAllocations
+            .filter { it.obligationId == obligationId }.map { it.amountVnd })
         return edit(item, allocated).also { ledger.update(ObligationEntity(it)) }
     }
 
@@ -222,7 +236,7 @@ class LedgerRepositoryImpl(
     ) = database.withTransaction {
         require(amountVnd > 0)
         val session = session(sessionId)
-        val code = txnCode?.takeIf { it.isNotBlank() }
+        val code = txnCode?.trim()?.takeIf { it.isNotEmpty() }
         val existing = code?.let { drafts.payment(bankPackage, accountMask, it)?.value }
         if (existing != null) {
             require(existing.sessionId == sessionId && existing.amountVnd == amountVnd &&
@@ -296,12 +310,14 @@ class LedgerRepositoryImpl(
         require((change == Change.CONFIRM) == previous.isEmpty()) { "Khoản tiền này vừa đổi, xem lại đi" }
         val now = System.currentTimeMillis()
         if (change != Change.UNDO) {
+            require(!payment.isOverpaymentSurplus) { "Bỏ đánh dấu trả dư trước đã" }
             require(assignments.isNotEmpty() && assignments.all { it.amountVnd > 0 }) { "Số tiền phải lớn hơn 0" }
             require(MoneyVnd.safeSumVnd(assignments.map { it.amountVnd }) <= payment.amountVnd) { "Nhiều hơn tiền nhận được" }
             val items = ledger.items(sessionId).map { it.value }.filterNot { it.isVoided }.associateBy { it.id }
             val others = active.filter { it.paymentId != paymentId }.groupBy { it.obligationId }
             for ((id, parts) in assignments.groupBy { it.obligationId }) {
                 val item = requireNotNull(items[id]) { "Khoản này không còn trong đơn" }
+                require(!item.isOwnShare) { "Không trừ vào phần của mình" }
                 val paid = MoneyVnd.safeSumVnd(others[id].orEmpty().map { it.amountVnd })
                 require(MoneyVnd.safeSumVnd(parts.map { it.amountVnd }) <= MoneyVnd.safeSubVnd(item.amountVnd, paid)) {
                     "Nhiều hơn số còn nợ"
@@ -318,6 +334,65 @@ class LedgerRepositoryImpl(
             })
         }
         summary(before.copy(revision = Math.incrementExact(before.revision)))
+    }
+
+    override suspend fun recordDirectPayment(
+        sessionId: String, personId: String, senderName: String, amountVnd: Long, expectedRevision: Long, actionId: String
+    ): MutationResult<List<AllocationAssignment>> = mutate(sessionId, expectedRevision, actionId, "CONFIRM", "direct:$personId") { before ->
+        require(amountVnd > 0) { "Số tiền phải lớn hơn 0" }
+        val open = summary(before).personSummaries.firstOrNull { it.person.id == personId }?.obligations
+            ?.filter { it.remainingVnd > 0 }?.sortedBy { it.obligation.createdAtMillis }.orEmpty()
+        require(open.isNotEmpty()) { "Khoản nợ này vừa đổi, xem lại đi" }
+        var left = amountVnd
+        val parts = open.mapNotNull { ob ->
+            val part = minOf(left, ob.remainingVnd)
+            left -= part
+            if (part > 0L) AllocationAssignment(ob.obligation.id, part) else null
+        }
+        require(parts.isNotEmpty() && MoneyVnd.safeSumVnd(parts.map { it.amountVnd }) == amountVnd) { "Nhiều hơn số còn nợ" }
+        val now = System.currentTimeMillis()
+        val payment = Payment(id(), sessionId, amountVnd, PaymentSource.MANUAL, senderName = senderName, note = "Trả tận tay",
+            receivedAtMillis = now, verificationStatus = PaymentVerificationStatus.VERIFIED_IN_SCOPE)
+        ledger.insert(PaymentEntity(payment))
+        ledger.insertAllocations(parts.map { AllocationEntity(Allocation(id(), payment.id, it.obligationId, it.amountVnd, 1L, AllocationStatus.ACTIVE, now)) })
+        parts
+    }
+
+    override suspend fun acceptDraftAndAllocate(
+        draftId: String, sessionId: String, personId: String, assignments: List<AllocationAssignment>, actionId: String
+    ): MutationResult<Payment> = transaction {
+        if (ledger.processed(actionId)) return@transaction AlreadyProcessed(actionId)
+        val row = requireNotNull(drafts.draft(draftId)?.value) { "Không thấy thông báo này" }
+        if (row.status != DraftStatus.PENDING) return@transaction AlreadyProcessed(draftId)
+        val matching = row.txnCode?.let { drafts.payment(row.bankPackage, row.accountMask, it)?.value }
+        require(matching == null && row.dedupStatus != DedupStatus.CONFLICT) { "Trùng mã, xem lại trong app ngân hàng" }
+        val target = session(sessionId)
+        val beforeSummary = summary(target)
+        val isGroup = beforeSummary.group != null
+        val payment = Payment(id(), target.id, row.amountVnd, PaymentSource.NOTIFICATION, row.bankPackage,
+            row.accountMask, row.txnCode, row.senderName, row.note, row.occurredAtMillis, row.receivedAtMillis,
+            PaymentVerificationStatus.VERIFIED_IN_SCOPE, assignedPersonId = if (isGroup) personId else null)
+        ledger.insert(PaymentEntity(payment))
+        if (isGroup) {
+            require(ledger.person(personId) != null) { "Không thấy người này" }
+        } else {
+            require(assignments.isNotEmpty() && assignments.all { it.amountVnd > 0 }) { "Số tiền phải lớn hơn 0" }
+            require(MoneyVnd.safeSumVnd(assignments.map { it.amountVnd }) <= payment.amountVnd) { "Nhiều hơn tiền nhận được" }
+            val items = ledger.items(sessionId).map { it.value }.filterNot { it.isVoided }.associateBy { it.id }
+            val others = ledger.allocations(sessionId).map { it.value }.filter { it.status == AllocationStatus.ACTIVE }.groupBy { it.obligationId }
+            for ((itemId, parts) in assignments.groupBy { it.obligationId }) {
+                val item = requireNotNull(items[itemId]) { "Khoản này không còn trong đơn" }
+                require(!item.isOwnShare) { "Không trừ vào phần của mình" }
+                val paid = MoneyVnd.safeSumVnd(others[itemId].orEmpty().map { it.amountVnd })
+                require(MoneyVnd.safeSumVnd(parts.map { it.amountVnd }) <= MoneyVnd.safeSubVnd(item.amountVnd, paid)) { "Nhiều hơn số còn nợ" }
+            }
+            val now = System.currentTimeMillis()
+            ledger.insertAllocations(assignments.map { AllocationEntity(Allocation(id(), payment.id, it.obligationId, it.amountVnd, 1L, AllocationStatus.ACTIVE, now)) })
+        }
+        val next = record(target, actionId, "CONFIRM", payment.id)
+        drafts.update(NotificationDraftEntity(row.copy(status = DraftStatus.CONFIRMED,
+            linkedPaymentId = payment.id, dedupStatus = DedupStatus.LINKED_TO_PAYMENT)))
+        Success(payment, next.revision)
     }
 
     override suspend fun settle(moves: List<Settlement>, actionId: String, netted: Boolean) = transaction {
@@ -440,6 +515,8 @@ class LedgerRepositoryImpl(
         val matching = row.txnCode?.let { drafts.payment(row.bankPackage, row.accountMask, it)?.value }
         val payment = if (mergeIntoPaymentId != null) {
             val existing = requireNotNull(ledger.payment(mergeIntoPaymentId)?.value) { "Không thấy khoản tiền này" }
+            require(existing.verificationStatus != PaymentVerificationStatus.REVERSED &&
+                existing.verificationStatus != PaymentVerificationStatus.DUPLICATE_MERGED) { "Khoản tiền này đã hủy hoặc gộp" }
             require((matching == null || existing.id == matching.id) && existing.amountVnd == row.amountVnd &&
                 (targetSessionId == null || existing.sessionId == targetSessionId) &&
                 compatible(existing.bankPackage, row.bankPackage) && compatible(existing.accountMask, row.accountMask) &&
@@ -483,9 +560,20 @@ class LedgerRepositoryImpl(
     override suspend fun deleteFaceTemplatesForPerson(personId: String) = templates.delete(personId)
 
     override suspend fun getAllFaceTemplates(modelVersion: String) = withContext(Dispatchers.IO) {
-        templates.templates(modelVersion).map {
-            val bytes = templateCipher.decrypt(it.encryptedEmbedding)
-            require(bytes.size % 4 == 0)
+        templates.templates(modelVersion).mapNotNull {
+            val bytes = try {
+                templateCipher.decrypt(it.encryptedEmbedding)
+            } catch (_: GeneralSecurityException) {
+                templates.deleteById(it.id)
+                return@mapNotNull null
+            } catch (_: IllegalArgumentException) {
+                templates.deleteById(it.id)
+                return@mapNotNull null
+            }
+            if (bytes.size % 4 != 0) {
+                templates.deleteById(it.id)
+                return@mapNotNull null
+            }
             val floats = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             FaceTemplateRecord(it.id, it.personId, modelVersion, FloatArray(floats.remaining()).also(floats::get), it.createdAtMillis)
         }

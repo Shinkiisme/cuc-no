@@ -151,7 +151,8 @@ fun Stage(crowd: Crowd, seats: List<Seat>, modifier: Modifier = Modifier, money:
         val room = with(density) { ((labels.values.maxOfOrNull { l -> l.sumOf { it.size.height } } ?: 0).toDp() + 8.dp).value }
         val seen = remember(crowd, shown, money) { crowd.show(shown, money); Any() }
         val high = maxHeight
-        remember(crowd, across, high, room, seen) { crowd.resize(across.value, high.value, room); if (!entered) { entered = true; if (!crowd.calm) crowd.enter() }; Any() }
+        val calm = LocalCalm.current
+        remember(crowd, across, high, room, seen, calm) { crowd.resize(across.value, high.value, room); if (!entered) { entered = true; if (!calm) crowd.enter() }; Any() }
         Floor(crowd, Modifier.fillMaxSize(), onTap = { if (it is Seat) onOpen(it) else onMoney() }, below = { m ->
             var y = m.homeY * this.density + 7.dp.toPx()
             labels[m.seat.id]?.forEach { l -> drawText(l, topLeft = Offset(m.homeX * this.density - l.size.width / 2f, y)); y += l.size.height }
@@ -329,7 +330,7 @@ fun RollingMoney(amountVnd: Long, style: TextStyle, color: Color, maxWidth: Dp, 
     val measurer = rememberTextMeasurer()
     val room = with(LocalDensity.current) { maxWidth.toPx() }
     // Characters are laid out one by one, so their widths are summed the same way.
-    val k = remember(text, style, room) { min(1f, (room - 1f) / text.sumOf { measurer.measure(it.toString(), style).size.width }) }
+    val k = remember(text, style, room) { min(1f, (room - 1f) / text.sumOf { measurer.measure(it.toString(), style).size.width }).coerceIn(0.01f, 1f) }
     val fitted = style.copy(fontSize = style.fontSize * k, lineHeight = style.lineHeight * k)
     var down by remember { mutableStateOf(false) }
     LaunchedEffect(down) { if (down) { delay(2300); down = false } }

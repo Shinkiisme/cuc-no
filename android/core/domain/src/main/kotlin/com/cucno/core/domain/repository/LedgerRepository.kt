@@ -151,6 +151,25 @@ interface LedgerRepository {
         actionId: String
     ): MutationResult<SessionLedgerSummary>
 
+    /** Records a direct payment and allocates it to [personId]'s open debts atomically. */
+    suspend fun recordDirectPayment(
+        sessionId: String,
+        personId: String,
+        senderName: String,
+        amountVnd: Long,
+        expectedRevision: Long,
+        actionId: String
+    ): MutationResult<List<AllocationAssignment>>
+
+    /** Takes a notification draft into [sessionId], verifies it, and allocates [assignments] (or assigns sender in group mode) atomically. */
+    suspend fun acceptDraftAndAllocate(
+        draftId: String,
+        sessionId: String,
+        personId: String,
+        assignments: List<AllocationAssignment>,
+        actionId: String
+    ): MutationResult<Payment>
+
     /** Debts the user says are paid, all or none; [netted] when no money moved. [undoSettlement] with any of the returned payments takes all of them back. */
     suspend fun settle(moves: List<Settlement>, actionId: String, netted: Boolean = false): MutationResult<List<Payment>>
 

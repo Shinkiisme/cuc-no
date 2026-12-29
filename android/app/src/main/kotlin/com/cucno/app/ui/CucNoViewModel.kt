@@ -9,12 +9,14 @@ import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
+import android.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.cucno.app.CucNoApplication
 import com.cucno.app.Updater
 import com.cucno.app.SpentAsk
+import com.cucno.app.openInstallUnknownAppsSettings
 import com.cucno.app.orderTitle
 import com.cucno.app.ui.create.BillState
 import com.cucno.core.domain.engine.BillSplitter
@@ -247,7 +249,14 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Fetches the new version, or installs it when it is here. */
     fun update() {
         try {
-            if (updater.step != Updater.Step.Ready) updater.download(byHand = true) else if (!updater.install()) notify("File hỏng rồi. Tải lại nhé.")
+            if (updater.step != Updater.Step.Ready) {
+                updater.download(byHand = true)
+            } else if (!updater.canInstall()) {
+                if (!openInstallUnknownAppsSettings(getApplication())) notify("Không mở được cài đặt nguồn cài ứng dụng")
+                else notify("Bật “Cho phép từ nguồn này” rồi bấm Cài lại nhé.")
+            } else if (!updater.install()) {
+                notify("File hỏng rồi. Tải lại nhé.")
+            }
         } catch (_: RuntimeException) {
             // No download service, no shared storage or no installer.
             notify("Máy này không tự cập nhật được")
@@ -301,6 +310,15 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** For each waiting transfer, the order and person it most likely belongs to. */
     val guesses: StateFlow<Map<String, DraftGuess>> = combine(pendingDrafts, orders) { drafts, orders ->
         drafts.mapNotNull { d -> guessOrder(d, orders)?.let { d.id to it } }.toMap()
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val livePayments: StateFlow<List<Payment>> = graph.ledgerDao.livePayments()
+        .map { rows -> rows.map { it.value } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Matching existing payment across all orders, for cross-order duplicate merging. */
+    val mergeTargets: StateFlow<Map<String, Payment>> = combine(pendingDrafts, livePayments) { drafts, payments ->
+        drafts.mapNotNull { d -> MainUiFormatting.mergeTarget(d, payments)?.let { d.id to it } }.toMap()
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** The order already on screen, so a page opened from it has its rows in the first frame. */
@@ -420,9 +438,22 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
             val session = repository.createSessionWithObligations(orderTitle(System.currentTimeMillis()), payer?.displayName ?: ME_NAME, result.lines, payer = payer)
             selectSession(session.id)
             val all = before + listOfNotNull(repository.observeSessionSummary(session.id).first())
-            val moves = (if (payer != null) listOf(payer.id) else result.collectibleLines.map { it.personId }).flatMap { bothWays(all, it)?.moves.orEmpty() }
-            // The order is in the book by now. If money came in meanwhile and the rest cannot be set off, the person's page still offers it.
-            if (moves.isNotEmpty()) try { repository.settle(moves, action, netted = true) } catch (_: IllegalArgumentException) { }
+            val targets = when {
+                payer != null -> if (result.lines.any { it.personId == ME }) listOf(payer.id) else emptyList()
+                else -> result.collectibleLines.map { it.personId }.distinct()
+            }
+            // Settle each friend under their own action id so undoing one netting never reverses another friend's.
+            var latest = all
+            for (personId in targets) {
+                val moves = bothWays(latest, personId)?.moves.orEmpty()
+                if (moves.isNotEmpty()) {
+                    try {
+                        repository.settle(moves, "$action-$personId", netted = true)
+                        latest = latest.map { o -> repository.observeSessionSummary(o.session.id).first() ?: o }
+                    } catch (_: IllegalArgumentException) {
+                    }
+                }
+            }
             MutationResult.Success(Unit, session.revision)
         }
     }
@@ -467,10 +498,18 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         notify("Đã đổi tên thành ${name.trim()}")
     }
 
-    fun deletePerson(person: Person, onDeleted: () -> Unit) = launchSafely {
-        repository.deletePerson(person.id)
-        notify("Đã xóa ${person.displayName}")
-        onDeleted()
+    fun deletePerson(person: Person, onDeleted: () -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        launchSafely {
+            try {
+                repository.deletePerson(person.id)
+                notify("Đã xóa ${person.displayName}")
+                onDeleted()
+            } finally {
+                _busy.value = false
+            }
+        }
     }
 
     fun renameSession(sessionId: String, title: String) = launchSafely {
@@ -488,7 +527,9 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
     fun generateReminder(sessionId: String, personId: String) = mutate("Đã soạn lời nhắc") {
-        repository.generateReminderDraft(sessionId, personId, sessions.value.firstOrNull { it.id == sessionId }?.let { settings.payTo(it.payerName) })
+        val summary = repository.observeSessionSummary(sessionId).first()
+        val payee = if (summary?.group != null) ME_NAME else summary?.session?.payerName ?: ME_NAME
+        repository.generateReminderDraft(sessionId, personId, settings.payTo(payee))
     }
 
     private fun launchSafely(block: suspend () -> Unit) = viewModelScope.launch {
@@ -510,16 +551,24 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun createManualPayment(
         sessionId: String, amountVnd: Long, sender: String, note: String, txnCode: String,
         verifyNow: Boolean, pasted: ParsedBankCredit?, onCreated: (Payment) -> Unit
-    ) = launchSafely {
-        val before = graph.ledgerDao.payments(sessionId).map { it.value.id }.toSet()
-        val payment = repository.createManualOrPastedPayment(
-            sessionId, amountVnd, if (pasted == null) PaymentSource.MANUAL else PaymentSource.PASTE,
-            accountMask = pasted?.accountMask, occurredAtMillis = pasted?.occurredAtMillis, txnCode = txnCode.ifBlank { null },
-            senderName = sender.ifBlank { null }, note = note.ifBlank { null }, verifyInScopeImmediately = verifyNow
-        )
-        notify(if (payment.id in before) "Khoản này có trong sổ rồi"
-            else "Đã thêm ${MoneyVnd.formatVnd(payment.amountVnd)}")
-        onCreated(payment)
+    ) {
+        if (_busy.value) return
+        _busy.value = true
+        launchSafely {
+            try {
+                val before = graph.ledgerDao.payments(sessionId).map { it.value.id }.toSet()
+                val payment = repository.createManualOrPastedPayment(
+                    sessionId, amountVnd, if (pasted == null) PaymentSource.MANUAL else PaymentSource.PASTE,
+                    accountMask = pasted?.accountMask, occurredAtMillis = pasted?.occurredAtMillis, txnCode = txnCode.ifBlank { null },
+                    senderName = sender.ifBlank { null }, note = note.ifBlank { null }, verifyInScopeImmediately = verifyNow
+                )
+                notify(if (payment.id in before) "Khoản này có trong sổ rồi"
+                    else "Đã thêm ${MoneyVnd.formatVnd(payment.amountVnd)}")
+                onCreated(payment)
+            } finally {
+                _busy.value = false
+            }
+        }
     }
 
     fun acceptDraft(draft: NotificationDraft, sessionId: String, onPayment: (Payment) -> Unit) = launchSafely {
@@ -532,16 +581,13 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun acceptGuess(draft: NotificationDraft, guess: DraftGuess, onPayment: (Payment) -> Unit) {
         var payment: Payment? = null
         mutate("Đã trừ nợ ${guess.candidate.personName}", { payment?.let(onPayment) }) { action ->
-            val taken = repository.resolveSuspectDuplicate(draft.id, null, guess.sessionId) as? MutationResult.Success
-                ?: return@mutate MutationResult.ValidationError("Khoản này vừa đổi, xem lại đi")
-            val id = checkNotNull(taken.value).id
-            payment = taken.value
-            val before = checkNotNull(repository.observeSessionSummary(guess.sessionId).first())
-            if (before.group != null) return@mutate repository.verifyPaymentInScope(guess.sessionId, id, taken.newRevision, action, assignedPersonId = guess.candidate.personId)
-            val verified = repository.verifyPaymentInScope(guess.sessionId, id, taken.newRevision, "$action-verify")
-            if (verified !is MutationResult.Success) return@mutate verified
-            repository.confirmAllocations(guess.sessionId, id, guess.candidate.assignments, verified.newRevision, action)
-                .also { if (it is MutationResult.Success) _paid.value = paidMoment(before, guess.candidate.assignments) }
+            val before = repository.observeSessionSummary(guess.sessionId).first()
+            val result = repository.acceptDraftAndAllocate(draft.id, guess.sessionId, guess.candidate.personId, guess.candidate.assignments, action)
+            if (result is MutationResult.Success) {
+                payment = result.value
+                if (before != null && before.group == null) _paid.value = paidMoment(before, guess.candidate.assignments)
+            }
+            result
         }
     }
 
@@ -549,11 +595,10 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun markPaid(data: SessionData, ps: PersonBalanceSummary, amountVnd: Long, onPaid: () -> Unit = {}) = mutate("Đã trừ nợ ${ps.person.displayName}", onPaid) { action ->
         val id = data.summary.session.id
         if (data.summary.group != null) return@mutate repository.settle(listOf(Settlement(id, ps.person.id, ME, amountVnd)), action)
-        val payment = repository.createManualOrPastedPayment(id, amountVnd, senderName = ps.person.displayName, note = "Trả tận tay", verifyInScopeImmediately = true)
-        val before = checkNotNull(repository.observeSessionSummary(id).first())
-        val open = before.personSummaries.first { it.person.id == ps.person.id }.obligations.filter { it.remainingVnd > 0 }
-        val parts = ReconcileInputs.fillAssignments(open.sortedBy { it.obligation.createdAtMillis }, amountVnd)
-        repository.confirmAllocations(id, payment.id, parts, before.session.revision, action).also { if (it is MutationResult.Success) _paid.value = paidMoment(before, parts) }
+        val before = repository.observeSessionSummary(id).first()
+        val result = repository.recordDirectPayment(id, ps.person.id, ps.person.displayName, amountVnd, data.revision, action)
+        if (result is MutationResult.Success && before != null) _paid.value = paidMoment(before, result.value)
+        result
     }
 
     fun mergeDraft(draft: NotificationDraft, paymentId: String) = launchSafely {
@@ -640,9 +685,13 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
                 settings.spent?.takeIf { it.amountVnd == result.grandTotalVnd }?.let { SpentAsk(getApplication()).answered(it.atMillis) }
                 selectSession(session.id)
                 _split.value = SplitDraft()
+                _pasteText.value = ""
+                _draftLines.value = emptyList()
+                _draftPayer.value = null
                 notify("Đã lưu “${session.title}”")
                 onSaved()
                 learnFaces()
+                _photo.value = PhotoState()
             } finally {
                 _busy.value = false
             }
@@ -751,7 +800,8 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     private val _heard = MutableStateFlow<Heard?>(null)
     /** What has been heard so far; null when not listening. */
     val heard: StateFlow<Heard?> = _heard.asStateFlow()
-    private var stopListening = false
+    @Volatile private var stopListening = false
+    private var listenJob: Job? = null
 
     /** Needs the microphone permission. The words end up in the message box, where they are read like any other message. */
     fun listen() = hear(people.value.map { it.displayName } + _photo.value.participants) { speech ->
@@ -763,7 +813,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (_heard.value != null) return
         stopListening = false
         _heard.value = Heard()
-        viewModelScope.launch {
+        listenJob = viewModelScope.launch {
             try {
                 val speech = graph.speech.listen(names, { stopListening }, onLevel = { v -> _heard.update { it?.copy(level = v) } },
                     onHeard = { t -> _heard.update { it?.copy(text = t) } }, dishes = dishes)
@@ -774,12 +824,20 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
                 // Microphone taken by a call, or the speech library cannot load on this phone.
                 notify("Máy này chưa nghe được. Gõ hoặc chạm giúp.")
             } finally {
+                listenJob = null
                 _heard.value = null
             }
         }
     }
 
     fun stopListening() { stopListening = true; _heard.update { it?.copy(finishing = true) } }
+
+    fun cancelListening() {
+        stopListening = true
+        listenJob?.cancel()
+        listenJob = null
+        _heard.value = null
+    }
 
     // ---------- Create: bill ----------
 
@@ -893,6 +951,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         } catch (_: ArithmeticException) {
             return notify("Số tiền lớn quá")
         }
+        if (lines.isEmpty()) return notify("Hóa đơn 0đ rồi, không cần chia")
         val rows = lines.map { SplitRow(personName = it.displayName, description = it.description, amountText = it.amountVnd.toString()) }
         _split.update { it.copy(title = it.title.ifBlank { s.bill.title.orEmpty() }, mode = SplitMode.CUSTOM_ITEMS, rows = rows,
             expectedTotalText = s.whole(lines).toString()) }
@@ -915,8 +974,9 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun rememberFaces(on: Boolean) = _photo.update { it.copy(remember = on) }
 
     /** Faces the user named that the app would not have recognised by itself. */
-    fun newFaces(photo: PhotoState): Map<Int, String> = photo.assignments.filter { (index, _) ->
-        index in photo.clear && photo.suggestions.firstOrNull { it.faceIndex == index }?.status != FaceSuggestionStatus.SUGGESTED
+    fun newFaces(photo: PhotoState): Map<Int, String> = photo.assignments.filter { (index, name) ->
+        val s = photo.suggestions.firstOrNull { it.faceIndex == index }
+        index in photo.clear && (s?.status != FaceSuggestionStatus.SUGGESTED || !s.suggestedPersonName.equals(name, true))
     }
 
     /** One camera frame of the scan screen. */
@@ -973,7 +1033,7 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
             try {
                 val faces = graph.faceEngine.detectAndExtract(uri.toString())
                 val templates = repository.getAllFaceTemplates(ModelManifest.RECOGNIZER_VERSION)
-                val suggestions = FaceMatcher.match(faces, templates, people.value.associateBy { it.id })
+                val suggestions = FaceMatcher.match(faces, templates, everyone.value.associateBy { it.id })
                 val clear = suggestions.zip(faces).filter { (_, face) -> graph.enrollment.isClear(face) }.associate { (s, face) -> s.faceIndex to face }
                 _photo.update { it.copy(image = image, loading = false, suggestions = suggestions, clear = clear,
                     assignments = suggestions.mapNotNull { s -> s.suggestedPersonName?.let { s.faceIndex to it } }.toMap(),
@@ -1002,9 +1062,33 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
         val sample = max(1, ceil(max(bounds.outWidth, bounds.outHeight) / maxSide.toDouble()).toInt())
-        return resolver.openInputStream(uri).use {
+        val decoded = resolver.openInputStream(uri).use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: error("decode failed")
+        val orientation = try {
+            resolver.openInputStream(uri).use {
+                if (it == null) ExifInterface.ORIENTATION_NORMAL
+                else ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        } catch (_: Throwable) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        val m = android.graphics.Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+        }
+        if (m.isIdentity) return decoded
+        return try {
+            Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true).also { if (it !== decoded) decoded.recycle() }
+        } catch (_: Throwable) {
+            decoded
+        }
     }
 
     fun transferPhotoToSplit() {

@@ -24,6 +24,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import com.cucno.app.AppSettingsStore
 import com.cucno.app.R
+import com.cucno.app.safeLaunch
 import com.cucno.app.ui.components.Pose
 import com.cucno.app.ui.components.dress
 import com.cucno.app.ui.components.drawBuddy
@@ -56,7 +57,7 @@ suspend fun sendGroupPicture(context: Context, settings: AppSettingsStore, summa
     val owing = summary.personSummaries.filter { it.canRemindIndividually }.sortedByDescending { it.remainingVnd }
     val looks = dress(owing.map { it.person.id }, settings.looks)
     val people = owing.map { Owes(it.person.displayName, looks.getValue(it.person.id), it.remainingVnd) }
-    val same = people.map { it.amountVnd }.distinct().singleOrNull()
+    val same = if (people.size > 1) people.map { it.amountVnd }.distinct().singleOrNull() else null
     // shortcut: one code for everybody, so its note names no person; money is matched by sender and amount. Personal codes are in the text.
     val qr = withContext(Dispatchers.Default) {
         payTo?.let { qrBitmap(it.vietQr(same, payNote("", summary.session.title).ifEmpty { "CUC NO" })) }
@@ -98,8 +99,9 @@ suspend fun sendGroupPicture(context: Context, settings: AppSettingsStore, summa
         android.graphics.Canvas(bitmap).drawPicture(drawing)
         pictureChooser(context, bitmap, "Gửi vào nhóm", message)
     }
-    context.startActivity(chooser)
-    return true
+    var ok = true
+    safeLaunch({ ok = false }) { context.startActivity(chooser) }
+    return ok
 }
 
 private fun DrawScope.payment(font: Typeface, to: PayTo, qr: Bitmap?, from: Float) {

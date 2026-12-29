@@ -33,7 +33,12 @@ internal class AccentReader(context: Context) {
     private fun load(width: Int): Net {
         check(OpenCVLoader.initLocal()) { "OpenCV native library failed to load" }
         val (weights, rest) = listOf("weights", "$width").map { part -> assets.open("bill/vi_rec_$part.onnx").use { it.readBytes() } }
-        return Dnn.readNetFromONNX(MatOfByte(*weights, *rest))
+        val buffer = MatOfByte(*weights, *rest)
+        return try {
+            Dnn.readNetFromONNX(buffer)
+        } finally {
+            buffer.release()
+        }
     }
 
     // Class 0 is the CTC blank and the last one the space.
@@ -48,7 +53,7 @@ internal class AccentReader(context: Context) {
         if (letters < 2 || letters <= line.text.count { it.isDigit() }) return line.text
 
         // A little room on every side, more at the ends: the first letter is easily cut off.
-        val width = (line.width + line.height * 0.6).toFloat()
+        val width = (line.width + line.height * 0.6).toFloat().coerceAtLeast(1f)
         val height = (line.height * 1.2).toFloat().coerceAtLeast(1f)
         val wanted = (HEIGHT * width / height).toInt().coerceAtLeast(8)
         val size = if (wanted <= SHORT) SHORT else LONG
@@ -60,25 +65,45 @@ internal class AccentReader(context: Context) {
             postScale(used / width, HEIGHT / height)
         }
         val crop = Bitmap.createBitmap(size, HEIGHT, Bitmap.Config.ARGB_8888)
-        Canvas(crop).apply {
-            drawColor(Color.rgb(128, 128, 128)) // Padding the model reads as nothing.
-            clipRect(0, 0, used, HEIGHT)
-            drawColor(Color.WHITE)
-            drawBitmap(picture, place, Paint(Paint.FILTER_BITMAP_FLAG))
+        val model: Net
+        try {
+            Canvas(crop).apply {
+                drawColor(Color.rgb(128, 128, 128)) // Padding the model reads as nothing.
+                clipRect(0, 0, used, HEIGHT)
+                drawColor(Color.WHITE)
+                drawBitmap(picture, place, Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            model = if (size == SHORT) short else long // Loads OpenCV, before the first Mat.
+        } catch (t: Throwable) {
+            crop.recycle()
+            throw t
         }
-        val model = if (size == SHORT) short else long // Loads OpenCV, before the first Mat.
         val rgba = Mat()
         val bgr = Mat()
-        Utils.bitmapToMat(crop, rgba)
-        crop.recycle()
-        Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
-        val input = Dnn.blobFromImage(bgr, 1 / 127.5, Size(), Scalar(127.5, 127.5, 127.5))
-        model.setInput(input)
-        val output = model.forward()
-        val steps = output.reshape(1, output.size(1))
-        val scores = FloatArray(steps.rows() * steps.cols())
-        steps.get(0, 0, scores)
-        listOf(rgba, bgr, input, output, steps).forEach(Mat::release)
+        var input: Mat? = null
+        var output: Mat? = null
+        var steps: Mat? = null
+        val scores: FloatArray
+        try {
+            try {
+                Utils.bitmapToMat(crop, rgba)
+            } finally {
+                crop.recycle()
+            }
+            Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
+            input = Dnn.blobFromImage(bgr, 1 / 127.5, Size(), Scalar(127.5, 127.5, 127.5))
+            model.setInput(input)
+            output = model.forward()
+            steps = output.reshape(1, output.size(1))
+            scores = FloatArray(steps.rows() * steps.cols())
+            steps.get(0, 0, scores)
+        } finally {
+            rgba.release()
+            bgr.release()
+            input?.release()
+            output?.release()
+            steps?.release()
+        }
         return decode(scores, classes).trim().ifEmpty { line.text }
     }
 

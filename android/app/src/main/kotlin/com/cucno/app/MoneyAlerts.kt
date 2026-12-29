@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 
 /** Says that money came in, so the user can clear the debt without opening the app every day to look. */
 class MoneyAlerts(private val context: Context) {
-    private val since = System.currentTimeMillis()
+    private val prefs = context.getSharedPreferences("cucno_money_alerts", Context.MODE_PRIVATE)
 
     /** One alert per new transfer, taken away again once the user has dealt with it. */
     @SuppressLint("MissingPermission") // notify() does nothing without the permission.
@@ -22,15 +22,26 @@ class MoneyAlerts(private val context: Context) {
         val manager = NotificationManagerCompat.from(context)
         val shown = mutableSetOf<String>()
         waiting.collect { drafts ->
-            val gone = shown - drafts.map { it.id }.toSet()
+            val currentIds = drafts.map { it.id }.toSet()
+            val gone = shown - currentIds
             gone.forEach { manager.cancel(it, 0) }
             shown -= gone
-            // Transfers from before this start were already there to be seen.
-            val fresh = drafts.filter { it.receivedAtMillis >= since && it.id !in shown }
+            if (!prefs.getBoolean(INIT, false)) {
+                prefs.edit().putBoolean(INIT, true).putStringSet(SEEN, currentIds).apply()
+                return@collect
+            }
+            val savedSeen = prefs.getStringSet(SEEN, emptySet()).orEmpty().toMutableSet()
+            // Drop handled IDs so preferences stay small.
+            val trimmed = savedSeen.intersect(currentIds).toMutableSet()
+            val fresh = drafts.filter { it.id !in trimmed && it.id !in shown }
+            if (trimmed.size != savedSeen.size) prefs.edit().putStringSet(SEEN, trimmed).apply()
             if (fresh.isEmpty() || !wanted() || !manager.areNotificationsEnabled()) return@collect
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Có tiền về", NotificationManager.IMPORTANCE_DEFAULT))
             fresh.forEach { manager.notify(it.id, 0, alert(it)) }
-            shown += fresh.map { it.id }
+            val ids = fresh.map { it.id }
+            shown += ids
+            trimmed += ids
+            prefs.edit().putStringSet(SEEN, trimmed).apply()
         }
     }
 
@@ -48,5 +59,7 @@ class MoneyAlerts(private val context: Context) {
     companion object {
         const val OPEN_INCOMING = "com.cucno.app.OPEN_INCOMING"
         private const val CHANNEL = "money_in"
+        private const val INIT = "init"
+        private const val SEEN = "seen"
     }
 }

@@ -82,6 +82,13 @@ class BillParserTest {
         assertEquals(listOf(30000L, 15000L), BillParser.parse(bill(*rows, "Tổng cộng|45.000đ")).items.map { it.amountVnd })
     }
 
+    @Test fun negativeShippingAndFreeshipAreDiscounts() {
+        val draft = BillParser.parse(bill("Cơm gà|50.000đ", "Miễn phí vận chuyển|-15.000đ", "Freeship|-5.000đ", "Tổng cộng|30.000đ"))
+        assertEquals(listOf(Triple("Cơm gà", 1, 50_000L)), draft.short())
+        assertEquals(listOf(-15_000L, -5_000L), draft.charges.map { it.amountVnd })
+        assertEquals(30_000L, draft.statedTotalVnd)
+    }
+
     @Test fun nothingReadable() {
         assertEquals(BillDraft(emptyList(), emptyList()), BillParser.parse(emptyList()))
         assertEquals(emptyList<Any>(), BillParser.parse(bill("@@@", "0901 234 567", "99999999999999999999")).items)

@@ -81,6 +81,8 @@ interface LedgerDao {
     @Query("SELECT * FROM obligations WHERE sessionId=:sessionId ORDER BY createdAtMillis, rowid")
     suspend fun items(sessionId: String): List<ObligationEntity>
     @Query("SELECT * FROM payments WHERE sessionId=:sessionId") suspend fun payments(sessionId: String): List<PaymentEntity>
+    @Query("SELECT * FROM payments WHERE verificationStatus NOT IN ('REVERSED','DUPLICATE_MERGED') ORDER BY receivedAtMillis DESC")
+    fun livePayments(): Flow<List<PaymentEntity>>
     @Query("SELECT * FROM payments WHERE id=:id") suspend fun payment(id: String): PaymentEntity?
     @Query("SELECT * FROM payments WHERE substr(id,1,length(:start))=:start ORDER BY rowid") suspend fun paymentsFrom(start: String): List<PaymentEntity>
     @Query("SELECT * FROM allocations WHERE paymentId IN (SELECT id FROM payments WHERE sessionId=:sessionId)")
@@ -130,11 +132,14 @@ interface NotificationDao {
     @Query("SELECT * FROM notification_drafts WHERE id=:id") suspend fun draft(id: String): NotificationDraftEntity?
     /** A side without bank or account (manual entry) matches any; exact matches win. */
     @Query("""SELECT * FROM payments WHERE txnCode=:code COLLATE NOCASE
+        AND verificationStatus NOT IN ('OUT_OF_SCOPE', 'REVERSED')
         AND (bankPackage IS :bank OR bankPackage IS NULL OR :bank IS NULL)
         AND (accountMask IS :mask OR accountMask IS NULL OR :mask IS NULL)
         ORDER BY (bankPackage IS :bank)+(accountMask IS :mask) DESC, rowid LIMIT 1""")
     suspend fun payment(bank: String?, mask: String?, code: String): PaymentEntity?
-    @Query("SELECT * FROM notification_drafts WHERE bankPackage=:bank AND accountMask IS :mask AND txnCode=:code AND dedupStatus!='CONFLICT' ORDER BY rowid LIMIT 1")
+    @Query("""SELECT * FROM notification_drafts WHERE bankPackage=:bank AND txnCode=:code COLLATE NOCASE
+        AND (accountMask IS :mask OR accountMask IS NULL OR :mask IS NULL)
+        AND dedupStatus!='CONFLICT' ORDER BY rowid LIMIT 1""")
     suspend fun matching(bank: String, mask: String?, code: String): NotificationDraftEntity?
     @Query("SELECT * FROM notification_drafts ORDER BY rowid") suspend fun all(): List<NotificationDraftEntity>
     @Query("DELETE FROM notification_drafts") suspend fun clear()
@@ -155,6 +160,7 @@ data class TemplateCount(val personId: String, val count: Int)
 @Dao
 interface TemplateDao {
     @Insert suspend fun insert(row: FaceTemplateEntity)
+    @Query("DELETE FROM face_templates WHERE id=:id") suspend fun deleteById(id: String): Int
     @Query("DELETE FROM face_templates WHERE personId=:id") suspend fun delete(id: String): Int
     /** What an earlier recogniser learned is of no use to this one, and faces are not kept for nothing. */
     @Query("DELETE FROM face_templates WHERE modelVersion<>:model") suspend fun deleteOthers(model: String)

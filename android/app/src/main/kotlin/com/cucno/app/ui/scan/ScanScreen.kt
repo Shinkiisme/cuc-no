@@ -1,12 +1,9 @@
 package com.cucno.app.ui.scan
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.SystemClock
-import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,7 +56,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.cucno.app.canAskPermission
 import com.cucno.app.eachShare
+import com.cucno.app.markPermissionAsked
+import com.cucno.app.openAppSettings
 import com.cucno.app.ui.CucNoViewModel
 import com.cucno.app.ui.MainUiFormatting
 import com.cucno.app.ui.SplitDraft
@@ -151,13 +151,25 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator, dishes: Boolean = false) {
     }
 
     fun may() = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     var allowed by remember { mutableStateOf(may()) }
     var refused by rememberSaveable { mutableStateOf(false) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; refused = !it }
-    LaunchedEffect(Unit) { if (!allowed && !refused && standIn == null) ask.launch(Manifest.permission.CAMERA) }
+    var askable by remember { mutableStateOf(canAskPermission(context, Manifest.permission.CAMERA)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        markPermissionAsked(context, Manifest.permission.CAMERA)
+        allowed = it
+        refused = !it
+        askable = canAskPermission(context, Manifest.permission.CAMERA)
+    }
+    LaunchedEffect(hasCamera) { if (hasCamera && !allowed && !refused && standIn == null) ask.launch(Manifest.permission.CAMERA) }
     // Back from the phone's settings.
-    LifecycleResumeEffect(Unit) { allowed = may(); onPauseOrDispose {} }
-    val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    LifecycleResumeEffect(Unit) {
+        allowed = may()
+        askable = canAskPermission(context, Manifest.permission.CAMERA)
+        if (allowed) refused = false
+        model.broken = null
+        onPauseOrDispose {}
+    }
     val seeing = model.broken == null && (standIn != null || allowed && hasCamera)
 
     // Once the bill is in the book the form is empty again, but everybody keeps their part on their head.
@@ -189,7 +201,7 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator, dishes: Boolean = false) {
         try {
             val templates = model.templates ?: vm.faceTemplates().also { model.templates = it }
             val faces = vm.lookAt(bitmap) { model.faces.wants(it, SystemClock.elapsedRealtime(), model.aimed?.id) }
-            val known = FaceMatcher.match(faces, templates, vm.people.value.associateBy { it.id })
+            val known = FaceMatcher.match(faces, templates, vm.everyone.value.associateBy { it.id })
             model.faces.update(faces, known, SystemClock.elapsedRealtime())
             model.frame = frame
             model.refresh()
@@ -226,9 +238,11 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator, dishes: Boolean = false) {
                 !hasCamera -> "Máy này không có máy ảnh."
                 else -> "Chưa được dùng máy ảnh."
             }, style = MaterialTheme.typography.titleSmall, color = Ink, textAlign = TextAlign.Center)
-            if (model.broken == null && hasCamera) FilledTonalButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            }) { Text("Mở cài đặt") }
+            if (model.broken != null) FilledTonalButton(onClick = { model.broken = null }) { Text("Thử lại") }
+            else if (hasCamera) {
+                if (askable) FilledTonalButton(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Cho phép") }
+                else FilledTonalButton(onClick = { if (!openAppSettings(context)) vm.notify("Không mở được cài đặt quyền máy ảnh") }) { Text("Mở cài đặt") }
+            }
         }
 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -269,12 +283,22 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator, dishes: Boolean = false) {
                 Text("Bữa này để ${if (id == ME) "tôi" else people.first { it.id == id }.displayName} trả", style = MaterialTheme.typography.titleLarge, color = Ink, textAlign = TextAlign.Center)
             }
             if (written != null) {
-                MainButton(onClick = {
+                var sending by remember { mutableStateOf(false) }
+                MainButton(enabled = !sending, onClick = {
+                    sending = true
                     scope.launch {
-                        val order = vm.currentSessionId.value?.let { vm.repository.observeSessionSummary(it).first() }
-                        // Leaving first would cancel the picture halfway.
-                        if (order == null || !sendGroupPicture(context, vm.settings, order)) vm.notify("Không còn gì để gửi")
-                        nav.back(); nav.tab("ledger")
+                        try {
+                            val order = vm.currentSessionId.value?.let { vm.repository.observeSessionSummary(it).first() }
+                            // Leaving first would cancel the picture halfway.
+                            if (order == null || !sendGroupPicture(context, vm.settings, order)) vm.notify("Không còn gì để gửi")
+                            nav.back(); nav.tab("ledger")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            vm.notify("Chưa gửi được ảnh. Thử lại.")
+                        } finally {
+                            sending = false
+                        }
                     }
                 }) { Text("Gửi vào nhóm") }
                 TextButton(onClick = { nav.back(); nav.tab("ledger") }) { Text("Để sau") }
@@ -305,8 +329,12 @@ fun ScanScreen(vm: CucNoViewModel, nav: AppNavigator, dishes: Boolean = false) {
     picking?.let { seen ->
         PersonPickerDialog("Ai đây?", null, people, seen.name,
             onPick = { name ->
-                if (name == null) seen.name?.let(model.faces::remove) else model.faces.name(seen, name)
-                if (dishes) seen.name?.let { old -> vm.updateBill { if (name == null) it.withoutEater(old) else it.instead(old, name) } }
+                val old = seen.name
+                if (name == null) old?.let(model.faces::remove) else model.faces.name(seen, name)
+                if (dishes && old != null) {
+                    vm.updateBill { if (name == null) it.withoutEater(old) else it.instead(old, name) }
+                    if (vm.billBrush.value == old) vm.aimAt(name)
+                }
                 model.refresh(); picking = null
             },
             onDismiss = {

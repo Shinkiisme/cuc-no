@@ -91,14 +91,17 @@ class SpentAsk(private val context: Context) {
         // The order carries the time of its payment, so a second tap finds it already written.
         if (repository.observeSessions().first().any { it.createdAtMillis == at }) return
         val people = withMe(repository.observePeople().first())
-        val friends = ids.map { id -> people.firstOrNull { it.id == id }?.displayName ?: return }
+        val friends = ids.map { id ->
+            people.firstOrNull { it.id == id }?.displayName ?: run { dismiss(at); return }
+        }
         val draft = SplitDraft(mode = SplitMode.EQUAL, equalTotalText = amountVnd.toString(), equalNames = listOf(ME_NAME) + friends)
         val result = computeSplit(draft, people) as? SplitComputationResult.Valid ?: return
         val session = repository.createSessionWithObligations(orderTitle(at), ME_NAME, result.lines, at)
         forget(at)
         val revision = repository.observeSessionSummary(session.id).first()?.session?.revision ?: return
         post(at, builder("Ghi rồi. ${eachShare(result.lines.map { it.amountVnd })}")
-            .setContentIntent(open(at, null) {})
+            .setAutoCancel(true)
+            .setContentIntent(open(at, OPEN_SESSION) { putExtra(SESSION, session.id).putExtra(AT, at) })
             .addAction(0, "Gửi vào nhóm", open(at, OPEN_PICTURE) { putExtra(SESSION, session.id).putExtra(AT, at) })
             .addAction(0, "Hoàn tác", send(at, UNDO) { putExtra(SESSION, session.id).putExtra(REVISION, revision) }))
     }
@@ -136,6 +139,7 @@ class SpentAsk(private val context: Context) {
     companion object {
         const val OPEN_WHO = "com.cucno.app.OPEN_SPENT"
         const val OPEN_PICTURE = "com.cucno.app.OPEN_PICTURE"
+        const val OPEN_SESSION = "com.cucno.app.OPEN_SESSION"
         const val AMOUNT = "amount"
         const val AT = "at"
         const val SESSION = "session"

@@ -48,9 +48,25 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
         // Earlier versions kept a copy of the models here.
         File(context.filesDir, "models").deleteRecursively()
         val models = ModelAssetLoader(context)
-        detector = FaceDetectorYN.create("onnx", models.load(ModelManifest.yunet), MatOfByte(), Size(320.0, 320.0), SCORE_THRESHOLD, 0.3f, 5000)
-        // Winograd is faster but keeps about 800 MB instead of 350: Android starts killing apps.
-        recognizer = Dnn.readNetFromONNX(models.load(ModelManifest.recognizer)).apply { enableWinograd(false) }
+        if (detector == null) {
+            val yunet = models.load(ModelManifest.yunet)
+            val empty = MatOfByte()
+            try {
+                detector = FaceDetectorYN.create("onnx", yunet, empty, Size(320.0, 320.0), SCORE_THRESHOLD, 0.3f, 5000)
+            } finally {
+                yunet.release()
+                empty.release()
+            }
+        }
+        if (recognizer == null) {
+            val arcface = models.load(ModelManifest.recognizer)
+            try {
+                // Winograd is faster but keeps about 800 MB instead of 350: Android starts killing apps.
+                recognizer = Dnn.readNetFromONNX(arcface).apply { enableWinograd(false) }
+            } finally {
+                arcface.release()
+            }
+        }
     }
 
     override suspend fun detectAndExtract(imageUri: String): List<DetectedFaceBox> =
@@ -123,7 +139,7 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
         val det = detector!!
         det.setInputSize(bgr.size())
         det.detect(bgr, faces)
-        if (hasClear(faces)) return
+        if (hasClear(faces) || bgr.cols() < 2 || bgr.rows() < 2) return
         val small = Mat(); val again = Mat(); var place: Mat? = null
         try {
             Imgproc.resize(bgr, small, Size(bgr.cols() / 2.0, bgr.rows() / 2.0), 0.0, 0.0, Imgproc.INTER_AREA)
@@ -188,26 +204,31 @@ class OpenCvFaceEngine(private val context: Context) : FaceDetectorExtractor {
         val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
         val decoded = resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, opts) }
             ?: error("Cannot decode image")
-        val orientation = resolver.openInputStream(uri).use {
-            if (it == null) ExifInterface.ORIENTATION_NORMAL
-            else ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        return try {
+            val orientation = resolver.openInputStream(uri).use {
+                if (it == null) ExifInterface.ORIENTATION_NORMAL
+                else ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+            val m = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+                ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            }
+            val scale = MAX_DIMENSION.toFloat() / max(decoded.width, decoded.height)
+            if (scale < 1f) m.postScale(scale, scale)
+            if (m.isIdentity) return decoded
+            val out = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
+            if (out !== decoded) decoded.recycle()
+            out
+        } catch (t: Throwable) {
+            decoded.recycle()
+            throw t
         }
-        val m = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
-            ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
-        }
-        val scale = MAX_DIMENSION.toFloat() / max(decoded.width, decoded.height)
-        if (scale < 1f) m.postScale(scale, scale)
-        if (m.isIdentity) return decoded
-        val out = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
-        if (out !== decoded) decoded.recycle()
-        return out
     }
 
     private companion object {

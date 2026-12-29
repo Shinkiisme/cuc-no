@@ -37,7 +37,7 @@ class CucNoNotificationListenerService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         connected = false
         NotificationRuntime.health.onDisconnected()
-        requestRebind(this)
+        NotificationRuntime.refreshAndRebind(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {

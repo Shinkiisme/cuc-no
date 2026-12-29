@@ -92,6 +92,7 @@ fun IncomingPaymentsScreen(vm: CucNoViewModel, nav: AppNavigator) {
     val data by vm.currentData.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
     val guesses by vm.guesses.collectAsStateWithLifecycle()
+    val mergeTargets by vm.mergeTargets.collectAsStateWithLifecycle()
     val orders by vm.orders.collectAsStateWithLifecycle()
     val simResults by vm.simResults.collectAsStateWithLifecycle()
     var showManual by remember { mutableStateOf(false) }
@@ -119,7 +120,7 @@ fun IncomingPaymentsScreen(vm: CucNoViewModel, nav: AppNavigator) {
         items(drafts, key = { it.id }) { draft ->
             DraftCard(draft, canAct = d != null, guess = guesses[draft.id],
                 orders = orders.filter { it.groupRemainingVnd > 0 }.ifEmpty { listOfNotNull(d?.summary) },
-                mergeTarget = d?.let { MainUiFormatting.mergeTarget(draft, it.payments) },
+                mergeTarget = mergeTargets[draft.id],
                 onGuess = { g -> vm.acceptGuess(draft, g) { p ->
                     // A sender seen for the first time: the next page offers to remember the name.
                     if (!p.senderName.isNullOrBlank() && !MainUiFormatting.senderKnown(vm.people.value, p.senderName)) nav.reconcile(p.sessionId, p.id)

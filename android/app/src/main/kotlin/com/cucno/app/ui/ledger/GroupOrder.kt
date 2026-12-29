@@ -57,6 +57,7 @@ import com.cucno.app.ui.theme.TabularNumbers
 import com.cucno.app.ui.transferMessage
 import com.cucno.core.domain.model.GroupLedger
 import com.cucno.core.domain.model.ME
+import com.cucno.core.domain.model.ME_NAME
 import com.cucno.core.domain.model.MoneyVnd
 import com.cucno.core.domain.model.NETTED
 import com.cucno.core.domain.model.Obligation
@@ -85,7 +86,7 @@ fun LazyListScope.groupOrder(vm: CucNoViewModel, nav: AppNavigator, d: SessionDa
     if (all || mine == null) item { Transfers(vm, nav, d, g, busy) { from, _, _ -> all || from == ME } }
     if (all) item {
         val context = LocalContext.current
-        val message = transferMessage(d.summary, vm.settings.payTo(d.summary.session.payerName))
+        val message = transferMessage(d.summary, vm.settings.payTo(ME_NAME))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // With money waiting, asking whose it is comes first.
             if (waiting != null) { if (message != null) FilledTonalButton(onClick = { shareText(context, message) }, modifier = Modifier.fillMaxWidth()) { Text("Gửi cả nhóm") } }

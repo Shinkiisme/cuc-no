@@ -237,7 +237,7 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
         val value = total?.value
         if (total != null && value != null && total.reason == null && drafts.any { it.role == OBLIGATION } &&
             drafts.none { it.role == OBLIGATION && it.value == null }) {
-            val difference = value - total.ownShare - owed
+            val difference = value - (total.ownShare + ownShare) - owed
             // Whoever paid it all keeps their own part.
             if (difference > 0 && !total.paidAll) total.reason = "Thiếu ${MoneyVnd.formatVnd(difference)} so với tổng"
             if (difference < 0) total.reason = "Dư ${MoneyVnd.formatVnd(-difference)} so với tổng"
@@ -256,7 +256,7 @@ class VietnameseTextParser internal constructor(private val second: SecondReader
                 reviewReason = d.reason, discrepancyVnd = d.discrepancy, quantityAmbiguity = d.ambiguity)
         }
         val bill = drafts.maxByOrNull { it.ownShare }?.takeIf { it.ownShare > 0 }
-        val writers = if (bill == null) ownShare else if (payer == null) bill.ownShare else if (writerShares) minOf(bill.ownShare, bill.each) else 0
+        val writers = if (bill == null) ownShare else ownShare + if (payer == null) bill.ownShare else if (writerShares) minOf(bill.ownShare, bill.each) else 0
         // Anything bigger than one part belongs to people the message only counted.
         val payers = if (bill == null || payer == null) 0 else (bill.ownShare - writers).takeIf { it <= bill.each + 1 } ?: 0
         return TextParseResult(lines, owed, claimed, lines.any { it.needsReview }, payer, writers, payers)
@@ -921,8 +921,10 @@ private class Reader(private val text: String, private val t: List<Token>, priva
         if (s.split && !s.each && value != null) {
             val sharers = people.ifEmpty { if (s.extra && out.size < MAX_LINES) everyone.values.toList() else emptyList() }
             val bill = if (s.extra && people.isEmpty()) null else line(null, BILL_TOTAL, value)
-            if (sharers.isEmpty()) bill?.reason = "Chia cho ai?" ?: run { line(null, OBLIGATION, value); return }
-            else divide(s, sharers, value, bill) { who, v, reason -> line(who, OBLIGATION, v, reason) }
+            if (sharers.isEmpty()) {
+                if (bill != null) bill.reason = "Chia cho ai?"
+                else { line(null, OBLIGATION, value); return }
+            } else divide(s, sharers, value, bill) { who, v, reason -> line(who, OBLIGATION, v, reason) }
             if (people.isNotEmpty()) remember()
             return
         }
@@ -937,7 +939,7 @@ private class Reader(private val text: String, private val t: List<Token>, priva
             if (targets.isEmpty()) line(null, OBLIGATION, value, "Cần chọn người")
             targets.forEach { who ->
                 val row = line(who, OBLIGATION, value)
-                if (countOf(s) != people.size) quantity(row, s, s.from, first, s.to)
+                if (countOf(s) != people.size) quantity(row, s, s.from, apiece, s.to)
                 if (s.paidAt >= 0) line(who, PAYMENT_CLAIM, row.value)
             }
             if (people.isNotEmpty()) remember()

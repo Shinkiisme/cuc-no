@@ -112,7 +112,7 @@ fun ReconcileScreen(vm: CucNoViewModel, sessionId: String, paymentId: String, na
                         FilledTonalButton(onClick = { vm.verifyInScope(d, payment, surplus = false) }, enabled = !busy) { Text("Không phải trả dư") }
                     }
                 }
-                d.summary.group != null -> senderSection(this, vm, d, payment, busy, people, nav)
+                d.summary.group != null && own.isEmpty() -> senderSection(this, vm, d, payment, busy, people, nav)
                 own.isEmpty() -> confirmSection(this, vm, d, payment, busy, nav)
                 else -> {
                     item { SectionHeader("Đã trừ cho") }

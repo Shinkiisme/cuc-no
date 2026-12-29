@@ -30,8 +30,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,8 +53,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cucno.app.canAskPermission
+import com.cucno.app.markPermissionAsked
+import com.cucno.app.openAppSettings
 import com.cucno.app.ui.CucNoViewModel
+import com.cucno.app.ui.Tone
+import com.cucno.app.ui.components.Callout
+import com.cucno.app.ui.components.FilledTonalButton
 import com.cucno.app.ui.components.MainButton
 import com.cucno.app.ui.components.SymbolIcon
 import com.cucno.app.ui.components.Symbols
@@ -81,7 +92,8 @@ fun ColumnScope.DishSheet(vm: CucNoViewModel, model: ScanModel, s: BillState, on
     val heard by vm.heard.collectAsStateWithLifecycle()
     val doubt by vm.doubt.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    DisposableEffect(Unit) { onDispose(vm::stopListening) }
+    DisposableEffect(Unit) { onDispose(vm::cancelListening) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.cancelListening() }
     // Everybody in sight sits at the table, for what the whole table had.
     LaunchedEffect(model.table) { vm.updateBill { model.table.fold(it, BillState::withEater) } }
 
@@ -128,7 +140,7 @@ fun ColumnScope.DishSheet(vm: CucNoViewModel, model: ScanModel, s: BillState, on
                 val mine = when (who) { null -> 0; CucNoViewModel.EVERYBODY -> if (item.id in s.shared) 1 else 0; else -> s.had(item.id, who) }
                 val free = s.free(item)
                 Dish(item.name.ifBlank { "Chưa có tên" }, listOfNotNull("×$mine".takeIf { mine > 1 }, "còn $free".takeIf { item.quantity > 1 && free > 0 }).joinToString(" · "),
-                    on = mine > 0, faded = mine == 0 && free == 0, onMore = { model.touch(); vm.giveMore(item.id) }.takeIf { mine > 0 && free > 0 }) { model.touch(); vm.giveItem(item.id) }
+                    on = mine > 0, faded = mine == 0 && free == 0, onMore = { model.touch(); vm.giveMore(item.id) }.takeIf { who != CucNoViewModel.EVERYBODY && mine > 0 && free > 0 }) { model.touch(); vm.giveItem(item.id) }
             }
         } }
         // Asked at the end: in between it would be in the way.
@@ -164,11 +176,36 @@ private fun Dish(name: String, note: String, on: Boolean, faded: Boolean, asking
 private fun HoldToTalk(vm: CucNoViewModel, who: String?, quiet: Boolean) {
     val context = LocalContext.current
     val heard by vm.heard.collectAsStateWithLifecycle()
+    val hasMic = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }
+    var micGranted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var micDenied by rememberSaveable { mutableStateOf(false) }
+    var micAskable by remember { mutableStateOf(canAskPermission(context, Manifest.permission.RECORD_AUDIO)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        micGranted = granted
+        micAskable = canAskPermission(context, Manifest.permission.RECORD_AUDIO)
+        if (granted) micDenied = false
+    }
     val on = heard?.finishing == false
-    val ready = on || heard == null && who != null
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) vm.notify("Chưa được dùng micro. Bật lại trong phần quyền của app.") }
-    fun start() {
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.hearDishes() else ask.launch(Manifest.permission.RECORD_AUDIO)
+    val ready = hasMic && (on || heard == null && who != null)
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        markPermissionAsked(context, Manifest.permission.RECORD_AUDIO)
+        micGranted = ok
+        micDenied = !ok
+        micAskable = canAskPermission(context, Manifest.permission.RECORD_AUDIO)
+        if (ok) vm.hearDishes()
+    }
+    fun start(): Boolean {
+        if (!hasMic) { vm.notify("Máy này không có micro"); return false }
+        return if (micGranted) { vm.hearDishes(); false }
+        else if (micAskable) { ask.launch(Manifest.permission.RECORD_AUDIO); true }
+        else { micDenied = true; false }
+    }
+    if (micDenied && !micGranted && hasMic) {
+        Callout(Tone.Pending, "Chưa có quyền micro", body = "Bật quyền micro để đọc món.") {
+            if (micAskable) FilledTonalButton(onClick = { ask.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Cho phép") }
+            else FilledTonalButton(onClick = { if (!openAppSettings(context)) vm.notify("Không mở được cài đặt quyền micro") }) { Text("Mở cài đặt") }
+        }
     }
     val now by rememberUpdatedState(ready to on)
     val loud by animateFloatAsState(heard?.level ?: 0f, spring(0.35f, Spring.StiffnessMedium), label = "voice")
@@ -180,10 +217,10 @@ private fun HoldToTalk(vm: CucNoViewModel, who: String?, quiet: Boolean) {
                     val (may, already) = now
                     if (!may) return@awaitEachGesture
                     val from = SystemClock.uptimeMillis()
-                    if (already) vm.stopListening() else start()
+                    val askedNow = if (already) { vm.stopListening(); false } else start()
                     // Also when the finger slides off the button: nobody looks at it while pointing.
                     do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
-                    if (!already && SystemClock.uptimeMillis() - from > TAP_MS) vm.stopListening()
+                    if (!already && !askedNow && SystemClock.uptimeMillis() - from > TAP_MS) vm.stopListening()
                 }
             }
             .semantics(mergeDescendants = true) { role = Role.Button; onClick { val (may, already) = now; if (already) vm.stopListening() else if (may) start(); may } },
