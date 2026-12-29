@@ -1,6 +1,6 @@
 Cục Nợ dùng các thành phần sau. Cảm ơn các tác giả.
 
-- Bricolage Grotesque (phông chữ): SIL Open Font License 1.1
+- Plus Jakarta Sans (phông chữ): SIL Open Font License 1.1
 - YuNet (tìm khuôn mặt): MIT License
 - ONNX Runtime (chạy mô hình giọng nói): MIT License
 - OpenCV, AndroidX (cả CameraX), Jetpack Compose, Kotlin, kotlinx: Apache License 2.0
@@ -11,9 +11,9 @@ Cục Nợ dùng các thành phần sau. Cảm ơn các tác giả.
 
 Đọc chữ trong ảnh hóa đơn dùng ML Kit của Google, theo Điều khoản dịch vụ của ML Kit (developers.google.com/ml-kit/terms). Thư viện này không phải nguồn mở.
 
-======== Bricolage Grotesque ========
+======== Plus Jakarta Sans ========
 
-Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

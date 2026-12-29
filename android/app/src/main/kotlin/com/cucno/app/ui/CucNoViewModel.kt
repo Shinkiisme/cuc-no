@@ -595,8 +595,8 @@ class CucNoViewModel(app: Application, private val saved: SavedStateHandle) : An
         _simResults.value = NotificationSimulator.scenario().zip(results).associate { (n, r) -> n.key to outcomeLabel(r.outcome, r.draft) }
     }
 
-    fun refreshListenerPermission() {
-        health.onPermissionChanged(ListenerHealthMonitor.isNotificationListenerPermissionGranted(getApplication()))
+    fun refreshListenerPermission(forceRebind: Boolean = false) {
+        NotificationRuntime.refreshAndRebind(getApplication(), force = forceRebind)
     }
 
     // ---------- Create: split ----------

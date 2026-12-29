@@ -72,7 +72,7 @@ One offer at a time lies on the ledger page, under its main button: first a new 
 
 ## Type
 
-Bricolage Grotesque (OFL, one variable file). `Big` is its 40-point cut for figures and titles, `Plain` its 15-point cut for reading. Amounts in text use tabular figures. "45k, 1tr840" only under people on the stage, where `1.840.000đ` does not fit; never rounded.
+Plus Jakarta Sans (OFL, one variable file). `Big` is its bold cut for figures and titles, `Plain` its regular/semibold/bold cut for reading. Amounts in text use tabular figures. "45k, 1tr840" only under people on the stage, where `1.840.000đ` does not fit; never rounded.
 
 ## Motion
 

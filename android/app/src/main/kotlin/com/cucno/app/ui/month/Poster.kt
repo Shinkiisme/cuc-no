@@ -40,10 +40,11 @@ private const val Ground = 268f
 fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
     drawRect(Brush.verticalGradient(listOf(PosterTop, PosterLow)))
     scale(size.width / Wide, Offset.Zero) {
-        fun line(text: String, x: Float, y: Float, size: Float, room: Float, weight: Int = 640, color: Color = PosterInk) {
+        fun line(text: String, x: Float, y: Float, size: Float, room: Float, weight: Int = 600, color: Color = PosterInk) {
             val pen = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.LINEAR_TEXT_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
                 typeface = font
-                fontVariationSettings = "'wght' $weight, 'opsz' ${if (size > 24f) 40 else 15}"
+                fontVariationSettings = "'wght' $weight"
+                fontFeatureSettings = "tnum"
                 textAlign = Paint.Align.CENTER
                 textSize = size
                 this.color = color.toArgb()
@@ -57,16 +58,16 @@ fun DrawScope.drawPoster(poster: Poster, font: Typeface) {
             val form = formOf(who.look)
             val unit = min(body / form.wide, body / (form.tall * if (form.hair > 0) 1.15f else 1f))
             drawBuddy(who.look, Pose(), x, Ground, unit * form.wide, unit * form.tall, night = false)
-            line(who.name, x, Ground + 32f, 18f, room, 740)
+            line(who.name, x, Ground + 32f, 18f, room, 700)
             who.lines.forEachIndexed { i, text -> line(text, x, Ground + 54f + i * 18f, 14f, room, color = PosterQuiet) }
-            who.amount?.let { line(it, x, Ground + 56f + who.lines.size * 18f + 6f, 19f, room, 740) }
+            who.amount?.let { line(it, x, Ground + 56f + who.lines.size * 18f + 6f, 19f, room, 700) }
         }
-        line(poster.title, Wide / 2, 56f, 30f, Wide - 32f, 740)
+        line(poster.title, Wide / 2, 56f, 30f, Wide - 32f, 750)
         // With somebody on one side only, the pair stands in the middle.
         val shift = 40f * ((if (poster.slowest == null) 1 else 0) - (if (poster.fastest == null) 1 else 0))
         person(poster.biggest, Wide / 2 + shift, 164f, 132f)
         poster.fastest?.let { person(it, 56f + shift, 76f, 100f) }
         poster.slowest?.let { person(it, Wide - 56f + shift, 76f, 100f) }
-        line(poster.foot, Wide / 2, Tall - 24f, 14f, Wide - 32f, 740, PosterQuiet)
+        line(poster.foot, Wide / 2, Tall - 24f, 14f, Wide - 32f, 700, PosterQuiet)
     }
 }

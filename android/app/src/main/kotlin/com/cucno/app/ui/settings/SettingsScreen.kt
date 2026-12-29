@@ -128,6 +128,10 @@ fun SettingsScreen(vm: CucNoViewModel, nav: AppNavigator) {
                 StatusChip(label, tone)
                 MutedText("Chỉ đọc ngân hàng bạn bật ở dưới.\nKhông gửi đi đâu, không tự trừ nợ.")
                 MainButton(onClick = { context.startActivity(ListenerHealthMonitor.buildNotificationListenerSettingsIntent()) }) { Text("Mở phần cấp quyền") }
+                if (health.state == ListenerConnectionState.CONNECTING || health.state == ListenerConnectionState.DISCONNECTED) {
+                    MutedText("Nếu chờ lâu chưa nhận, thử kết nối lại hoặc tắt rồi bật lại Cục Nợ trong phần cấp quyền.")
+                    TextButton(onClick = { vm.refreshListenerPermission(forceRebind = true) }, modifier = Modifier.cta()) { Text("Kết nối lại") }
+                }
                 // Android 13+ greys out this permission for apps installed from an APK file until the user allows it.
                 if (Build.VERSION.SDK_INT >= 33 && health.state == ListenerConnectionState.NOT_ENABLED) {
                     MutedText("Bị chặn? Mở Thông tin ứng dụng, bấm ⋮, chọn “Cho phép cài đặt bị hạn chế”.")

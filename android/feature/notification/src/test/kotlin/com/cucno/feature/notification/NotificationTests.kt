@@ -249,6 +249,24 @@ class ListenerHealthMonitorTest {
         m.onPermissionChanged(false)
         assertEquals(ListenerConnectionState.NOT_ENABLED, m.snapshot.value.state)
     }
+
+    @Test fun rebindThrottling() {
+        var now = 100L
+        val m = ListenerHealthMonitor { now }
+        assertTrue(m.onPermissionChanged(true))
+        assertEquals(ListenerConnectionState.CONNECTING, m.snapshot.value.state)
+        now = 500L
+        assertFalse(m.onPermissionChanged(true))
+        assertTrue(m.onPermissionChanged(true, forceRebind = true))
+        now = 3_600L
+        assertTrue(m.onPermissionChanged(true))
+        m.onConnected()
+        assertFalse(m.onPermissionChanged(true))
+        m.onDisconnected()
+        assertTrue(m.onPermissionChanged(true))
+        assertFalse(m.onPermissionChanged(false))
+        assertEquals(ListenerConnectionState.NOT_ENABLED, m.snapshot.value.state)
+    }
 }
 
 class SpentTest {

@@ -125,12 +125,12 @@ val ChipShape = RoundedCornerShape(12.dp)
 private val AppShapes = Shapes(extraLarge = RoundedCornerShape(28.dp), large = CardShape, small = ChipShape, extraSmall = FieldShape)
 
 @OptIn(ExperimentalTextApi::class)
-private fun cut(weight: Int, stands: FontWeight, size: Float) = Font(R.font.bricolage, stands,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", size)))
+private fun cut(weight: Int, stands: FontWeight) = Font(R.font.plus_jakarta_sans, stands,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
 
-/** One typeface with two cuts: [Big] is drawn for large sizes, [Plain] for reading. */
-val Big = FontFamily(cut(740, FontWeight.Bold, 40f))
-val Plain = FontFamily(cut(480, FontWeight.Normal, 15f), cut(640, FontWeight.SemiBold, 15f), cut(740, FontWeight.Bold, 15f))
+/** One typeface with two cuts: [Big] for large figures and titles, [Plain] for reading. */
+val Big = FontFamily(cut(750, FontWeight.Bold))
+val Plain = FontFamily(cut(400, FontWeight.Normal), cut(600, FontWeight.SemiBold), cut(700, FontWeight.Bold))
 
 private fun big(size: Int, line: Int, tight: Float) = TextStyle(fontFamily = Big, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight.Bold, letterSpacing = tight.em, lineBreak = LineBreak.Heading)
 
@@ -138,12 +138,12 @@ private fun plain(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) 
     TextStyle(fontFamily = Plain, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 private val AppTypography = Typography(
-    displayLarge = big(46, 52, -0.035f),
-    displayMedium = big(40, 46, -0.03f),
-    displaySmall = big(28, 34, -0.025f),
-    headlineLarge = big(26, 32, -0.02f),
-    headlineMedium = big(28, 34, -0.02f),
-    headlineSmall = big(23, 29, -0.018f),
+    displayLarge = big(46, 52, -0.025f),
+    displayMedium = big(40, 46, -0.02f),
+    displaySmall = big(28, 34, -0.015f),
+    headlineLarge = big(26, 32, -0.015f),
+    headlineMedium = big(28, 34, -0.015f),
+    headlineSmall = big(23, 29, -0.01f),
     titleLarge = plain(19, 26, FontWeight.Bold),
     titleMedium = plain(17, 24, FontWeight.SemiBold),
     titleSmall = plain(15, 21, FontWeight.SemiBold),

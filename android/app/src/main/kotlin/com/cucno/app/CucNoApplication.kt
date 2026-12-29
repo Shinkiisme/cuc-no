@@ -132,6 +132,7 @@ class CucNoApplication : Application() {
             onSpent = { SpentAsk(this).ask(it) }, asked = getSharedPreferences("cucno_spent_seen", Context.MODE_PRIVATE))
         NotificationRuntime.allowlist = allowlist
         NotificationRuntime.bridge = bridge
+        NotificationRuntime.refreshAndRebind(this)
         val faceEngine = OpenCvFaceEngine(this)
         graph = AppGraph(
             repository, database.ledgerDao(), allowlist, bridge, faceEngine,

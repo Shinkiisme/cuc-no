@@ -50,7 +50,7 @@ fun PayRequest.picture(context: Context, qr: Bitmap): Bitmap {
     val width = 900
     val out = createBitmap(width, 1240)
     val canvas = Canvas(out).apply { drawColor(Color.WHITE) }
-    val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, R.font.bricolage); fontVariationSettings = "'wght' 640"; textAlign = Paint.Align.CENTER }
+    val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, R.font.plus_jakarta_sans); fontVariationSettings = "'wght' 650"; fontFeatureSettings = "tnum"; textAlign = Paint.Align.CENTER }
     fun line(text: String, y: Float, size: Float, color: Int = Color.BLACK) {
         pen.textSize = size
         pen.color = color

@@ -66,7 +66,7 @@ suspend fun sendGroupPicture(context: Context, settings: AppSettingsStore, summa
     val top = if (same != null) 112f else 70f
     val below = top + (people.size + columns - 1) / columns * row
     val height = below + (if (payTo == null) 0f else (if (qr == null) 16f else QrSide + 48f) + 50f) + 12f
-    val font = ResourcesCompat.getFont(context, R.font.bricolage)!!
+    val font = ResourcesCompat.getFont(context, R.font.plus_jakarta_sans)!!
 
     // The bodies share paths with what is on screen, so they are recorded here and only turned into pixels elsewhere.
     val drawing = Picture()
@@ -117,7 +117,8 @@ private fun DrawScope.payment(font: Typeface, to: PayTo, qr: Bitmap?, from: Floa
 private fun DrawScope.line(font: Typeface, text: String, x: Float, y: Float, size: Float, room: Float, color: Color = PosterInk) {
     val pen = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.LINEAR_TEXT_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = font
-        fontVariationSettings = "'wght' 700, 'opsz' ${if (size > 24f) 40 else 15}"
+        fontVariationSettings = "'wght' 700"
+        fontFeatureSettings = "tnum"
         textAlign = Paint.Align.CENTER
         textSize = size
         this.color = color.toArgb()

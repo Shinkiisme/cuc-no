@@ -1,6 +1,7 @@
 package com.cucno.feature.notification.service
 
 import android.content.ComponentName
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.cucno.feature.notification.BankAllowlist
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 
 class CucNoNotificationListenerService : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var connected = false
 
     override fun onCreate() {
         super.onCreate()
@@ -21,6 +23,7 @@ class CucNoNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
+        connected = true
         NotificationRuntime.health.onConnected()
         // Replay what is already in the shade; ingestion is idempotent per key, content and postTime.
         val active = try {
@@ -32,12 +35,9 @@ class CucNoNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        connected = false
         NotificationRuntime.health.onDisconnected()
-        try {
-            requestRebind(ComponentName(this, CucNoNotificationListenerService::class.java))
-        } catch (_: RuntimeException) {
-            // Access revoked: nothing to rebind.
-        }
+        requestRebind(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -58,7 +58,21 @@ class CucNoNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (connected) {
+            connected = false
+            NotificationRuntime.health.onDisconnected()
+        }
         scope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        fun requestRebind(context: Context) {
+            try {
+                requestRebind(ComponentName(context.applicationContext, CucNoNotificationListenerService::class.java))
+            } catch (_: RuntimeException) {
+                // Access revoked or service unavailable.
+            }
+        }
     }
 }

@@ -77,7 +77,7 @@ fun MonthScreen(vm: CucNoViewModel, month: YearMonth, nav: AppNavigator) {
     var sending by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val font = remember { checkNotNull(ResourcesCompat.getFont(context, R.font.bricolage)) }
+    val font = remember { checkNotNull(ResourcesCompat.getFont(context, R.font.plus_jakarta_sans)) }
     val poster = recap?.let { posterOf(it, month, hide) }
 
     SheetScreen(header = {
