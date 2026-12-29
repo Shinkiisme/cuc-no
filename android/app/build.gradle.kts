@@ -18,10 +18,10 @@ android {
         applicationId = "com.cucno.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.8.2"
-        // The code is private; only finished versions go to this public page.
-        buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Shinkiisme/cuc-no-apk/releases/latest\"")
+        versionCode = 13
+        versionName = "1.8.3"
+        // In-app updates read the latest GitHub release directly from this public repo.
+        buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Shinkiisme/cuc-no/releases/latest\"")
     }
 
     signingConfigs {
