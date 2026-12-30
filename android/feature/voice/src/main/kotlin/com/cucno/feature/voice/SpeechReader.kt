@@ -1,7 +1,6 @@
 package com.cucno.feature.voice
 
 import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -24,7 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.sqrt
 
-/** [text] is what was heard; [otherwise] is what the second model made of it a little faster and slower, where that was something else. */
+/** [text] is what was heard; [otherwise] is what the recognizer made of it a little faster and slower, where that was something else. */
 class Speech(val text: String, val otherwise: List<String>)
 
 /** Turns spoken Vietnamese into text on the phone. Sound is only held in memory while listening, never written anywhere. */
@@ -32,7 +31,6 @@ class SpeechReader(private val context: Context) {
     // Held while listening and while freeing, so the model is never freed under a decode, or twice.
     private val lock = Mutex()
     private var kept: OfflineRecognizer? = null
-    private var second: OfflineRecognizer? = null
     private var idle: Job? = null
 
     /**
@@ -48,7 +46,7 @@ class SpeechReader(private val context: Context) {
             // shortcut: freed by a timer only; also free on onTrimMemory if small phones kill the app for memory.
             idle = CoroutineScope(Dispatchers.Default).launch {
                 delay(KeepMillis)
-                lock.withLock { kept?.release(); kept = null; second?.release(); second = null }
+                lock.withLock { kept?.release(); kept = null }
             }
         }
     }
@@ -56,12 +54,6 @@ class SpeechReader(private val context: Context) {
     private suspend fun record(names: List<String>, dishes: List<String>?, stopped: () -> Boolean, onLevel: (Float) -> Unit, onHeard: (String) -> Unit): Speech = coroutineScope {
         // Recording starts at once; the model loads meanwhile and catches up. It is stored as soon as it exists, even if we are cancelled.
         val loading = async(Dispatchers.Default) { kept ?: recognizer(First).also { kept = it } }
-        val loadingSecond = async(Dispatchers.Default) {
-            runCatching {
-                val first = loading.await()
-                second ?: if (roomy()) recognizer(Second).also { second = it } else first
-            }.getOrNull()
-        }
         val sound = FloatArray(SampleRate * MaxSeconds)
         var filled = 0
         var partial = launch { }
@@ -102,23 +94,16 @@ class SpeechReader(private val context: Context) {
                 val said = sound.copyOf(filled)
                 val text = read(recognizer, said, names, dishes)
                 if (text.isEmpty()) {
-                    loadingSecond.cancel()
                     Speech("", emptyList())
                 } else {
-                    // A model repeats its own mistakes, another one makes different ones.
-                    val other = loadingSecond.await() ?: recognizer
-                    Speech(text, Speeds.map { ensureActive(); read(other, faster(said, it), names, dishes) }.distinct() - text)
+                    Speech(text, Speeds.map { ensureActive(); read(recognizer, faster(said, it), names, dishes) }.distinct() - text)
                 }
             }
         } finally {
             // The model must outlive the last decode.
-            loadingSecond.cancel()
             withContext(kotlinx.coroutines.NonCancellable) { partial.join() }
         }
     }
-
-    /** Both models at work take about 600 MB; a phone short of memory would close the app, so there the first checks itself. */
-    private fun roomy() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo).availMem > 1_000_000_000
 
     internal fun recognizer(model: String) = OfflineRecognizer(context.assets, OfflineRecognizerConfig(
         modelConfig = OfflineModelConfig(
@@ -179,7 +164,6 @@ class SpeechReader(private val context: Context) {
         private const val Silence = 0.004f
         private val Speeds = listOf(1.08f, 0.93f)
         internal const val First = "speech"
-        internal const val Second = "speech2"
         private const val KeepMillis = 30_000L
 
         private const val DishScore = 3f

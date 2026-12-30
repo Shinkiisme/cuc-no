@@ -7,7 +7,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class SpeechReaderTest {
-    @Test fun readsASpokenSentenceWithTheSavedName() = listOf(SpeechReader.First, SpeechReader.Second).forEach { model ->
+    @Test fun readsASpokenSentenceWithTheSavedName() {
+        val model = SpeechReader.First
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val wav = instrumentation.context.assets.open("dung.wav").use { it.readBytes() }
         val samples = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN).apply { position(44) }.asShortBuffer()

@@ -6,24 +6,32 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 private const val Frame = 320 // 20 ms at 16 kHz
-private const val Pause = 30 // frames: a silence this long is cut out
-private const val Keep = 10 // frames of silence left on each side of speech
+private const val Pause = 50 // frames (1.0 s): only a silence this long is cut out
+private const val Keep = 15 // frames (0.3 s) of silence left on each side of speech
 
-/** Quiet speech is made louder and long silences are cut out: both lose words, silences also make some up. */
+/** Quiet speech is made louder and long true silences are cut out; noisy audio is left whole so quiet syllables are not lost. */
 internal fun tidy(sound: FloatArray): FloatArray {
     val peak = sound.maxOfOrNull { abs(it) } ?: return sound
     val gain = if (peak > 0f && peak < 0.9f) 0.9f / peak else 1f
     val loud = FloatArray(sound.size) { sound[it] * gain }
     val frames = loud.size / Frame
-    if (frames == 0) return loud
-    // Measured on sample-to-sample differences, where mains hum hardly shows.
+    if (frames <= Pause) return loud
+    // Per-frame DC-removed RMS keeps low-frequency voiced initials and vowels strong.
     val energy = FloatArray(frames) { f ->
+        val start = f * Frame
+        var mean = 0f
+        for (i in start until start + Frame) mean += loud[i]
+        mean /= Frame
         var sum = 0f
-        for (i in f * Frame until (f + 1) * Frame) { val d = loud[i] - if (i == 0) 0f else loud[i - 1]; sum += d * d }
+        for (i in start until start + Frame) { val d = loud[i] - mean; sum += d * d }
         sqrt(sum / Frame)
     }
     val sorted = energy.sortedArray()
-    val threshold = max(sorted[(frames - 1) / 10] * 2f, sorted[(frames - 1) * 95 / 100] * 0.1f)
+    val floor = sorted[(frames - 1) / 10]
+    val high = sorted[(frames - 1) * 95 / 100]
+    // Continuous background noise or continuous speech has no quiet floor to trim safely.
+    if (high <= 0f || floor >= high * 0.15f) return loud
+    val threshold = min(high * 0.06f, max(floor * 2f, 0.005f))
     val spans = mutableListOf<IntArray>()
     for (f in 0 until frames) {
         if (energy[f] <= threshold) continue
