@@ -18,8 +18,8 @@ android {
         applicationId = "com.cucno.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.8.3"
+        versionCode = 14
+        versionName = "1.8.4"
         // In-app updates read the latest GitHub release directly from this public repo.
         buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Shinkiisme/cuc-no/releases/latest\"")
     }
